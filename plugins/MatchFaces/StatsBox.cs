@@ -15,7 +15,6 @@ namespace ProjectFM.MatchFaces
     internal static class StatsBox
     {
         private const string Mark = "pfm-match-stats";
-        private static VisualElement shownIn;
 
         private static readonly (string title, (string label, string path, string path2)[] rows)[] Sections =
         {
@@ -56,26 +55,56 @@ namespace ProjectFM.MatchFaces
             }),
         };
 
+        private const string SourceMark = "pfm-match-stats-source";
+        private static VisualElement box;              // the visible box, on FM's top layer
+        private static readonly List<Label> shown = new();
+        private static bool toldOpen;
+        private static Rect menuRect;
+
+        private static VisualElement Up(VisualElement e, string cls)
+        {
+            for (var p = e; p != null; p = p.parent) if (p.ClassListContains(cls)) return p;
+            return null;
+        }
+
         public static void Tick()
         {
             var menu = OpenPlayerMenu();
             if (menu == null) { Hide(); return; }
             var block = ClickedBlock(menu);
             if (block == null) { Hide(); return; }
-            if (shownIn != block) { Hide(); shownIn = block; }
-            var box = Child(block, Mark) ?? Build(block);
+            // Hidden texts inside the clicked player's block read FM's live values for him
+            var source = Child(block, SourceMark) ?? BuildSource(block);
+            var texts = new List<TextElement>();
+            Collect(source, texts);
+            // The visible box sits on FM's top layer beside the menu and shows those values
+            var layer = menu.parent;
+            if (box == null || box.parent != layer)
+            {
+                box?.RemoveFromHierarchy();
+                box = BuildShown();
+                layer.Add(box);
+            }
+            for (int i = 0; i < shown.Count && i < texts.Count; i++)
+            {
+                var v = texts[i].text ?? "";
+                if (shown[i].text != v) shown[i].text = v;
+            }
             box.style.display = DisplayStyle.Flex;
-            Place(box, block, menu);
+            Place(box, menu);
+            if (!toldOpen) { toldOpen = true; Plugin.L.LogInfo($"match faces: stats box shown beside FM's menu ({texts.Count} values, menu at {menu.worldBound})"); }
         }
 
         private static void Hide()
         {
-            if (shownIn != null)
-            {
-                var b = Child(shownIn, Mark);
-                if (b != null) b.style.display = DisplayStyle.None;
-            }
-            shownIn = null;
+            if (box != null) box.style.display = DisplayStyle.None;
+        }
+
+        private static void Collect(VisualElement e, List<TextElement> acc)
+        {
+            var t = e.TryCast<SIText>();
+            if (t != null) { acc.Add(t); return; }
+            for (int i = 0; i < e.childCount; i++) Collect(e[i], acc);
         }
 
         /// <summary>FM's floating player menu (it starts with the player's picture row).</summary>
@@ -87,21 +116,28 @@ namespace ProjectFM.MatchFaces
                 if (root == null) continue;
                 foreach (var f in Find(root, "floating-element-root"))
                 {
-                    if (f.resolvedStyle.display == DisplayStyle.None || f.childCount == 0) continue;
-                    var icon = Find(f, "PlayerIcon");
-                    if (icon.Count == 0) continue;
-                    // The menu's visible frame
-                    var frame = f[0];
-                    if (frame.worldBound.width > 10) return frame;
+                    if (f.resolvedStyle.display == DisplayStyle.None) continue;
+                    for (int i = 0; i < f.childCount; i++)
+                    {
+                        var frame = f[i];
+                        if (frame.name == Mark) continue;
+                        var icons = Find(frame, "PlayerIcon");
+                        if (icons.Count == 0) continue;
+                        // The menu's visible list (the frame itself can be a zero-size anchor)
+                        var list = Up(icons[0], "si-dropdown__binding-root") ?? Up(icons[0], "streamed-list-view") ?? frame;
+                        menuRect = list.worldBound;
+                        if (menuRect.width < 10) menuRect = frame.worldBound;
+                        return frame;
+                    }
                 }
             }
             return null;
         }
 
-        /// <summary>The squad bar block under the menu: the one the menu was opened from (closest below it).</summary>
+        /// <summary>The squad bar block the menu was opened from (FM opens it just above, lined up).</summary>
         private static VisualElement ClickedBlock(VisualElement menu)
         {
-            var m = menu.worldBound;
+            var m = menuRect;
             VisualElement best = null;
             float bestD = float.MaxValue;
             foreach (var doc in UnityEngine.Object.FindObjectsOfType<UIDocument>())
@@ -112,20 +148,39 @@ namespace ProjectFM.MatchFaces
                 {
                     var r = b.worldBound;
                     if (r.width < 5) continue;
-                    // FM opens the menu just above the clicked block, lined up with it
-                    float dx = Mathf.Abs(r.center.x - m.center.x);
-                    float dy = Mathf.Abs(r.yMin - m.yMax);
-                    float d = dx + dy * 2f;
+                    float d = Mathf.Abs(r.center.x - m.center.x) + Mathf.Abs(r.yMin - m.yMax) * 2f;
                     if (d < bestD) { bestD = d; best = b; }
                 }
             }
             return best;
         }
 
-        private static VisualElement Build(VisualElement block)
+        private static IEnumerable<string> Paths()
         {
-            var box = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
-            var st = box.style;
+            yield return "playerinfo.person.Name";
+            yield return "playerinfo.MatchRating";
+            yield return "playerinfo.Condition";
+            foreach (var (_, rows) in Sections)
+                foreach (var (_, path, path2) in rows) { yield return path; if (path2 != null) yield return path2; }
+        }
+
+        private static VisualElement BuildSource(VisualElement block)
+        {
+            var src = new VisualElement { name = SourceMark, pickingMode = PickingMode.Ignore };
+            var st = src.style;
+            st.position = Position.Absolute;
+            st.width = 0; st.height = 0; st.opacity = 0; st.overflow = Overflow.Hidden;
+            foreach (var p in Paths()) src.Add(Text(p, "body-sm", false));
+            block.Add(src);
+            BindableElementUtils.BindHierarchy(src);
+            return src;
+        }
+
+        private static VisualElement BuildShown()
+        {
+            shown.Clear();
+            var bx = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
+            var st = bx.style;
             st.position = Position.Absolute;
             st.width = 300;
             st.backgroundColor = new Color(0.13f, 0.14f, 0.17f, 0.97f);
@@ -136,16 +191,17 @@ namespace ProjectFM.MatchFaces
             st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
 
             var head = Row();
-            head.Add(Text("playerinfo.person.Name", "heading-sm", true));
-            var right = Row();
-            right.Add(Label("Rating ", 12));
-            right.Add(Text("playerinfo.MatchRating", "body-md-strong", false));
-            right.Add(Label("   Con ", 12));
-            right.Add(Text("playerinfo.Condition", "body-md-strong", false));
-            head.Add(right);
             head.style.justifyContent = Justify.SpaceBetween;
             head.style.marginBottom = 6;
-            box.Add(head);
+            var name = Value(15, true);
+            head.Add(name);
+            var right = Row();
+            right.Add(Label("Rating ", 12));
+            right.Add(Value(13, true));
+            right.Add(Label("   Con ", 12));
+            right.Add(Value(13, true));
+            head.Add(right);
+            bx.Add(head);
 
             foreach (var (title, rows) in Sections)
             {
@@ -153,35 +209,40 @@ namespace ProjectFM.MatchFaces
                 t.style.unityFontStyleAndWeight = FontStyle.Bold;
                 t.style.color = new Color(0.75f, 0.78f, 0.85f);
                 t.style.marginTop = 4;
-                box.Add(t);
+                bx.Add(t);
                 foreach (var (label, path, path2) in rows)
                 {
                     var r = Row();
                     r.style.justifyContent = Justify.SpaceBetween;
                     r.Add(Label(label, 12));
                     var v = Row();
-                    v.Add(Text(path, "body-sm", false));
-                    if (path2 != null) { v.Add(Label(" / ", 12)); v.Add(Text(path2, "body-sm", false)); }
+                    v.Add(Value(12, false));
+                    if (path2 != null) { v.Add(Label(" / ", 12)); v.Add(Value(12, false)); }
                     r.Add(v);
-                    box.Add(r);
+                    bx.Add(r);
                 }
             }
-            block.Add(box);
-            // FM's bar clips what sticks out of it: let the box show above it
-            for (var p = block; p != null && p.name != "MainUIDocument-container"; p = p.parent)
-                p.style.overflow = Overflow.Visible;
-            BindableElementUtils.BindHierarchy(box);
-            return box;
+            return bx;
         }
 
-        /// <summary>Beside FM's menu (to its right), bottoms lined up.</summary>
-        private static void Place(VisualElement box, VisualElement block, VisualElement menu)
+        private static Label Value(float size, bool bold)
         {
-            var m = menu.worldBound;
-            var origin = block.worldBound;
-            float h = box.resolvedStyle.height > 1 ? box.resolvedStyle.height : 420f;
-            box.style.left = m.xMax - origin.xMin + 8f;
-            box.style.top = m.yMax - origin.yMin - h;
+            var l = Label("", size);
+            l.style.color = Color.white;
+            if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
+            shown.Add(l);
+            return l;
+        }
+
+        /// <summary>Beside FM's menu (to its right), bottoms lined up; positions are the layer's.</summary>
+        private static void Place(VisualElement bx, VisualElement menu)
+        {
+            var layer = menu.parent;
+            var m = menuRect;
+            var origin = layer.worldBound;
+            float h = bx.resolvedStyle.height > 1 ? bx.resolvedStyle.height : 420f;
+            bx.style.left = m.xMax - origin.xMin + 8f;
+            bx.style.top = Mathf.Max(0f, m.yMax - origin.yMin - h);
         }
 
         private static VisualElement Row()
