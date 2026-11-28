@@ -108,6 +108,21 @@ namespace ProjectFM.MatchFaces
         }
 
         /// <summary>FM gives raw numbers (6.69999980926514): rating and distance to one decimal, xG/xA to two, % whole.</summary>
+        /// <summary>FM's names come wrapped in rich text tags (&lt;color&gt;&lt;link&gt;&lt;style&gt;): keep the plain text.</summary>
+        private static string Plain(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new System.Text.StringBuilder();
+            bool tag = false;
+            foreach (var c in s)
+            {
+                if (c == '<') { tag = true; continue; }
+                if (c == '>') { tag = false; continue; }
+                if (!tag) sb.Append(c);
+            }
+            return sb.ToString().Replace('…', ' ').Trim();
+        }
+
         private static string Format(string path, string raw)
         {
             if (!double.TryParse(raw.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)) return raw;
@@ -166,7 +181,7 @@ namespace ProjectFM.MatchFaces
             var menuTexts = new List<TextElement>();
             Collect(menu, menuTexts);
             var names = new List<string>();
-            foreach (var t in menuTexts) { var x = (t.text ?? "").Trim(); if (x.Length > 1) names.Add(x); }
+            foreach (var t in menuTexts) { var x = Plain(t.text); if (x.Length > 1) names.Add(x); }
             VisualElement byName = null;
             var seen = new List<string>();
             foreach (var doc in UnityEngine.Object.FindObjectsOfType<UIDocument>())
@@ -192,17 +207,21 @@ namespace ProjectFM.MatchFaces
                     Collect(tagEl, tags);
                     if (tags.Count == 0) continue;
                     var tag = tags[0];
-                    var n = (tag.text ?? "").Trim();
+                    var n = Plain(tag.text);
                     if (seen.Count < 30) seen.Add(n);
                     if (n.Length < 2) continue;
                     foreach (var x in names)
-                        if (x == n) return b;
-                        else if (byName == null && (x.StartsWith(n) || n.StartsWith(x))) byName = b;
+                        if (x == n) { misses = 0; return b; }
+                        else if (byName == null && x.Length > 3 && (x.StartsWith(n) || n.StartsWith(x))) byName = b;
                 }
             }
             if (byName != null) { misses = 0; return byName; }
-            if (names.Count > 0 && ++misses < 3) return null; // names not bound yet: wait a moment rather than guess
-            if (!toldMiss) { toldMiss = true; Plugin.L.LogInfo($"match faces: menu names [{string.Join(" | ", names)}] not found in the bar [{string.Join(" | ", seen)}], using the nearest block"); }
+            if (names.Count > 0)
+            {
+                // No guessing: a wrong player is worse than no box
+                if (++misses >= 4 && !toldMiss) { toldMiss = true; Plugin.L.LogInfo($"match faces: menu names [{string.Join(" | ", names)}] not found in the bar [{string.Join(" | ", seen)}]"); }
+                return null;
+            }
             var m = menuRect;
             VisualElement best = null;
             float bestD = float.MaxValue;
