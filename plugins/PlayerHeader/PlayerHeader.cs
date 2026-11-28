@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.1.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.2.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -33,7 +33,15 @@ namespace ProjectFM.PlayerHeader
     {
         public static bool On = true, HideName = true, HideClub = true, HideNation = true;
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
-        private const int Version = 2;
+        private const int Version = 3;
+        public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
+        public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
+        public static bool ColourNumbers = true;
+        public static Color[] LevelColours =
+        {
+            new Color(0.90f, 0.30f, 0.30f), new Color(0.95f, 0.55f, 0.25f), new Color(0.95f, 0.80f, 0.25f),
+            new Color(0.60f, 0.85f, 0.35f), new Color(0.30f, 0.80f, 0.40f),
+        };
         public static readonly List<(string title, List<(string label, string path)> rows)> Boxes = new();
         private static readonly string Path = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "PlayerHeader.cfg");
@@ -42,7 +50,7 @@ namespace ProjectFM.PlayerHeader
         {
             "# ProjectFM Player Header: boxes with the player's details in the header of the player page.",
             "# Restart FM after changing this file.",
-            "Version = 2",
+            "Version = 3",
             "# On: 1 shows the boxes, 0 hides them",
             "On = 1",
             "# Hide FM's own parts of the header that the boxes replace (1 hide, 0 keep):",
@@ -56,8 +64,22 @@ namespace ProjectFM.PlayerHeader
             "FontSize = 12",
             "RowHeight = 21",
             "#",
+            "# Icons: FM's morale face, condition heart and sharpness icon. FM picks its icon level with rules",
+            "# this plugin does not know, so these are the from-values (percent) for each level (?):",
+            "# condition hearts 2,3,4,5 and sharpness levels 2..7. Below the first value is level 1.",
+            "ConditionLevels = 59, 68, 77, 86",
+            "SharpnessLevels = 15, 30, 45, 60, 75, 90",
+            "# Colour the percent numbers by those levels (1 yes, 0 no)",
+            "ColourNumbers = 1",
+            "#",
             "# Boxes: a line [Title] starts a box, each line under it is  Label = FM data path.",
-            "# Two paths joined with + are shown side by side. fm:age is FM's own age text (\"29 years old (23/4/1999)\").",
+            "# Several parts joined with + are shown side by side. Special parts:",
+            "#   fm:age          FM's own age text (\"29 years old (23/4/1999)\")",
+            "#   icon:morale     FM's morale face   (from person.MoraleString)",
+            "#   icon:condition  FM's condition heart (from person.Condition)",
+            "#   icon:sharpness  FM's sharpness icon (from person.Sharpness)",
+            "#   a path ending in %  shows that value as a percent number, e.g. person.Condition%",
+            "# The list of FM data names is in PlayerHeader-paths.txt next to this file.",
             "# Add, remove or reorder lines as you like. A row FM has no data for stays empty.",
             "[Personal info]",
             "Name = person.Name",
@@ -73,10 +95,26 @@ namespace ProjectFM.PlayerHeader
             "Wage = person.FullContract.Wage.DisplayValue",
             "Contract ends = person.FullContract.EndDateDescription",
             "[Status]",
-            "Morale = person.MoraleString",
-            "Condition = person.ConditionString",
-            "Match sharpness = person.SharpnessStatusDescription",
+            "Morale = icon:morale + person.MoraleString",
+            "Condition = icon:condition + person.ConditionString + person.Condition%",
+            "Match sharpness = icon:sharpness + person.Sharpness%",
         };
+
+        private static float[] Floats(string v, float[] fallback)
+        {
+            var acc = new List<float>();
+            foreach (var part in v.Split(','))
+                if (float.TryParse(part.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var f)) acc.Add(f);
+            return acc.Count > 0 ? acc.ToArray() : fallback;
+        }
+
+        /// <summary>Level 1..n+1 of a value against ascending from-values.</summary>
+        public static int Level(float value, float[] from)
+        {
+            int l = 1;
+            foreach (var f in from) if (value >= f) l++;
+            return l;
+        }
 
         public static void Load()
         {
@@ -105,6 +143,8 @@ namespace ProjectFM.PlayerHeader
                     var k = line.Substring(0, eq).Trim();
                     var v = line.Substring(eq + 1).Trim();
                     if (rows != null) { rows.Add((k, v)); continue; }
+                    if (k.ToLowerInvariant() == "conditionlevels") { ConditionLevels = Floats(v, ConditionLevels); continue; }
+                    if (k.ToLowerInvariant() == "sharpnesslevels") { SharpnessLevels = Floats(v, SharpnessLevels); continue; }
                     if (!float.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
                     switch (k.ToLowerInvariant())
                     {
@@ -113,6 +153,7 @@ namespace ProjectFM.PlayerHeader
                         case "hideclub": HideClub = n != 0; break;
                         case "hidenation": HideNation = n != 0; break;
                         case "rowheight": RowHeight = Math.Clamp(n, 14f, 60f); break;
+                        case "colournumbers": ColourNumbers = n != 0; break;
                         case "labelwidth": LabelWidth = Math.Clamp(n, 40f, 400f); break;
                         case "valuewidth": ValueWidth = Math.Clamp(n, 40f, 600f); break;
                         case "fontsize": FontSize = Math.Clamp(n, 8f, 30f); break;
@@ -138,6 +179,73 @@ namespace ProjectFM.PlayerHeader
         private int errors, reported;
         private bool told, toldMissing, toldRight;
         private VisualElement last;
+
+        internal class LiveItem { public SIText Source; public VisualElement Shown; public string Kind; public bool Sharpness; public string Class; }
+        internal static readonly List<LiveItem> Live = new();
+
+        /// <summary>Icons and percent numbers follow their hidden FM texts.</summary>
+        [HideFromIl2Cpp]
+        private static void UpdateLive()
+        {
+            for (int i = Live.Count - 1; i >= 0; i--)
+            {
+                var it = Live[i];
+                if (it.Shown.panel == null) { Live.RemoveAt(i); continue; }
+                var raw = Plain(it.Source.text);
+                if (it.Kind == "morale")
+                {
+                    var cls = raw.Length == 0 ? null : "scaling-icons-morale-morale-" + raw.ToLowerInvariant().Replace(' ', '-');
+                    SetClass(it, cls);
+                    continue;
+                }
+                if (!float.TryParse(raw.Replace("%", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
+                {
+                    if (it.Kind == "percent") ((Label)it.Shown).text = raw;
+                    continue;
+                }
+                if (n > 100f) n /= 100f;   // FM keeps some values as 0..10000
+                if (it.Kind == "condition")
+                    SetClass(it, $"scaling-icons-condition-level-{Settings.Level(n, Settings.ConditionLevels)}-size-small-16px");
+                else if (it.Kind == "sharpness")
+                    SetClass(it, $"scaling-icons-sharpness-sharpness-{Settings.Level(n, Settings.SharpnessLevels)}-size-small-16px");
+                else
+                {
+                    var l = (Label)it.Shown;
+                    l.text = Math.Round(n).ToString(CultureInfo.InvariantCulture) + "%";
+                    if (Settings.ColourNumbers)
+                    {
+                        int lv = it.Sharpness
+                            ? (int)Math.Ceiling(Settings.Level(n, Settings.SharpnessLevels) * 5f / (Settings.SharpnessLevels.Length + 1))
+                            : Settings.Level(n, Settings.ConditionLevels);
+                        l.style.color = Settings.LevelColours[Math.Clamp(lv, 1, 5) - 1];
+                    }
+                }
+            }
+        }
+
+        [HideFromIl2Cpp]
+        private static void SetClass(LiveItem it, string cls)
+        {
+            if (it.Class == cls) return;
+            if (it.Class != null) it.Shown.RemoveFromClassList(it.Class);
+            if (cls != null) it.Shown.AddToClassList(cls);
+            it.Class = cls;
+        }
+
+        [HideFromIl2Cpp]
+        private static string Plain(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new System.Text.StringBuilder();
+            bool tag = false;
+            foreach (var c in s)
+            {
+                if (c == '<') { tag = true; continue; }
+                if (c == '>') { tag = false; continue; }
+                if (!tag) sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
 
         private void Update()
         {
@@ -181,6 +289,7 @@ namespace ProjectFM.PlayerHeader
                         if (!told) { told = true; Plugin.L.LogInfo($"player header: boxes added to the player page header ({Settings.Boxes.Count})"); }
                     }
                 }
+                UpdateLive();
                 errors = 0;
             }
             catch (Exception e) { if (++errors <= 3) Plugin.L.LogWarning("player header: " + e.Message); }
@@ -279,11 +388,44 @@ namespace ProjectFM.PlayerHeader
                         for (int i = 0; i < parts.Length; i++)
                         {
                             var p = parts[i].Trim();
-                            if (p.ToLowerInvariant() == "fm:age") p = "person.Age";
-                            var v = Text(p);
-                            v.style.fontSize = Settings.FontSize;
-                            v.style.unityTextAlign = TextAnchor.MiddleRight;
-                            if (i > 0) v.style.marginLeft = 6f;
+                            var low = p.ToLowerInvariant();
+                            if (low == "fm:age") p = "person.Age";
+                            VisualElement v;
+                            if (low.StartsWith("icon:") || p.EndsWith("%"))
+                            {
+                                // A hidden FM text gives the value; the shown icon/number is set from it each tick
+                                var kind = low.StartsWith("icon:") ? low.Substring(5) : "percent";
+                                var src = Text(kind switch
+                                {
+                                    "morale" => "person.MoraleString",
+                                    "condition" => "person.Condition",
+                                    "sharpness" => "person.Sharpness",
+                                    _ => p.Substring(0, p.Length - 1).Trim(),
+                                });
+                                src.style.position = Position.Absolute; src.style.width = 0; src.style.height = 0;
+                                src.style.opacity = 0; src.style.overflow = Overflow.Hidden;
+                                cell.Add(src);
+                                if (kind == "percent")
+                                {
+                                    var num = Label("", Settings.FontSize, Color.white);
+                                    num.style.unityFontStyleAndWeight = FontStyle.Bold;
+                                    v = num;
+                                }
+                                else
+                                {
+                                    v = new VisualElement { pickingMode = PickingMode.Ignore };
+                                    v.style.width = 16f; v.style.height = 16f; v.style.flexShrink = 0f;
+                                }
+                                Live.Add(new LiveItem { Source = src, Shown = v, Kind = kind, Sharpness = low.Contains("sharp") || p.ToLowerInvariant().Contains("sharp") });
+                            }
+                            else
+                            {
+                                var t = Text(p);
+                                t.style.fontSize = Settings.FontSize;
+                                t.style.unityTextAlign = TextAnchor.MiddleRight;
+                                v = t;
+                            }
+                            if (cell.childCount > 0) v.style.marginLeft = 6f;
                             cell.Add(v);
                         }
                     }
