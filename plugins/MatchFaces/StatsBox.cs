@@ -104,6 +104,13 @@ namespace ProjectFM.MatchFaces
             }
             box.style.display = DisplayStyle.Flex;
             Place(box, menu);
+            if (!toldProbe && texts.Count >= paths.Count + Probes.Length && texts[1].text is { Length: > 0 })
+            {
+                toldProbe = true;
+                var parts = new List<string>();
+                for (int i = 0; i < Probes.Length; i++) parts.Add($"{Probes[i]} = \"{texts[paths.Count + i].text}\"");
+                Plugin.L.LogInfo("match faces: heatmap probe " + string.Join(", ", parts));
+            }
             if (!toldOpen && texts.Count > 0) { toldOpen = true; Plugin.L.LogInfo($"match faces: stats box shown beside FM's menu ({texts.Count} values, menu at {menu.worldBound})"); }
         }
 
@@ -240,6 +247,14 @@ namespace ProjectFM.MatchFaces
             return best;
         }
 
+        private static readonly string[] Probes =
+        {
+            "team.HeatMap", "team.HeatMap.HeatMapXResolution", "team.HeatMap.HeatMapYResolution", "team.HeatMap.HeatMapSubjectPlayer",
+            "team.HeatMapDefaultPlayer", "team.HeatMapPlayerList", "playerinfo.HeatMap", "playerinfo.person.HeatMap",
+            "fixture.HomeHeatMap", "match.HomeHeatMap", "playerinfo.Fixture", "team.Name",
+        };
+        private static bool toldProbe;
+
         private static IEnumerable<string> Paths()
         {
             yield return "playerinfo.person.Name";
@@ -256,6 +271,8 @@ namespace ProjectFM.MatchFaces
             st.position = Position.Absolute;
             st.width = 0; st.height = 0; st.opacity = 0; st.overflow = Overflow.Hidden;
             foreach (var p in Paths()) src.Add(Text(p, "body-sm", false));
+            // Heatmap probe (log only): which heatmap data the bar block can reach, for the next step
+            foreach (var p in Probes) src.Add(Text(p, "body-sm", false));
             block.Add(src);
             BindableElementUtils.BindHierarchy(src);
             return src;
