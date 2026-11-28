@@ -16,7 +16,7 @@ namespace ProjectFM.ScreenDump
     /// classes and text) to a file next to this plugin. Reads only; changes nothing in the game.
     /// Used to build ProjectFM's plugins for a screen without guessing.
     /// </summary>
-    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.1.0")]
+    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.2.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -125,11 +125,13 @@ namespace ProjectFM.ScreenDump
             catch { }
             sb.Append('\n');
             int n;
-            try { n = e.childCount; } catch { return; }
+            // The full hierarchy: e[i] only lists an element's content box, so a scroll view or
+            // grid would hide whatever sits beside it (FM's player page header does)
+            try { n = e.hierarchy.childCount; } catch { return; }
             for (int i = 0; i < n; i++)
             {
                 VisualElement c;
-                try { c = e[i]; } catch { continue; }
+                try { c = e.hierarchy[i]; } catch { continue; }
                 if (c != null) Walk(c, depth + 1, sb, ref count);
             }
         }

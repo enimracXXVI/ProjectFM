@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.2")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.3")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -173,7 +173,7 @@ namespace ProjectFM.PlayerHeader
             if (acc.Count == 0)
                 foreach (var doc in FindObjectsOfType<UIDocument>())
                     if (doc.rootVisualElement != null) acc.Add(doc.rootVisualElement);
-            if (!toldRoots) { toldRoots = true; Plugin.L.LogInfo($"player header: {acc.Count} UI roots"); }
+            if (!toldRoots && acc.Count > 0) { toldRoots = true; Plugin.L.LogInfo($"player header: {acc.Count} UI roots"); }
             return acc;
         }
         private static bool toldPanels, toldRoots;
@@ -278,7 +278,8 @@ namespace ProjectFM.PlayerHeader
         {
             if (e.ClassListContains(cls)) { acc.Add(e); return; }
             if (depth > 400) return;
-            for (int i = 0; i < e.childCount; i++) FindClass(e[i], cls, acc, depth + 1);
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) FindClass(h[i], cls, acc, depth + 1);
         }
 
         /// <summary>Named elements under the header (for the log when the banner is not where expected).</summary>
@@ -290,7 +291,8 @@ namespace ProjectFM.PlayerHeader
             {
                 if (acc.Count > 60 || d > 12) return;
                 if (!string.IsNullOrEmpty(x.name) && x.name != "Frame") acc.Add(new string('>', d) + x.name);
-                for (int i = 0; i < x.childCount; i++) Walk(x[i], d + 1);
+                var h = x.hierarchy;
+                for (int i = 0; i < h.childCount; i++) Walk(h[i], d + 1);
             }
             Walk(e, 0);
             return string.Join(" ", acc);
@@ -309,7 +311,8 @@ namespace ProjectFM.PlayerHeader
             acc ??= new List<VisualElement>();
             if (e.name == name) { acc.Add(e); return acc; }
             if (depth > 400) return acc;
-            for (int i = 0; i < e.childCount; i++) Find(e[i], name, acc, depth + 1);
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) Find(h[i], name, acc, depth + 1);
             return acc;
         }
     }
