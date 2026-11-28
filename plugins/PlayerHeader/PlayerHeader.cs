@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.1")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -125,10 +125,8 @@ namespace ProjectFM.PlayerHeader
             next = Time.realtimeSinceStartup + 0.5f;
             try
             {
-                foreach (var doc in FindObjectsOfType<UIDocument>())
+                foreach (var root in Roots())
                 {
-                    var root = doc.rootVisualElement;
-                    if (root == null) continue;
                     var banners = new List<VisualElement>();
                     foreach (var name in Banners) Find(root, name, banners);
                     if (banners.Count == 0) FindClass(root, "report-player-banner-max-human-mockup", banners);
@@ -153,6 +151,32 @@ namespace ProjectFM.PlayerHeader
             }
             catch (Exception e) { if (++errors <= 3) Plugin.L.LogWarning("player header: " + e.Message); }
         }
+
+        /// <summary>
+        /// Every UI root: the UIDocuments, plus every runtime panel Unity draws. FM draws the player
+        /// page header on a panel of its own that no UIDocument holds.
+        /// </summary>
+        [HideFromIl2Cpp]
+        private static List<VisualElement> Roots()
+        {
+            var acc = new List<VisualElement>();
+            try
+            {
+                var panels = UIElementsRuntimeUtility.GetSortedPlayerPanels();
+                for (int i = 0; i < panels.Count; i++)
+                {
+                    var tree = panels[i]?.visualTree;
+                    if (tree != null && !acc.Contains(tree)) acc.Add(tree);
+                }
+            }
+            catch (Exception e) { if (!toldPanels) { toldPanels = true; Plugin.L.LogWarning("player header: panels: " + e.Message); } }
+            if (acc.Count == 0)
+                foreach (var doc in FindObjectsOfType<UIDocument>())
+                    if (doc.rootVisualElement != null) acc.Add(doc.rootVisualElement);
+            if (!toldRoots) { toldRoots = true; Plugin.L.LogInfo($"player header: {acc.Count} UI roots"); }
+            return acc;
+        }
+        private static bool toldPanels, toldRoots;
 
         /// <summary>Once, a few seconds after the first boxes: what each row shows (empty = FM has no data there).</summary>
         [HideFromIl2Cpp]

@@ -16,7 +16,7 @@ namespace ProjectFM.ScreenDump
     /// classes and text) to a file next to this plugin. Reads only; changes nothing in the game.
     /// Used to build ProjectFM's plugins for a screen without guessing.
     /// </summary>
-    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.0.0")]
+    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -72,21 +72,37 @@ namespace ProjectFM.ScreenDump
         {
             int count = 0;
             var sb = new StringBuilder();
-            var docs = UnityEngine.Object.FindObjectsOfType<UIDocument>();
-            foreach (var doc in docs)
+            // Every runtime panel's whole tree (FM draws some parts, like the player page header,
+            // outside its UIDocuments); the UIDocuments only if the panel list is not available
+            bool any = false;
+            try
             {
-                var root = doc.rootVisualElement;
-                if (root == null) continue;
-                sb.Append("##### UIDocument ").Append(doc.name).Append('\n');
-                Walk(root, 0, sb, ref count);
+                var panels = UIElementsRuntimeUtility.GetSortedPlayerPanels();
+                for (int i = 0; i < panels.Count; i++)
+                {
+                    var tree = panels[i]?.visualTree;
+                    if (tree == null) continue;
+                    any = true;
+                    sb.Append("##### Panel ").Append(i).Append('\n');
+                    Walk(tree, 0, sb, ref count);
+                }
             }
+            catch (System.Exception e) { sb.Append("##### panels: ").Append(e.Message).Append('\n'); }
+            if (!any)
+                foreach (var doc in UnityEngine.Object.FindObjectsOfType<UIDocument>())
+                {
+                    var root = doc.rootVisualElement;
+                    if (root == null) continue;
+                    sb.Append("##### UIDocument ").Append(doc.name).Append('\n');
+                    Walk(root, 0, sb, ref count);
+                }
             File.WriteAllText(file, sb.ToString());
             return count;
         }
 
         private static void Walk(VisualElement e, int depth, StringBuilder sb, ref int count)
         {
-            if (depth > 80) return;
+            if (depth > 150) return;
             count++;
             string type;
             try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
