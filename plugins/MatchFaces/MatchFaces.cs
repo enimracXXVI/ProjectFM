@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.MatchFaces
 {
-    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.2.1")]
+    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.2.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -32,7 +32,7 @@ namespace ProjectFM.MatchFaces
     internal static class Settings
     {
         public static float Size = 32f, Gap = 2f;
-        public static bool StatsBox = true;
+        public static bool StatsBox = true, StatsBoxUnused = false;
         private static readonly string Path = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "MatchFaces.cfg");
 
@@ -50,6 +50,12 @@ namespace ProjectFM.MatchFaces
                         "# Box with the player's match stats next to FM's menu when you click a player (1 on, 0 off)",
                         "StatsBox = 1",
                     });
+                if (!File.ReadAllText(Path).ToLowerInvariant().Contains("statsboxunused"))
+                    File.AppendAllLines(Path, new[]
+                    {
+                        "# Show the box also for players with no match rating yet (unused subs): 1 yes, 0 no",
+                        "StatsBoxUnused = 0",
+                    });
                 foreach (var raw in File.ReadAllLines(Path))
                 {
                     var line = raw.Trim();
@@ -61,6 +67,7 @@ namespace ProjectFM.MatchFaces
                     if (k == "size") Size = Math.Clamp(n, 16f, 80f);
                     if (k == "gap") Gap = Math.Clamp(n, -20f, 20f);
                     if (k == "statsbox") StatsBox = n != 0;
+                    if (k == "statsboxunused") StatsBoxUnused = n != 0;
                 }
             }
             catch (Exception e) { Plugin.L.LogWarning("match faces: settings: " + e.Message); }

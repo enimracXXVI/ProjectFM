@@ -56,10 +56,12 @@ namespace ProjectFM.MatchFaces
         };
 
         private const string SourceMark = "pfm-match-stats-source";
+        private const string NameMark = "pfm-match-stats-name";
         private static VisualElement box;              // the visible box, on FM's top layer
         private static readonly List<Label> shown = new();
         private static bool toldOpen;
         private static Rect menuRect;
+        private static int misses;
 
         private static VisualElement Up(VisualElement e, string cls)
         {
@@ -85,6 +87,10 @@ namespace ProjectFM.MatchFaces
                 box = BuildShown();
                 layer.Add(box);
             }
+            // Unused subs: no rating yet, nothing to show (unless the cfg says so)
+            if (!Settings.StatsBoxUnused && texts.Count > 1 && !(double.TryParse((texts[1].text ?? "").Replace(',', '.'),
+                    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rating) && rating > 0))
+            { if (box != null) box.style.display = DisplayStyle.None; return; }
             var paths = new List<string>(Paths());
             for (int i = 0; i < shown.Count && i < texts.Count; i++)
             {
@@ -151,6 +157,40 @@ namespace ProjectFM.MatchFaces
         /// <summary>The squad bar block the menu was opened from (FM opens it just above, lined up).</summary>
         private static VisualElement ClickedBlock(VisualElement menu)
         {
+            // FM's menu starts with the player's full name: find the bar block of that player
+            var menuTexts = new List<TextElement>();
+            Collect(menu, menuTexts);
+            var names = new List<string>();
+            foreach (var t in menuTexts) { var x = (t.text ?? "").Trim(); if (x.Length > 1) names.Add(x); }
+            VisualElement byName = null;
+            foreach (var doc in UnityEngine.Object.FindObjectsOfType<UIDocument>())
+            {
+                var root = doc.rootVisualElement;
+                if (root == null) continue;
+                foreach (var b in Find(root, "BindingRoot_SquadOverviewPlayerBlock"))
+                {
+                    if (b.worldBound.width < 5) continue;
+                    var tag = Child(b, NameMark) as TextElement;
+                    if (tag == null)
+                    {
+                        var t = Text("playerinfo.person.Name", "body-sm", false);
+                        t.name = NameMark;
+                        t.pickingMode = PickingMode.Ignore;
+                        t.style.position = Position.Absolute; t.style.width = 0; t.style.height = 0;
+                        t.style.opacity = 0; t.style.overflow = Overflow.Hidden;
+                        b.Add(t);
+                        BindableElementUtils.BindHierarchy(t);
+                        continue;
+                    }
+                    var n = (tag.text ?? "").Trim();
+                    if (n.Length < 2) continue;
+                    foreach (var x in names)
+                        if (x == n) return b;
+                        else if (byName == null && (x.StartsWith(n) || n.StartsWith(x))) byName = b;
+                }
+            }
+            if (byName != null) { misses = 0; return byName; }
+            if (names.Count > 0 && ++misses < 15) return null; // names not bound yet: wait a few frames rather than guess
             var m = menuRect;
             VisualElement best = null;
             float bestD = float.MaxValue;
@@ -255,7 +295,10 @@ namespace ProjectFM.MatchFaces
             var m = menuRect;
             var origin = layer.worldBound;
             float h = bx.resolvedStyle.height > 1 ? bx.resolvedStyle.height : 420f;
-            bx.style.left = m.xMax - origin.xMin + 8f;
+            float w = bx.resolvedStyle.width > 1 ? bx.resolvedStyle.width : 300f;
+            float left = m.xMax - origin.xMin + 8f;
+            if (left + w > origin.width - 4f) left = m.xMin - origin.xMin - w - 8f; // no room on the right: go left of the menu
+            bx.style.left = Mathf.Max(0f, left);
             bx.style.top = Mathf.Max(0f, m.yMax - origin.yMin - h);
         }
 
