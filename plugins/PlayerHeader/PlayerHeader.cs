@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.3")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -31,8 +31,9 @@ namespace ProjectFM.PlayerHeader
     /// <summary>PlayerHeader.cfg next to the plugin: sizes and the boxes with their rows (label = FM data path).</summary>
     internal static class Settings
     {
-        public static bool On = true;
-        public static float LabelWidth = 120f, ValueWidth = 190f, FontSize = 13f;
+        public static bool On = true, HideName = true, HideClub = true, HideNation = true;
+        public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
+        private const int Version = 2;
         public static readonly List<(string title, List<(string label, string path)> rows)> Boxes = new();
         private static readonly string Path = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "PlayerHeader.cfg");
@@ -41,18 +42,27 @@ namespace ProjectFM.PlayerHeader
         {
             "# ProjectFM Player Header: boxes with the player's details in the header of the player page.",
             "# Restart FM after changing this file.",
+            "Version = 2",
             "# On: 1 shows the boxes, 0 hides them",
             "On = 1",
-            "# Widths of the label and value columns and the text size (pixels)",
-            "LabelWidth = 120",
-            "ValueWidth = 190",
-            "FontSize = 13",
+            "# Hide FM's own parts of the header that the boxes replace (1 hide, 0 keep):",
+            "# name/position/age block, club block, nation block. Value, contract, Actions and scouting stay.",
+            "HideName = 1",
+            "HideClub = 1",
+            "HideNation = 1",
+            "# Widths of the label and value columns, text size and row height (pixels)",
+            "LabelWidth = 110",
+            "ValueWidth = 200",
+            "FontSize = 12",
+            "RowHeight = 21",
             "#",
             "# Boxes: a line [Title] starts a box, each line under it is  Label = FM data path.",
+            "# Two paths joined with + are shown side by side. fm:age is FM's own age text (\"29 years old (23/4/1999)\").",
             "# Add, remove or reorder lines as you like. A row FM has no data for stays empty.",
             "[Personal info]",
-            "Age = person.Age",
-            "Date of birth = person.DateOfBirth",
+            "Name = person.Name",
+            "Position = person.PositionCombinedString",
+            "Age = fm:age",
             "Nationality = person.NationalityText",
             "National teams = person.InternationalCapsAndGoalsString",
             "ID = person.UniqueId",
@@ -61,7 +71,7 @@ namespace ProjectFM.PlayerHeader
             "Division = person.Division.Name",
             "Playing time = person.FullContract.AgreedPlayingTime.DisplayValue",
             "Wage = person.FullContract.Wage.DisplayValue",
-            "Contract = person.FullContract.EndDateDescription",
+            "Contract ends = person.FullContract.EndDateDescription",
             "[Status]",
             "Morale = person.MoraleString",
             "Condition = person.ConditionString",
@@ -72,6 +82,12 @@ namespace ProjectFM.PlayerHeader
         {
             try
             {
+                // A cfg from an older version gets the new layout (the old one is kept as .old)
+                if (File.Exists(Path) && !File.ReadAllText(Path).Contains("Version = " + Version))
+                {
+                    File.Copy(Path, Path + ".old", true);
+                    File.Delete(Path);
+                }
                 if (!File.Exists(Path)) File.WriteAllLines(Path, Default);
                 List<(string, string)> rows = null;
                 foreach (var raw in File.ReadAllLines(Path))
@@ -93,6 +109,10 @@ namespace ProjectFM.PlayerHeader
                     switch (k.ToLowerInvariant())
                     {
                         case "on": On = n != 0; break;
+                        case "hidename": HideName = n != 0; break;
+                        case "hideclub": HideClub = n != 0; break;
+                        case "hidenation": HideNation = n != 0; break;
+                        case "rowheight": RowHeight = Math.Clamp(n, 14f, 60f); break;
                         case "labelwidth": LabelWidth = Math.Clamp(n, 40f, 400f); break;
                         case "valuewidth": ValueWidth = Math.Clamp(n, 40f, 600f); break;
                         case "fontsize": FontSize = Math.Clamp(n, 8f, 30f); break;
@@ -116,7 +136,7 @@ namespace ProjectFM.PlayerHeader
         private const string Mark = "pfm-player-header";
         private float next;
         private int errors, reported;
-        private bool told, toldMissing;
+        private bool told, toldMissing, toldRight;
         private VisualElement last;
 
         private void Update()
@@ -140,9 +160,23 @@ namespace ProjectFM.PlayerHeader
                     {
                         var have = Child(banner, Mark);
                         if (have != null) { Report(have); continue; }
-                        var boxes = Build();
+                        // FM's banner: [0] name/position/age, [1] status flags + Actions, [2] club | nation | value | scouting
+                        var nameFrame = banner.childCount > 0 ? banner[0] : null;
+                        var actions = banner.childCount > 1 ? banner[1] : null;
+                        var right = banner.childCount > 2 ? banner[2] : null;
+                        var age = nameFrame != null ? First(nameFrame, "data_display-cell-standard-regular-2") : null;
+                        var boxes = Build(age);
                         banner.Insert(Math.Min(1, banner.childCount), boxes);
                         BindableElementUtils.BindHierarchy(boxes);
+                        if (Settings.HideName && nameFrame != null) nameFrame.style.display = DisplayStyle.None;
+                        if (actions != null) actions.style.flexShrink = 0f;
+                        if (right != null && right.childCount >= 8)
+                        {
+                            // divider, club, divider, nation, divider, value/contract, divider, scouting
+                            if (Settings.HideClub) { right[0].style.display = DisplayStyle.None; right[1].style.display = DisplayStyle.None; }
+                            if (Settings.HideNation) { right[2].style.display = DisplayStyle.None; right[3].style.display = DisplayStyle.None; }
+                        }
+                        else if (!toldRight) { toldRight = true; Plugin.L.LogInfo($"player header: FM's right part has {right?.childCount ?? 0} parts, not hiding club/nation; " + (right != null ? Names(right) : "")); }
                         last = boxes;
                         if (!told) { told = true; Plugin.L.LogInfo($"player header: boxes added to the player page header ({Settings.Boxes.Count})"); }
                     }
@@ -194,7 +228,7 @@ namespace ProjectFM.PlayerHeader
         }
 
         [HideFromIl2Cpp]
-        private static VisualElement Build()
+        private static VisualElement Build(VisualElement fmAge)
         {
             var wrap = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
             wrap.style.flexDirection = FlexDirection.Row;
@@ -209,7 +243,7 @@ namespace ProjectFM.PlayerHeader
                 st.marginRight = 10f;
                 st.flexShrink = 1f;
                 var head = Label(title.ToUpperInvariant(), Settings.FontSize - 2f, new Color(0.62f, 0.66f, 0.72f));
-                head.style.marginBottom = 3f;
+                head.style.marginBottom = 2f;
                 box.Add(head);
                 foreach (var (label, path) in rows)
                 {
@@ -218,18 +252,42 @@ namespace ProjectFM.PlayerHeader
                     rs.flexDirection = FlexDirection.Row;
                     rs.alignItems = Align.Center;
                     rs.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
-                    rs.marginBottom = 2f;
-                    rs.paddingLeft = 8f; rs.paddingRight = 8f; rs.paddingTop = 3f; rs.paddingBottom = 3f;
+                    rs.marginBottom = 1f;
+                    rs.height = Settings.RowHeight;
+                    rs.paddingLeft = 8f; rs.paddingRight = 8f; rs.paddingTop = 0f; rs.paddingBottom = 0f;
                     rs.borderTopLeftRadius = rs.borderTopRightRadius = rs.borderBottomLeftRadius = rs.borderBottomRightRadius = 3f;
                     var l = Label(label.ToUpperInvariant(), Settings.FontSize - 2f, new Color(0.70f, 0.74f, 0.80f));
                     l.style.width = Settings.LabelWidth;
                     l.style.unityFontStyleAndWeight = FontStyle.Bold;
                     row.Add(l);
-                    var v = Text(path);
-                    v.style.width = Settings.ValueWidth;
-                    v.style.fontSize = Settings.FontSize;
-                    v.style.unityTextAlign = TextAnchor.MiddleRight;
-                    row.Add(v);
+                    var cell = new VisualElement { pickingMode = PickingMode.Ignore };
+                    cell.style.width = Settings.ValueWidth;
+                    cell.style.flexDirection = FlexDirection.Row;
+                    cell.style.justifyContent = Justify.FlexEnd;
+                    cell.style.alignItems = Align.Center;
+                    cell.style.overflow = Overflow.Hidden;
+                    if (path.Trim().ToLowerInvariant() == "fm:age" && fmAge != null)
+                    {
+                        // FM's own age text ("29 years old (23/4/1999)"), moved into the row
+                        fmAge.RemoveFromHierarchy();
+                        fmAge.style.marginLeft = 0; fmAge.style.marginRight = 0;
+                        cell.Add(fmAge);
+                    }
+                    else
+                    {
+                        var parts = path.Split('+');
+                        for (int i = 0; i < parts.Length; i++)
+                        {
+                            var p = parts[i].Trim();
+                            if (p.ToLowerInvariant() == "fm:age") p = "person.Age";
+                            var v = Text(p);
+                            v.style.fontSize = Settings.FontSize;
+                            v.style.unityTextAlign = TextAnchor.MiddleRight;
+                            if (i > 0) v.style.marginLeft = 6f;
+                            cell.Add(v);
+                        }
+                    }
+                    row.Add(cell);
                     box.Add(row);
                 }
                 wrap.Add(box);
@@ -271,6 +329,13 @@ namespace ProjectFM.PlayerHeader
             var t = e.TryCast<SIText>();
             if (t != null) { acc.Add(t); return; }
             for (int i = 0; i < e.childCount; i++) Collect(e[i], acc);
+        }
+
+        [HideFromIl2Cpp]
+        private static VisualElement First(VisualElement e, string name)
+        {
+            var l = Find(e, name);
+            return l.Count > 0 ? l[0] : null;
         }
 
         [HideFromIl2Cpp]
