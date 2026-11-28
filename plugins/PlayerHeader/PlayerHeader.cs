@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.3.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.4.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -34,6 +34,7 @@ namespace ProjectFM.PlayerHeader
         public static bool On = true, HideName = true, HideClub = true, HideNation = true;
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
         private const int Version = 4;
+        public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
         public static bool ShirtNumber = true;
         public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
@@ -77,6 +78,9 @@ namespace ProjectFM.PlayerHeader
             "# condition hearts 2,3,4,5 and sharpness levels 2..7. Below the first value is level 1.",
             "ConditionLevels = 59, 68, 77, 86",
             "SharpnessLevels = 15, 30, 45, 60, 75, 90",
+            "# Rating pill colours like FM's Av Rat column: green from this rating, red below this one, grey between (?)",
+            "RatingGreenFrom = 7.0",
+            "RatingRedBelow = 6.0",
             "# Colour the percent numbers by those levels (1 yes, 0 no)",
             "ColourNumbers = 1",
             "#",
@@ -87,6 +91,8 @@ namespace ProjectFM.PlayerHeader
             "#   icon:condition  FM's condition heart (from person.Condition)",
             "#   icon:sharpness  FM's sharpness icon (from person.Sharpness)",
             "#   a path ending in %  shows that value as a percent number, e.g. person.Condition%",
+            "#   path:0.00       a number with 2 decimals (path:0 whole, path:0.0 one decimal), e.g. person.AverageRating:0.00",
+            "#   rating:path     a rating pill like FM's Av Rat column, e.g. rating:person.AverageRating",
             "# The list of FM data names is in PlayerHeader-paths.txt next to this file.",
             "# Add, remove or reorder lines as you like. A row FM has no data for stays empty.",
             "[Personal info]",
@@ -168,6 +174,8 @@ namespace ProjectFM.PlayerHeader
                         case "hidenation": HideNation = n != 0; break;
                         case "rowheight": RowHeight = Math.Clamp(n, 14f, 60f); break;
                         case "colournumbers": ColourNumbers = n != 0; break;
+                        case "ratinggreenfrom": RatingGreenFrom = n; break;
+                        case "ratingredbelow": RatingRedBelow = n; break;
                         case "shirtnumber": ShirtNumber = n != 0; break;
                         case "shirtnumbersize": ShirtNumberSize = Math.Clamp(n, 20f, 300f); break;
                         case "shirtnumberopacity": ShirtNumberOpacity = Math.Clamp(n, 0f, 1f); break;
@@ -199,7 +207,7 @@ namespace ProjectFM.PlayerHeader
         private bool told, toldMissing, toldRight;
         private VisualElement last;
 
-        internal class LiveItem { public SIText Source; public VisualElement Shown; public string Kind; public bool Sharpness; public string Class; }
+        internal class LiveItem { public SIText Source; public VisualElement Shown; public string Kind; public bool Sharpness; public string Class; public string Format; }
         internal static readonly List<LiveItem> Live = new();
 
         /// <summary>Icons and percent numbers follow their hidden FM texts.</summary>
@@ -214,12 +222,33 @@ namespace ProjectFM.PlayerHeader
                 if (it.Kind == "morale")
                 {
                     var cls = raw.Length == 0 ? null : "scaling-icons-morale-morale-" + raw.ToLowerInvariant().Replace(' ', '-');
+                    if (cls != null && cls != it.Class && !toldMorale) { toldMorale = true; Plugin.L.LogInfo($"player header: morale icon class {cls}"); }
                     SetClass(it, cls);
                     continue;
                 }
                 if (!float.TryParse(raw.Replace("%", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
                 {
                     if (it.Kind == "percent") ((Label)it.Shown).text = raw;
+                    continue;
+                }
+                if (it.Kind == "format")
+                {
+                    string txt;
+                    try { txt = n.ToString(it.Format, CultureInfo.InvariantCulture); } catch { txt = raw; }
+                    ((Label)it.Shown).text = txt;
+                    continue;
+                }
+                if (it.Kind == "rating")
+                {
+                    var pill = (Label)it.Shown;
+                    pill.text = n <= 0 ? "-" : n.ToString("0.00", CultureInfo.InvariantCulture);
+                    var bg = n <= 0 ? new Color(0.35f, 0.36f, 0.40f)
+                        : n >= Settings.RatingGreenFrom ? new Color(0.42f, 0.52f, 0.10f)
+                        : n < Settings.RatingRedBelow ? new Color(0.70f, 0.22f, 0.22f)
+                        : new Color(0.38f, 0.39f, 0.42f);
+                    pill.style.backgroundColor = bg;
+                    var edge = new Color(Math.Min(1f, bg.r + 0.25f), Math.Min(1f, bg.g + 0.25f), Math.Min(1f, bg.b + 0.25f));
+                    pill.style.borderTopColor = pill.style.borderBottomColor = pill.style.borderLeftColor = pill.style.borderRightColor = edge;
                     continue;
                 }
                 if (n > 100f) n /= 100f;   // FM keeps some values as 0..10000
@@ -363,7 +392,7 @@ namespace ProjectFM.PlayerHeader
             if (!toldRoots && acc.Count > 0) { toldRoots = true; Plugin.L.LogInfo($"player header: {acc.Count} UI roots"); }
             return acc;
         }
-        private static bool toldPanels, toldRoots, toldNumber;
+        private static bool toldPanels, toldRoots, toldNumber, toldMorale;
 
         /// <summary>Once, a few seconds after the first boxes: what each row shows (empty = FM has no data there).</summary>
         [HideFromIl2Cpp]
@@ -435,21 +464,40 @@ namespace ProjectFM.PlayerHeader
                             var low = p.ToLowerInvariant();
                             if (low == "fm:age") p = "person.Age";
                             VisualElement v;
-                            if (low.StartsWith("icon:") || p.EndsWith("%"))
+                            string fmt = null;
+                            int colon = p.IndexOf(':');
+                            if (colon > 0 && !low.StartsWith("icon:") && !low.StartsWith("rating:")) { fmt = p.Substring(colon + 1).Trim(); p = p.Substring(0, colon).Trim(); }
+                            if (low.StartsWith("icon:") || low.StartsWith("rating:") || p.EndsWith("%") || fmt != null)
                             {
                                 // A hidden FM text gives the value; the shown icon/number is set from it each tick
-                                var kind = low.StartsWith("icon:") ? low.Substring(5) : "percent";
+                                var kind = low.StartsWith("icon:") ? low.Substring(5).Trim()
+                                    : low.StartsWith("rating:") ? "rating"
+                                    : fmt != null ? "format" : "percent";
                                 var src = Text(kind switch
                                 {
                                     "morale" => "person.MoraleString",
                                     "condition" => "person.Condition",
                                     "sharpness" => "person.Sharpness",
+                                    "rating" => p.Substring(7).Trim(),
+                                    "format" => p,
                                     _ => p.Substring(0, p.Length - 1).Trim(),
                                 });
                                 src.style.position = Position.Absolute; src.style.width = 0; src.style.height = 0;
                                 src.style.opacity = 0; src.style.overflow = Overflow.Hidden;
                                 cell.Add(src);
-                                if (kind == "percent")
+                                if (kind == "rating")
+                                {
+                                    var pill = Label("", Settings.FontSize, Color.white);
+                                    var ps = pill.style;
+                                    ps.unityFontStyleAndWeight = FontStyle.Bold;
+                                    ps.unityTextAlign = TextAnchor.MiddleCenter;
+                                    ps.minWidth = 44f;
+                                    ps.paddingLeft = 6f; ps.paddingRight = 6f; ps.paddingTop = 0f; ps.paddingBottom = 0f;
+                                    ps.borderTopLeftRadius = ps.borderTopRightRadius = ps.borderBottomLeftRadius = ps.borderBottomRightRadius = 9f;
+                                    ps.borderTopWidth = ps.borderBottomWidth = ps.borderLeftWidth = ps.borderRightWidth = 1f;
+                                    v = pill;
+                                }
+                                else if (kind == "percent" || kind == "format")
                                 {
                                     var num = Label("", Settings.FontSize, Color.white);
                                     num.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -457,10 +505,11 @@ namespace ProjectFM.PlayerHeader
                                 }
                                 else
                                 {
-                                    v = new VisualElement { pickingMode = PickingMode.Ignore };
+                                    // FM's morale faces are image classes (--unity-image), so an Image; the others are backgrounds
+                                    v = kind == "morale" ? new Image { pickingMode = PickingMode.Ignore } : new VisualElement { pickingMode = PickingMode.Ignore };
                                     v.style.width = 16f; v.style.height = 16f; v.style.flexShrink = 0f;
                                 }
-                                Live.Add(new LiveItem { Source = src, Shown = v, Kind = kind, Sharpness = low.Contains("sharp") || p.ToLowerInvariant().Contains("sharp") });
+                                Live.Add(new LiveItem { Source = src, Shown = v, Kind = kind, Format = fmt, Sharpness = low.Contains("sharp") || p.ToLowerInvariant().Contains("sharp") });
                             }
                             else
                             {
