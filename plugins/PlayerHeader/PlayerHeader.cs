@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.0.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -111,11 +111,12 @@ namespace ProjectFM.PlayerHeader
     public class Runner : MonoBehaviour
     {
         public Runner(IntPtr ptr) : base(ptr) { }
-        private const string Banner = "report-player-banner-max";
+        private static readonly string[] Banners = { "report-player-banner-max", "report-player-banner-mid" };
+        private const string HeaderRoot = "PlayerReportHeaderBindingExpect";
         private const string Mark = "pfm-player-header";
         private float next;
         private int errors, reported;
-        private bool told;
+        private bool told, toldMissing;
         private VisualElement last;
 
         private void Update()
@@ -128,7 +129,16 @@ namespace ProjectFM.PlayerHeader
                 {
                     var root = doc.rootVisualElement;
                     if (root == null) continue;
-                    foreach (var banner in Find(root, Banner))
+                    var banners = new List<VisualElement>();
+                    foreach (var name in Banners) Find(root, name, banners);
+                    if (banners.Count == 0) FindClass(root, "report-player-banner-max-human-mockup", banners);
+                    if (banners.Count == 0) FindClass(root, "report-player-banner-mid-human-mockup", banners);
+                    if (banners.Count == 0 && !toldMissing && Find(root, HeaderRoot).Count > 0)
+                    {
+                        toldMissing = true;
+                        Plugin.L.LogInfo("player header: FM's player header is open but its banner was not found; " + Names(Find(root, HeaderRoot)[0]));
+                    }
+                    foreach (var banner in banners)
                     {
                         var have = Child(banner, Mark);
                         if (have != null) { Report(have); continue; }
@@ -240,6 +250,29 @@ namespace ProjectFM.PlayerHeader
         }
 
         [HideFromIl2Cpp]
+        private static void FindClass(VisualElement e, string cls, List<VisualElement> acc, int depth = 0)
+        {
+            if (e.ClassListContains(cls)) { acc.Add(e); return; }
+            if (depth > 400) return;
+            for (int i = 0; i < e.childCount; i++) FindClass(e[i], cls, acc, depth + 1);
+        }
+
+        /// <summary>Named elements under the header (for the log when the banner is not where expected).</summary>
+        [HideFromIl2Cpp]
+        private static string Names(VisualElement e)
+        {
+            var acc = new List<string>();
+            void Walk(VisualElement x, int d)
+            {
+                if (acc.Count > 60 || d > 12) return;
+                if (!string.IsNullOrEmpty(x.name) && x.name != "Frame") acc.Add(new string('>', d) + x.name);
+                for (int i = 0; i < x.childCount; i++) Walk(x[i], d + 1);
+            }
+            Walk(e, 0);
+            return string.Join(" ", acc);
+        }
+
+        [HideFromIl2Cpp]
         private static VisualElement Child(VisualElement e, string name)
         {
             for (int i = 0; i < e.childCount; i++) if (e[i].name == name) return e[i];
@@ -251,7 +284,7 @@ namespace ProjectFM.PlayerHeader
         {
             acc ??= new List<VisualElement>();
             if (e.name == name) { acc.Add(e); return acc; }
-            if (depth > 60) return acc;
+            if (depth > 400) return acc;
             for (int i = 0; i < e.childCount; i++) Find(e[i], name, acc, depth + 1);
             return acc;
         }
