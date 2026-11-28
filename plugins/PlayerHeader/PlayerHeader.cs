@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.4.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.5.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -35,7 +35,11 @@ namespace ProjectFM.PlayerHeader
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
         private const int Version = 4;
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
-        public static bool ShirtNumber = true;
+        public static bool ShirtNumber = true, ProsConsIconsOnly = true;
+        public static readonly Dictionary<string, int> MoraleFaces = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Perfect"] = 5, ["Superb"] = 5, ["Very Good"] = 4, ["Good"] = 4, ["Okay"] = 3, ["Poor"] = 2, ["Very Poor"] = 1, ["Abysmal"] = 1,
+        };
         public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
         public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
@@ -63,6 +67,10 @@ namespace ProjectFM.PlayerHeader
             "HideNation = 1",
             "# Big shirt number behind the player's picture (1 on, 0 off), its size, see-through (0..1)",
             "# and how far right it starts (pixels)",
+            "# Pros/cons in the header (skin): show only FM's icons, without the sentences (1 yes, 0 no)",
+            "ProsConsIconsOnly = 1",
+            "# Morale face when FM has no icon for the word itself: word = face 1..5 (?)",
+            "MoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1",
             "ShirtNumber = 1",
             "ShirtNumberSize = 120",
             "ShirtNumberOpacity = 0.35",
@@ -85,6 +93,7 @@ namespace ProjectFM.PlayerHeader
             "ColourNumbers = 1",
             "#",
             "# Boxes: a line [Title] starts a box, each line under it is  Label = FM data path.",
+            "# [Title | 300] gives that box its own value width. Text that does not fit shows in full on hover.",
             "# Several parts joined with + are shown side by side. Special parts:",
             "#   fm:age          FM's own age text (\"29 years old (23/4/1999)\")",
             "#   icon:morale     FM's morale face   (from person.MoraleString)",
@@ -112,12 +121,12 @@ namespace ProjectFM.PlayerHeader
             "Morale = icon:morale + person.MoraleString",
             "Condition = icon:condition + person.ConditionString + person.Condition%",
             "Match sharpness = icon:sharpness + person.Sharpness%",
-            "[Coach report]",
+            "[Coach report | 300]",
             "Report = person.ClubCoachReport.ScoutedGradeInfo.GradeString",
             "Current = person.ClubCoachReport.ScoutedCurrentAbilityInfo.ShortString",
             "Potential = person.ClubCoachReport.ScoutedPotentialAbilityInfo.ShortString",
-            "Pros = person.ClubCoachReport.ScoutedProConsList.ProsList.Count",
-            "Cons = person.ClubCoachReport.ScoutedProConsList.ConsList.Count",
+            "Pros = person.ClubCoachReport.ScoutedProConsList.ProsCount",
+            "Cons = person.ClubCoachReport.ScoutedProConsList.ConsCount",
         };
 
         private static float[] Floats(string v, float[] fallback)
@@ -140,6 +149,17 @@ namespace ProjectFM.PlayerHeader
         {
             try
             {
+                // Fixes for a cfg written by 1.3/1.4, kept in place so own rows stay
+                if (File.Exists(Path) && File.ReadAllText(Path).Contains("Version = 4"))
+                {
+                    var txt = File.ReadAllText(Path);
+                    var fixedTxt = txt.Replace("ScoutedProConsList.ProsList.Count", "ScoutedProConsList.ProsCount")
+                                      .Replace("ScoutedProConsList.ConsList.Count", "ScoutedProConsList.ConsCount")
+                                      .Replace("[Coach report]", "[Coach report | 300]");
+                    if (!fixedTxt.Contains("ProsConsIconsOnly"))
+                        fixedTxt = fixedTxt.Replace("ShirtNumber = ", "# Pros/cons in the header (skin): show only FM's icons, without the sentences (1 yes, 0 no)\r\nProsConsIconsOnly = 1\r\n# Morale face when FM has no icon for the word itself: word = face 1..5 (?)\r\nMoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1\r\nShirtNumber = ");
+                    if (fixedTxt != txt) File.WriteAllText(Path, fixedTxt);
+                }
                 // A cfg from an older version gets the new layout (the old one is kept as .old)
                 if (File.Exists(Path) && !File.ReadAllText(Path).Contains("Version = " + Version))
                 {
@@ -163,6 +183,16 @@ namespace ProjectFM.PlayerHeader
                     var k = line.Substring(0, eq).Trim();
                     var v = line.Substring(eq + 1).Trim();
                     if (rows != null) { rows.Add((k, v)); continue; }
+                    if (k.ToLowerInvariant() == "moralefaces")
+                    {
+                        MoraleFaces.Clear();
+                        foreach (var pair in v.Split(','))
+                        {
+                            var bits = pair.Split('=');
+                            if (bits.Length == 2 && int.TryParse(bits[1].Trim(), out var face)) MoraleFaces[bits[0].Trim()] = Math.Clamp(face, 1, 5);
+                        }
+                        continue;
+                    }
                     if (k.ToLowerInvariant() == "conditionlevels") { ConditionLevels = Floats(v, ConditionLevels); continue; }
                     if (k.ToLowerInvariant() == "sharpnesslevels") { SharpnessLevels = Floats(v, SharpnessLevels); continue; }
                     if (!float.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
@@ -177,6 +207,7 @@ namespace ProjectFM.PlayerHeader
                         case "ratinggreenfrom": RatingGreenFrom = n; break;
                         case "ratingredbelow": RatingRedBelow = n; break;
                         case "shirtnumber": ShirtNumber = n != 0; break;
+                        case "prosconsiconsonly": ProsConsIconsOnly = n != 0; break;
                         case "shirtnumbersize": ShirtNumberSize = Math.Clamp(n, 20f, 300f); break;
                         case "shirtnumberopacity": ShirtNumberOpacity = Math.Clamp(n, 0f, 1f); break;
                         case "shirtnumberleft": ShirtNumberLeft = Math.Clamp(n, -300f, 600f); break;
@@ -207,7 +238,7 @@ namespace ProjectFM.PlayerHeader
         private bool told, toldMissing, toldRight;
         private VisualElement last;
 
-        internal class LiveItem { public SIText Source; public VisualElement Shown; public string Kind; public bool Sharpness; public string Class; public string Format; }
+        internal class LiveItem { public SIText Source; public VisualElement Shown; public string Kind; public bool Sharpness; public string Class; public string Format; public string Word; public int Tries; }
         internal static readonly List<LiveItem> Live = new();
 
         /// <summary>Icons and percent numbers follow their hidden FM texts.</summary>
@@ -221,9 +252,14 @@ namespace ProjectFM.PlayerHeader
                 var raw = Plain(it.Source.text);
                 if (it.Kind == "morale")
                 {
-                    var cls = raw.Length == 0 ? null : "scaling-icons-morale-morale-" + raw.ToLowerInvariant().Replace(' ', '-');
-                    if (cls != null && cls != it.Class && !toldMorale) { toldMorale = true; Plugin.L.LogInfo($"player header: morale icon class {cls}"); }
-                    SetClass(it, cls);
+                    // FM's word class first (like its Happiness tile); if FM has no icon for that word,
+                    // its numbered face from the cfg list
+                    if (raw != it.Word) { it.Word = raw; it.Tries = 0; SetClass(it, raw.Length == 0 ? null : "scaling-icons-morale-morale-" + raw.ToLowerInvariant().Replace(' ', '-')); continue; }
+                    if (raw.Length == 0 || Drawn(it.Shown) || ++it.Tries != 3) continue;
+                    int face = Settings.MoraleFaces.TryGetValue(raw, out var f) ? f : 3;
+                    var faceCls = $"scaling-icons-morale-happiness-{face}-size-small-16px-filled-false";
+                    SetClass(it, faceCls);
+                    if (!toldMorale) { toldMorale = true; Plugin.L.LogInfo($"player header: FM has no morale icon class for \"{raw}\", using {faceCls}"); }
                     continue;
                 }
                 if (!float.TryParse(raw.Replace("%", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
@@ -293,6 +329,38 @@ namespace ProjectFM.PlayerHeader
             if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: shirt number added behind the picture"); }
         }
 
+        /// <summary>Whether a style class gave the element an image (FM's icons are background or --unity-image).</summary>
+        [HideFromIl2Cpp]
+        private static bool Drawn(VisualElement e)
+        {
+            try
+            {
+                var img = e.TryCast<Image>();
+                if (img != null && (img.image != null || img.sprite != null || img.vectorImage != null)) return true;
+                var bg = e.resolvedStyle.backgroundImage;
+                return bg.texture != null || bg.sprite != null || bg.vectorImage != null || bg.renderTexture != null;
+            }
+            catch { return true; }
+        }
+
+        /// <summary>The skin's pros/cons lists in the header: hide each row's sentence so only FM's icon is left.</summary>
+        [HideFromIl2Cpp]
+        private static void IconsOnly(VisualElement root)
+        {
+            foreach (var name in new[] { "pfm-pros-list", "pfm-cons-list" })
+                foreach (var list in Find(root, name))
+                    foreach (var label in Find(list, "DescriptionLabel"))
+                        if (label.style.display != DisplayStyle.None)
+                        {
+                            var te = label.TryCast<TextElement>();
+                            var row = label.parent;
+                            if (te != null && row != null) row.tooltip = te.text;
+                            label.style.display = DisplayStyle.None;
+                            if (!toldIcons) { toldIcons = true; Plugin.L.LogInfo("player header: pros/cons from the skin shown as icons only"); }
+                        }
+        }
+        private static bool toldIcons;
+
         [HideFromIl2Cpp]
         private static void SetClass(LiveItem it, string cls)
         {
@@ -334,6 +402,7 @@ namespace ProjectFM.PlayerHeader
                         toldMissing = true;
                         Plugin.L.LogInfo("player header: FM's player header is open but its banner was not found; " + Names(Find(root, HeaderRoot)[0]));
                     }
+                    if (Settings.ProsConsIconsOnly) IconsOnly(root);
                     if (Settings.ShirtNumber)
                         foreach (var frame in Find(root, "PersonPictureFrame"))
                             if (Child(frame, NumberMark) == null) AddNumber(frame);
@@ -417,8 +486,16 @@ namespace ProjectFM.PlayerHeader
             wrap.style.alignItems = Align.FlexStart;
             wrap.style.flexShrink = 1f;
             wrap.style.marginRight = 16f;
-            foreach (var (title, rows) in Settings.Boxes)
+            foreach (var (fullTitle, rows) in Settings.Boxes)
             {
+                var title = fullTitle;
+                float valueWidth = Settings.ValueWidth;
+                int bar = fullTitle.IndexOf('|');
+                if (bar >= 0)
+                {
+                    title = fullTitle.Substring(0, bar).Trim();
+                    if (float.TryParse(fullTitle.Substring(bar + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var w)) valueWidth = Math.Clamp(w, 40f, 900f);
+                }
                 var box = new VisualElement { pickingMode = PickingMode.Ignore };
                 var st = box.style;
                 st.flexDirection = FlexDirection.Column;
@@ -443,7 +520,7 @@ namespace ProjectFM.PlayerHeader
                     l.style.unityFontStyleAndWeight = FontStyle.Bold;
                     row.Add(l);
                     var cell = new VisualElement { pickingMode = PickingMode.Ignore };
-                    cell.style.width = Settings.ValueWidth;
+                    cell.style.width = valueWidth;
                     cell.style.flexDirection = FlexDirection.Row;
                     cell.style.justifyContent = Justify.FlexEnd;
                     cell.style.alignItems = Align.Center;
@@ -514,6 +591,7 @@ namespace ProjectFM.PlayerHeader
                             else
                             {
                                 var t = Text(p);
+                                t.pickingMode = PickingMode.Position;   // so FM's tooltip shows on hover
                                 t.style.fontSize = Settings.FontSize;
                                 t.style.unityTextAlign = TextAnchor.MiddleRight;
                                 v = t;
@@ -552,6 +630,7 @@ namespace ProjectFM.PlayerHeader
             m.m_direct = d;
             t.TextBinding = m;
             t.AddToClassList("content-ellipsis");
+            t.DisplayTooltipWhenElided = true;   // FM's own tooltip with the full text when it does not fit
             t.AddToClassList("content-no-wrap");
             t.style.color = Color.white;
             t.style.unityFontStyleAndWeight = FontStyle.Bold;
