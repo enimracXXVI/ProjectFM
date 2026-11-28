@@ -120,6 +120,8 @@ export function Import() {
           stats={save.stats}
           reader={save.reader}
           statsPlayers={save.statsPlayers}
+          staffWorld={save.staffWorld}
+          staffCount={save.staffCount}
           fileName={save.name}
           onDone={() => setSave(null)}
           onBusy={(busy) => setStage((s) => (busy ? 'saving' : s === 'saving' ? null : s))}

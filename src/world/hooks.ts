@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { listStatsSeasons, loadSeasonStats, loadWorld } from './storage'
+import { listStatsSeasons, loadSeasonStats, loadWorld, loadWorldStaff } from './storage'
 
 export function useWorld(careerId: string) {
   return useQuery({
@@ -25,6 +25,16 @@ export function useSeasonStats(careerId: string, season: number | null) {
     queryKey: ['seasonStats', careerId, season],
     queryFn: () => (season === null ? null : loadSeasonStats(careerId, season)),
     enabled: season !== null,
+    staleTime: Infinity,
+    retry: 1,
+  })
+}
+
+/** Every staff profile in the save (World Staff); null when none has been imported yet. */
+export function useWorldStaff(careerId: string) {
+  return useQuery({
+    queryKey: ['worldStaff', careerId],
+    queryFn: () => loadWorldStaff(careerId),
     staleTime: Infinity,
     retry: 1,
   })

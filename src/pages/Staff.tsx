@@ -60,12 +60,20 @@ export function Staff() {
         title="Staff"
         subtitle={data ? `${all.length} members` : 'Loading…'}
         actions={
-          <Link
-            to="/staff/new"
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-accent px-4 text-sm font-semibold text-bg hover:bg-accent-strong"
-          >
-            <Plus className="size-4" aria-hidden /> Add staff
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/world-staff"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline"
+            >
+              World Staff
+            </Link>
+            <Link
+              to="/staff/new"
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-accent px-4 text-sm font-semibold text-bg hover:bg-accent-strong"
+            >
+              <Plus className="size-4" aria-hidden /> Add staff
+            </Link>
+          </div>
         }
       />
       {needsUpdate && (

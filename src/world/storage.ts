@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { deleteCachedWorld, getCachedWorld, setCachedWorld } from './cache'
 import type { SeasonStatsFile } from './stats'
 import type { WorldFile } from './world'
+import type { WorldStaffFile } from './staff'
 
 const BUCKET = 'world-data'
 const NAME = 'world.json.gz'
@@ -80,15 +81,20 @@ export async function loadWorld(careerId: string): Promise<LoadedWorld | null> {
   return { file: await unpack(blob), updatedAt: remoteUpdated, fromCache: false }
 }
 
-/** Removes the career's world database and season stats from Supabase and this device. */
+/** Removes the career's world database, world staff and season stats from Supabase and this device. */
 export async function deleteWorld(careerId: string): Promise<void> {
   const dir = await folder(careerId)
   const seasons = await listStatsSeasons(careerId).catch(() => [] as number[])
   const { error } = await supabase.storage
     .from(BUCKET)
-    .remove([`${dir}/${NAME}`, ...seasons.map((s) => `${dir}/${statsName(s)}`)])
+    .remove([
+      `${dir}/${NAME}`,
+      `${dir}/${STAFF_NAME}`,
+      ...seasons.map((s) => `${dir}/${statsName(s)}`),
+    ])
   if (error) throw new Error(error.message)
   await deleteCachedWorld(careerId)
+  await deleteCachedWorld(`${careerId}:${STAFF_NAME}`)
   for (const s of seasons) await deleteCachedWorld(`${careerId}:${statsName(s)}`)
 }
 
@@ -117,6 +123,42 @@ export async function listStatsSeasons(careerId: string): Promise<number[]> {
     .filter((x): x is string => !!x)
     .map(Number)
     .sort((a, b) => b - a)
+}
+
+/** The world staff file (every staff profile in the save). */
+const STAFF_NAME = 'world-staff.json.gz'
+
+export async function uploadWorldStaff(careerId: string, blob: Blob): Promise<void> {
+  const path = `${await folder(careerId)}/${STAFF_NAME}`
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, blob, { upsert: true, contentType: 'application/gzip', cacheControl: '0' })
+  if (error) throw new Error(error.message)
+}
+
+/** The world staff file: from this device when current (or offline), else downloaded; null when none yet. */
+export async function loadWorldStaff(careerId: string): Promise<WorldStaffFile | null> {
+  const key = `${careerId}:${STAFF_NAME}`
+  const cached = await getCachedWorld(key)
+  let updated = ''
+  let dir = ''
+  try {
+    dir = await folder(careerId)
+    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
+    if (error) throw error
+    const entry = data?.find((f) => f.name === STAFF_NAME)
+    if (!entry) return null
+    updated = entry.updated_at ?? entry.created_at ?? ''
+  } catch {
+    if (cached) return unpack(cached.blob, 'stats') as unknown as Promise<WorldStaffFile>
+    throw new Error('World Staff is not on this device yet and could not be downloaded.')
+  }
+  if (cached && cached.updatedAt === updated)
+    return unpack(cached.blob, 'stats') as unknown as Promise<WorldStaffFile>
+  const { data: blob, error } = await supabase.storage.from(BUCKET).download(`${dir}/${STAFF_NAME}`)
+  if (error || !blob) throw new Error(error?.message ?? 'Download failed')
+  await setCachedWorld(key, { updatedAt: updated, blob })
+  return unpack(blob, 'stats') as unknown as Promise<WorldStaffFile>
 }
 
 /** One season's stats: from this device when current (or offline), else downloaded. */

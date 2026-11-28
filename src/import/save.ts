@@ -6,6 +6,7 @@
 import { trainingFields, type SaveTraining } from '../training/individual'
 import type { CompetitionsFile } from '../competitions/types'
 import type { SeasonStatsFile } from '../world/stats'
+import type { WorldStaffFile } from '../world/staff'
 import type { SaveTactics } from '../tactics/types'
 import fmNations from '../data/fmNations.json'
 import { personalityName, type PersonalityRule } from '../lib/personality'
@@ -25,7 +26,7 @@ import {
 export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 27
+export const READER_VERSION = 28
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */
@@ -39,6 +40,9 @@ export interface SaveData {
   /** Every player's season stats (reader 19; removed once read). */
   worldStats?: SeasonStatsFile | null
   worldStatsError?: string
+  /** Every staff profile in the save (reader 28; removed once read, stored as its own file). */
+  worldStaff?: WorldStaffFile | null
+  worldStaffError?: string
   club: string
   gameDate: string | null
   players: {

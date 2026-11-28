@@ -17,7 +17,7 @@ import { seasonText } from '../data/seasons'
 import type { DumpSummary } from '../import/dump'
 import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
-import { uploadSeasonStats, uploadWorld } from '../world/storage'
+import { uploadSeasonStats, uploadWorld, uploadWorldStaff } from '../world/storage'
 import type { ReadSaveResult } from '../import/readSave'
 
 const sameClub = (a: string, b: string) =>
@@ -33,6 +33,8 @@ export function SaveImport({
   world,
   stats,
   statsPlayers,
+  staffWorld,
+  staffCount,
   reader,
   fileName,
   onDone,
@@ -44,6 +46,9 @@ export function SaveImport({
   /** Every player's season stats (gzipped), stored per season. */
   stats: Blob | null
   statsPlayers: number
+  /** Every staff profile in the save (gzipped), for World Staff. */
+  staffWorld: Blob | null
+  staffCount: number
   /** The fmsave version that read the save (and why the newest was not used). */
   reader?: ReadSaveResult['reader']
   fileName: string
@@ -63,6 +68,10 @@ export function SaveImport({
         target = await updateCareer(target.id, { club: data.club })
       const result = await importFmSave({ career: target, data, summary, fileName })
       await uploadWorld(target.id, world)
+      if (staffWorld) {
+        await uploadWorldStaff(target.id, staffWorld)
+        await qc.invalidateQueries({ queryKey: ['worldStaff', target.id] })
+      }
       // This season's stats of every player, replacing the season's earlier copy
       const season = data.competitions?.season ?? null
       if (stats && season !== null) {
@@ -180,6 +189,11 @@ export function SaveImport({
               )
             })()}
           <li>World: {summary.totalPlayers.toLocaleString()} players</li>
+          <li className={staffCount ? '' : 'text-amber-300'}>
+            {staffCount
+              ? `World Staff: ${staffCount.toLocaleString()} people`
+              : `World Staff: not read${data.worldStaffError ? ` (${data.worldStaffError})` : ''}`}
+          </li>
           {reader && (
             <li className={reader.latestError ? 'text-amber-300' : 'text-muted'}>
               {reader.latestError

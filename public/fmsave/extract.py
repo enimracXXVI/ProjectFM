@@ -129,7 +129,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 27
+READER_VERSION = 28
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -189,6 +189,87 @@ def _all_staff(save, club_uid):
             "wage": getattr(s, "wage", None),
         })
     return out
+
+
+# Staff attribute keys of the world staff file, in this order (the app maps them to labels)
+_STAFF_KEYS = (
+    "attacking", "defending", "fitness", "goalkeeping", "possession", "tactical", "technical",
+    "set_pieces", "working_with_youngsters", "analysing_data", "judging_player_ability",
+    "judging_player_potential", "judging_staff_ability", "negotiating", "tactical_knowledge",
+    "physiotherapy", "sports_science", "adaptability", "authority", "determination",
+    "motivating", "people_management",
+)
+
+
+def _world_staff(save, club_uid):
+    """Every staff profile in the save, for World Staff: one compact row per person.
+
+    Row: [unique id, name, age, nation db id, job code, club name, status, attributes,
+    personality, contract end, weekly wage, own club]. Status: e employed, f free agent,
+    u unknown. fmsave's staff candidates (FM's staff search, free agents included) when the
+    reader has them, else the staff table (employed staff only).
+    """
+    nation_db_ids = {n.nation_id: n.database_id for n in save.nations()}
+
+    def values(obj, keys):
+        if not is_dataclass(obj):
+            return None
+        d = asdict(obj)
+        return [d.get(k) for k in keys]
+
+    rows = []
+    seen = set()
+    candidates = getattr(save, "staff_candidates", None)
+    if candidates is not None:
+        for c in candidates():
+            if c.is_human_manager or not c.name or c.attributes is None:
+                continue
+            pid = _pid(c)
+            if pid is None or pid in seen:
+                continue
+            app = c.appointments[0] if c.appointments else None
+            job = getattr(app.job, "raw", None) if app is not None and app.job is not None else None
+            if job in _BOARD_JOBS:
+                continue
+            seen.add(pid)
+            emp = getattr(c.employment, "value", str(c.employment))
+            rows.append([
+                pid, c.name, c.age,
+                nation_db_ids.get(c.nation_id) if c.nation_id is not None else None,
+                job, app.club_name if app is not None else None,
+                {"employed": "e", "free_agent": "f"}.get(emp, "u"),
+                values(c.attributes, _STAFF_KEYS),
+                values(c.personality, _PERSONALITY),
+                app.contract_end.isoformat() if app is not None and app.contract_end else None,
+                app.wage if app is not None else None,
+                1 if app is not None and app.club_uid == club_uid else 0,
+            ])
+    else:
+        for s in save.staff():
+            job = getattr(s.job, "raw", None)
+            if s.is_human_manager or not s.name or job is None or job in _BOARD_JOBS:
+                continue
+            pid = _pid(s)
+            if pid is None or pid in seen:
+                continue
+            seen.add(pid)
+            rows.append([
+                pid, s.name, s.age,
+                nation_db_ids.get(s.nation_id) if s.nation_id is not None else None,
+                job, getattr(s, "club_name", None), "e",
+                values(s.attributes, _STAFF_KEYS),
+                values(s.personality, _PERSONALITY),
+                s.contract_end.isoformat() if getattr(s, "contract_end", None) else None,
+                getattr(s, "wage", None),
+                1 if s.club_uid == club_uid else 0,
+            ])
+    return {
+        "version": 1,
+        "gameDate": save.info.game_date,
+        "attrs": list(_STAFF_KEYS),
+        "personality": list(_PERSONALITY),
+        "rows": rows,
+    }
 
 
 def _scouts(save, club_uid):
@@ -1108,6 +1189,11 @@ def extract(path):
         except Exception as e:
             out["staff"] = []
             out["staffError"] = str(e)
+        try:
+            out["worldStaff"] = _world_staff(save, club_uid)
+        except Exception as e:  # a bonus: never lose the import over it
+            out["worldStaff"] = None
+            out["worldStaffError"] = str(e)
         try:
             out["scouts"] = _scouts(save, club_uid)
         except Exception as e:  # scouts are a bonus: never lose the squad import over them

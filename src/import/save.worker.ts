@@ -113,8 +113,22 @@ self.onmessage = async (
     const stats = data.worldStats ? await gzip(data.worldStats) : null
     const statsPlayers = data.worldStats ? new Set(data.worldStats.rows.map((r) => r[0])).size : 0
     delete data.worldStats
+    // Every staff profile: its own file too
+    const staffWorld = data.worldStaff ? await gzip(data.worldStaff) : null
+    const staffCount = data.worldStaff?.rows.length ?? 0
+    delete data.worldStaff
     const readerVersion = String(py.runPython('import fmsave; fmsave.__version__'))
-    self.postMessage({ ok: true, data, summary, world, stats, statsPlayers, readerVersion })
+    self.postMessage({
+      ok: true,
+      data,
+      summary,
+      world,
+      stats,
+      statsPlayers,
+      staffWorld,
+      staffCount,
+      readerVersion,
+    })
   } catch (err) {
     self.postMessage({ ok: false, error: err instanceof Error ? err.message : String(err) })
   }

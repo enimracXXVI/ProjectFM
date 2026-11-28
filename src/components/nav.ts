@@ -1,6 +1,7 @@
 import {
   Binoculars,
   Globe,
+  Globe2,
   Briefcase,
   Shield,
   ClipboardCheck,
@@ -37,6 +38,7 @@ export const sections: NavItem[] = [
   { to: '/staff', label: 'Staff', icon: UserCog },
   { to: '/scouting', label: 'Scouting', icon: Binoculars },
   { to: '/world', label: 'World', icon: Globe },
+  { to: '/world-staff', label: 'World Staff', icon: Globe2 },
   { to: '/competitions', label: 'Competitions', icon: Shield },
   { to: '/achievements', label: 'Achievements', icon: Trophy },
   { to: '/careers', label: 'Careers', icon: Briefcase },
@@ -48,7 +50,7 @@ export const sections: NavItem[] = [
 
 /**
  * The sidebar and the phone's More sections: Development and Compare open from the Squad
- * page; Notes from the Dashboard; Import, Check in game, How it works and Careers from Settings
+ * page; World Staff from the Staff page; Notes from the Dashboard; Import, Check in game, How it works and Careers from Settings
  * (Careers also from the club picker).
  * All of them can still go in the phone's bottom bar.
  */
@@ -60,5 +62,6 @@ const IN_PAGES = new Set([
   '/check',
   '/explain',
   '/careers',
+  '/world-staff',
 ])
 export const navItems: NavItem[] = sections.filter((s) => !IN_PAGES.has(s.to))

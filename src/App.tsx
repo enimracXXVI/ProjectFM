@@ -61,6 +61,7 @@ import { Explain } from './pages/Explain'
 import { Squad } from './pages/Squad'
 import { Staff } from './pages/Staff'
 import { World } from './pages/World'
+import { WorldStaff } from './pages/WorldStaff'
 import { WorldPlayer } from './pages/WorldPlayer'
 
 export default function App() {
@@ -91,6 +92,7 @@ function SignedIn() {
         <Route path="development" element={<Development />} />
         <Route path="compare" element={<Compare />} />
         <Route path="world" element={<World />} />
+        <Route path="world-staff" element={<WorldStaff />} />
         <Route path="world/:id" element={<WorldPlayer />} />
         <Route path="staff/:id" element={<StaffEdit />} />
         <Route path="scouting" element={<Scouting />} />

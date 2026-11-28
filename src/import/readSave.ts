@@ -10,6 +10,9 @@ export interface ReadSaveResult {
   /** Gzipped season stats of every player, and how many players have stats. */
   stats: Blob | null
   statsPlayers: number
+  /** Gzipped world staff file (every staff profile), and how many people are in it. */
+  staffWorld: Blob | null
+  staffCount: number
   /** The fmsave version that read the save, and why the newest was not used (if so). */
   reader: { version: string; latestError?: string; latestVersion?: string }
 }
@@ -43,6 +46,8 @@ function runReader(
           world: e.data.world!,
           stats: e.data.stats ?? null,
           statsPlayers: e.data.statsPlayers ?? 0,
+          staffWorld: e.data.staffWorld ?? null,
+          staffCount: e.data.staffCount ?? 0,
           readerVersion: e.data.readerVersion ?? '?',
         })
       else reject(new Error(e.data.error))
