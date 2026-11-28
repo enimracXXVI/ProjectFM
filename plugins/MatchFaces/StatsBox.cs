@@ -177,19 +177,21 @@ namespace ProjectFM.MatchFaces
                 {
                     if (b.worldBound.width < 5) continue;
                     var tagEl = Child(b, NameMark);
-                    var tag = tagEl?.TryCast<SIText>();
                     if (tagEl == null)
                     {
-                        var t = Text("playerinfo.person.Name", "body-sm", false);
-                        t.name = NameMark;
-                        t.pickingMode = PickingMode.Ignore;
-                        t.style.position = Position.Absolute; t.style.width = 0; t.style.height = 0;
-                        t.style.opacity = 0; t.style.overflow = Overflow.Hidden;
-                        b.Add(t);
-                        BindableElementUtils.BindHierarchy(t);
+                        // A hidden holder with the name text inside, bound like the stats source (which works)
+                        var holder = new VisualElement { name = NameMark, pickingMode = PickingMode.Ignore };
+                        holder.style.position = Position.Absolute; holder.style.width = 0; holder.style.height = 0;
+                        holder.style.opacity = 0; holder.style.overflow = Overflow.Hidden;
+                        holder.Add(Text("playerinfo.person.Name", "body-sm", false));
+                        b.Add(holder);
+                        BindableElementUtils.BindHierarchy(holder);
                         continue;
                     }
-                    if (tag == null) continue;
+                    var tags = new List<TextElement>();
+                    Collect(tagEl, tags);
+                    if (tags.Count == 0) continue;
+                    var tag = tags[0];
                     var n = (tag.text ?? "").Trim();
                     if (seen.Count < 30) seen.Add(n);
                     if (n.Length < 2) continue;
@@ -199,7 +201,7 @@ namespace ProjectFM.MatchFaces
                 }
             }
             if (byName != null) { misses = 0; return byName; }
-            if (names.Count > 0 && ++misses < 15) return null; // names not bound yet: wait a few frames rather than guess
+            if (names.Count > 0 && ++misses < 3) return null; // names not bound yet: wait a moment rather than guess
             if (!toldMiss) { toldMiss = true; Plugin.L.LogInfo($"match faces: menu names [{string.Join(" | ", names)}] not found in the bar [{string.Join(" | ", seen)}], using the nearest block"); }
             var m = menuRect;
             VisualElement best = null;
