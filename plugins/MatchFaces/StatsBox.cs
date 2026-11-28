@@ -48,7 +48,7 @@ namespace ProjectFM.MatchFaces
             }),
             ("Physical", new[]
             {
-                ("Distance (km)", "playerinfo.Stats.DistanceRan", (string)null),
+                ("Distance", "playerinfo.Stats.DistanceRan", (string)null),
                 ("Sprints", "playerinfo.Stats.Sprints", (string)null),
                 ("Fouls made", "playerinfo.Stats.FoulsMade", (string)null),
                 ("Fouls won", "playerinfo.Stats.FoulsAgainst", (string)null),
@@ -85,14 +85,28 @@ namespace ProjectFM.MatchFaces
                 box = BuildShown();
                 layer.Add(box);
             }
+            var paths = new List<string>(Paths());
             for (int i = 0; i < shown.Count && i < texts.Count; i++)
             {
-                var v = texts[i].text ?? "";
+                var v = Format(i < paths.Count ? paths[i] : "", texts[i].text ?? "");
                 if (shown[i].text != v) shown[i].text = v;
             }
             box.style.display = DisplayStyle.Flex;
             Place(box, menu);
             if (!toldOpen) { toldOpen = true; Plugin.L.LogInfo($"match faces: stats box shown beside FM's menu ({texts.Count} values, menu at {menu.worldBound})"); }
+        }
+
+        /// <summary>FM gives raw numbers (6.69999980926514): rating and distance to one decimal, xG/xA to two, % whole.</summary>
+        private static string Format(string path, string raw)
+        {
+            if (!double.TryParse(raw.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n)) return raw;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (path.EndsWith("MatchRating")) return n <= 0 ? "-" : n.ToString("0.0", inv);
+            if (path.EndsWith("DistanceRan")) return n.ToString("0.0", inv);
+            if (path.EndsWith("ExpectedGoals") || path.EndsWith("ExpectedAssists")) return n.ToString("0.00", inv);
+            if (path.EndsWith("Percentage")) return Math.Round(n).ToString(inv) + "%";
+            if (Math.Abs(n - Math.Round(n)) < 0.0001) return Math.Round(n).ToString(inv);
+            return n.ToString("0.##", inv);
         }
 
         private static void Hide()
@@ -196,9 +210,9 @@ namespace ProjectFM.MatchFaces
             var name = Value(15, true);
             head.Add(name);
             var right = Row();
-            right.Add(Label("Rating ", 12));
+            var lr = Label("Rating", 12); lr.style.marginRight = 4; right.Add(lr);
             right.Add(Value(13, true));
-            right.Add(Label("   Con ", 12));
+            var lc = Label("Con", 12); lc.style.marginLeft = 12; lc.style.marginRight = 4; right.Add(lc);
             right.Add(Value(13, true));
             head.Add(right);
             bx.Add(head);
@@ -217,7 +231,7 @@ namespace ProjectFM.MatchFaces
                     r.Add(Label(label, 12));
                     var v = Row();
                     v.Add(Value(12, false));
-                    if (path2 != null) { v.Add(Label(" / ", 12)); v.Add(Value(12, false)); }
+                    if (path2 != null) { var sl = Label("/", 12); sl.style.marginLeft = 4; sl.style.marginRight = 4; v.Add(sl); v.Add(Value(12, false)); }
                     r.Add(v);
                     bx.Add(r);
                 }
