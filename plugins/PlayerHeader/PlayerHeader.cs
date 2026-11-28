@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.2.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -33,7 +33,9 @@ namespace ProjectFM.PlayerHeader
     {
         public static bool On = true, HideName = true, HideClub = true, HideNation = true;
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
-        private const int Version = 3;
+        private const int Version = 4;
+        public static bool ShirtNumber = true;
+        public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
         public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
         public static bool ColourNumbers = true;
@@ -50,7 +52,7 @@ namespace ProjectFM.PlayerHeader
         {
             "# ProjectFM Player Header: boxes with the player's details in the header of the player page.",
             "# Restart FM after changing this file.",
-            "Version = 3",
+            "Version = 4",
             "# On: 1 shows the boxes, 0 hides them",
             "On = 1",
             "# Hide FM's own parts of the header that the boxes replace (1 hide, 0 keep):",
@@ -58,6 +60,12 @@ namespace ProjectFM.PlayerHeader
             "HideName = 1",
             "HideClub = 1",
             "HideNation = 1",
+            "# Big shirt number behind the player's picture (1 on, 0 off), its size, see-through (0..1)",
+            "# and how far right it starts (pixels)",
+            "ShirtNumber = 1",
+            "ShirtNumberSize = 120",
+            "ShirtNumberOpacity = 0.35",
+            "ShirtNumberLeft = 60",
             "# Widths of the label and value columns, text size and row height (pixels)",
             "LabelWidth = 110",
             "ValueWidth = 200",
@@ -98,6 +106,12 @@ namespace ProjectFM.PlayerHeader
             "Morale = icon:morale + person.MoraleString",
             "Condition = icon:condition + person.ConditionString + person.Condition%",
             "Match sharpness = icon:sharpness + person.Sharpness%",
+            "[Coach report]",
+            "Report = person.ClubCoachReport.ScoutedGradeInfo.GradeString",
+            "Current = person.ClubCoachReport.ScoutedCurrentAbilityInfo.ShortString",
+            "Potential = person.ClubCoachReport.ScoutedPotentialAbilityInfo.ShortString",
+            "Pros = person.ClubCoachReport.ScoutedProConsList.ProsList.Count",
+            "Cons = person.ClubCoachReport.ScoutedProConsList.ConsList.Count",
         };
 
         private static float[] Floats(string v, float[] fallback)
@@ -154,6 +168,10 @@ namespace ProjectFM.PlayerHeader
                         case "hidenation": HideNation = n != 0; break;
                         case "rowheight": RowHeight = Math.Clamp(n, 14f, 60f); break;
                         case "colournumbers": ColourNumbers = n != 0; break;
+                        case "shirtnumber": ShirtNumber = n != 0; break;
+                        case "shirtnumbersize": ShirtNumberSize = Math.Clamp(n, 20f, 300f); break;
+                        case "shirtnumberopacity": ShirtNumberOpacity = Math.Clamp(n, 0f, 1f); break;
+                        case "shirtnumberleft": ShirtNumberLeft = Math.Clamp(n, -300f, 600f); break;
                         case "labelwidth": LabelWidth = Math.Clamp(n, 40f, 400f); break;
                         case "valuewidth": ValueWidth = Math.Clamp(n, 40f, 600f); break;
                         case "fontsize": FontSize = Math.Clamp(n, 8f, 30f); break;
@@ -175,6 +193,7 @@ namespace ProjectFM.PlayerHeader
         private static readonly string[] Banners = { "report-player-banner-max", "report-player-banner-mid" };
         private const string HeaderRoot = "PlayerReportHeaderBindingExpect";
         private const string Mark = "pfm-player-header";
+        private const string NumberMark = "pfm-shirt-number";
         private float next;
         private int errors, reported;
         private bool told, toldMissing, toldRight;
@@ -223,6 +242,28 @@ namespace ProjectFM.PlayerHeader
             }
         }
 
+        /// <summary>The squad number, big and see-through, behind the picture (the picture is drawn over it).</summary>
+        [HideFromIl2Cpp]
+        private static void AddNumber(VisualElement frame)
+        {
+            var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
+            var hs = holder.style;
+            hs.position = Position.Absolute;
+            hs.left = Settings.ShirtNumberLeft; hs.top = 0; hs.bottom = 0;
+            hs.justifyContent = Justify.Center;
+            hs.opacity = Settings.ShirtNumberOpacity;
+            var t = Text("person.SquadNumberBlankIfInvalid");
+            t.style.fontSize = Settings.ShirtNumberSize;
+            t.style.unityTextAlign = TextAnchor.MiddleLeft;
+            t.AddToClassList("fm-universe-132px");
+            t.style.fontSize = Settings.ShirtNumberSize;
+            holder.Add(t);
+            frame.style.overflow = Overflow.Visible;
+            frame.Insert(0, holder);
+            BindableElementUtils.BindHierarchy(holder);
+            if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: shirt number added behind the picture"); }
+        }
+
         [HideFromIl2Cpp]
         private static void SetClass(LiveItem it, string cls)
         {
@@ -264,6 +305,9 @@ namespace ProjectFM.PlayerHeader
                         toldMissing = true;
                         Plugin.L.LogInfo("player header: FM's player header is open but its banner was not found; " + Names(Find(root, HeaderRoot)[0]));
                     }
+                    if (Settings.ShirtNumber)
+                        foreach (var frame in Find(root, "PersonPictureFrame"))
+                            if (Child(frame, NumberMark) == null) AddNumber(frame);
                     foreach (var banner in banners)
                     {
                         var have = Child(banner, Mark);
@@ -319,7 +363,7 @@ namespace ProjectFM.PlayerHeader
             if (!toldRoots && acc.Count > 0) { toldRoots = true; Plugin.L.LogInfo($"player header: {acc.Count} UI roots"); }
             return acc;
         }
-        private static bool toldPanels, toldRoots;
+        private static bool toldPanels, toldRoots, toldNumber;
 
         /// <summary>Once, a few seconds after the first boxes: what each row shows (empty = FM has no data there).</summary>
         [HideFromIl2Cpp]
