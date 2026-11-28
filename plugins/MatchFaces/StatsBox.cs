@@ -62,6 +62,7 @@ namespace ProjectFM.MatchFaces
         private static bool toldOpen;
         private static Rect menuRect;
         private static int misses;
+        private static bool toldMiss, toldUnused;
 
         private static VisualElement Up(VisualElement e, string cls)
         {
@@ -90,7 +91,11 @@ namespace ProjectFM.MatchFaces
             // Unused subs: no rating yet, nothing to show (unless the cfg says so)
             if (!Settings.StatsBoxUnused && texts.Count > 1 && !(double.TryParse((texts[1].text ?? "").Replace(',', '.'),
                     System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rating) && rating > 0))
-            { if (box != null) box.style.display = DisplayStyle.None; return; }
+            {
+                if (box != null) box.style.display = DisplayStyle.None;
+                if (!toldUnused) { toldUnused = true; Plugin.L.LogInfo($"match faces: no box for {texts[0].text} (rating \"{texts[1].text}\", StatsBoxUnused = 0)"); }
+                return;
+            }
             var paths = new List<string>(Paths());
             for (int i = 0; i < shown.Count && i < texts.Count; i++)
             {
@@ -99,7 +104,7 @@ namespace ProjectFM.MatchFaces
             }
             box.style.display = DisplayStyle.Flex;
             Place(box, menu);
-            if (!toldOpen) { toldOpen = true; Plugin.L.LogInfo($"match faces: stats box shown beside FM's menu ({texts.Count} values, menu at {menu.worldBound})"); }
+            if (!toldOpen && texts.Count > 0) { toldOpen = true; Plugin.L.LogInfo($"match faces: stats box shown beside FM's menu ({texts.Count} values, menu at {menu.worldBound})"); }
         }
 
         /// <summary>FM gives raw numbers (6.69999980926514): rating and distance to one decimal, xG/xA to two, % whole.</summary>
@@ -163,6 +168,7 @@ namespace ProjectFM.MatchFaces
             var names = new List<string>();
             foreach (var t in menuTexts) { var x = (t.text ?? "").Trim(); if (x.Length > 1) names.Add(x); }
             VisualElement byName = null;
+            var seen = new List<string>();
             foreach (var doc in UnityEngine.Object.FindObjectsOfType<UIDocument>())
             {
                 var root = doc.rootVisualElement;
@@ -170,8 +176,9 @@ namespace ProjectFM.MatchFaces
                 foreach (var b in Find(root, "BindingRoot_SquadOverviewPlayerBlock"))
                 {
                     if (b.worldBound.width < 5) continue;
-                    var tag = Child(b, NameMark) as TextElement;
-                    if (tag == null)
+                    var tagEl = Child(b, NameMark);
+                    var tag = tagEl?.TryCast<SIText>();
+                    if (tagEl == null)
                     {
                         var t = Text("playerinfo.person.Name", "body-sm", false);
                         t.name = NameMark;
@@ -182,7 +189,9 @@ namespace ProjectFM.MatchFaces
                         BindableElementUtils.BindHierarchy(t);
                         continue;
                     }
+                    if (tag == null) continue;
                     var n = (tag.text ?? "").Trim();
+                    if (seen.Count < 30) seen.Add(n);
                     if (n.Length < 2) continue;
                     foreach (var x in names)
                         if (x == n) return b;
@@ -191,6 +200,7 @@ namespace ProjectFM.MatchFaces
             }
             if (byName != null) { misses = 0; return byName; }
             if (names.Count > 0 && ++misses < 15) return null; // names not bound yet: wait a few frames rather than guess
+            if (!toldMiss) { toldMiss = true; Plugin.L.LogInfo($"match faces: menu names [{string.Join(" | ", names)}] not found in the bar [{string.Join(" | ", seen)}], using the nearest block"); }
             var m = menuRect;
             VisualElement best = null;
             float bestD = float.MaxValue;
