@@ -88,6 +88,8 @@ namespace ProjectFM.MatchFaces
                 box = BuildShown();
                 layer.Add(box);
             }
+            // Under FM's menu, so the heatmap (drawn in the menu by the skin) shows over the box
+            if (layer.IndexOf(box) > layer.IndexOf(menu)) { box.RemoveFromHierarchy(); layer.Insert(layer.IndexOf(menu), box); }
             // Unused subs: no rating yet, nothing to show (unless the cfg says so)
             if (!Settings.StatsBoxUnused && texts.Count > 1 && !(double.TryParse((texts[1].text ?? "").Replace(',', '.'),
                     System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rating) && rating > 0))

@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -407,12 +407,14 @@ namespace ProjectFM.PlayerHeader
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.right = 14f; hs.top = 0; hs.bottom = 0;
+            hs.left = Settings.CardWidth * 0.36f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
+            hs.alignItems = Align.FlexEnd;
             hs.justifyContent = Justify.Center;
             var t = Text("person.SquadNumberBlankIfInvalid");
             t.AddToClassList("fm-universe-132px");
             t.style.fontSize = Settings.ShirtNumberSize;
             t.style.unityTextAlign = TextAnchor.MiddleRight;
+            t.style.paddingRight = Settings.ShirtNumberOutline + 2f;
             t.style.color = fs.backgroundColor.value;
             t.style.unityTextOutlineWidth = Settings.ShirtNumberOutline;
             t.style.unityTextOutlineColor = Color.white;
@@ -444,14 +446,22 @@ namespace ProjectFM.PlayerHeader
                 if (frame.panel == null) { Cards.RemoveAt(i); continue; }
                 // The club's two colours: the card takes the more colourful one (white or grey text
                 // colours are no card colour); none colourful: the default card colour
+                // FM's club-coloured header gradient (PlayerReportHeaderGradient) holds the club's colours
                 var a = probe.resolvedStyle.color;
                 var b2 = probe2.resolvedStyle.color;
+                for (var p = frame.parent; p != null; p = p.parent)
+                {
+                    var g = p.TryCast<SIGradient>();
+                    if (g == null) continue;
+                    a = g.m_startColour; b2 = g.m_endColour;
+                    break;
+                }
                 Color.RGBToHSV(a, out _, out var sa, out var va);
                 Color.RGBToHSV(b2, out _, out var sb, out var vb);
                 var c = sb * vb > sa * va ? b2 : a;
                 Color.RGBToHSV(c, out _, out var sc, out var vc);
                 if (!toldColours) { toldColours = true; Plugin.L.LogInfo($"player header: club colours #{ColorUtility.ToHtmlStringRGB(a)} and #{ColorUtility.ToHtmlStringRGB(b2)}"); }
-                if (c.a < 0.5f || sc < 0.25f || vc < 0.12f) continue;
+                if (sc < 0.2f || vc < 0.1f) continue;
                 var bg = new Color(c.r, c.g, c.b, 1f);
                 if (frame.style.backgroundColor.value != bg)
                 {
@@ -591,10 +601,7 @@ namespace ProjectFM.PlayerHeader
                 var col = new VisualElement { pickingMode = PickingMode.Ignore };
                 col.style.marginLeft = 14f;
                 col.style.alignItems = Align.FlexEnd;
-                var title = Label("Coach report", Settings.FontSize - 1f, new Color(0.75f, 0.78f, 0.84f));
-                title.style.unityFontStyleAndWeight = FontStyle.Bold;
-                title.style.marginBottom = 3f;
-                col.Add(title);
+
                 if (fmCell != null)
                 {
                     // The skin's copy of FM's recommendation button: FM draws it and a click opens the report
@@ -715,7 +722,14 @@ namespace ProjectFM.PlayerHeader
                         banner.Insert(Math.Min(1, banner.childCount), boxes);
                         BindableElementUtils.BindHierarchy(boxes);
                         if (Settings.HideName && nameFrame != null) nameFrame.style.display = DisplayStyle.None;
-                        if (actions != null) actions.style.flexShrink = 0f;
+                        if (actions != null)
+                        {
+                            // Actions at the right end, so all the player's info sits together
+                            actions.style.flexShrink = 0f;
+                            actions.RemoveFromHierarchy();
+                            banner.Add(actions);
+                            actions.style.marginLeft = 16f;
+                        }
                         if (right != null && right.childCount >= 8)
                         {
                             // divider, club, divider, nation, divider, value/contract, divider, scouting
