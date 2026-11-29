@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.MatchFaces
 {
-    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.2.6")]
+    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -32,7 +32,8 @@ namespace ProjectFM.MatchFaces
     internal static class Settings
     {
         public static float Size = 32f, Gap = 2f;
-        public static bool StatsBox = true, StatsBoxUnused = false;
+        public static bool StatsBox = true, StatsBoxUnused = false, Heatmap = true;
+        public static float HeatmapWidth = 150f, HeatmapHeight = 220f;
         private static readonly string Path = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "MatchFaces.cfg");
 
@@ -49,6 +50,15 @@ namespace ProjectFM.MatchFaces
                         "Gap = 2",
                         "# Box with the player's match stats next to FM's menu when you click a player (1 on, 0 off)",
                         "StatsBox = 1",
+                    });
+                if (!File.ReadAllText(Path).ToLowerInvariant().Contains("heatmapwidth"))
+                    File.AppendAllLines(Path, new[]
+                    {
+                        "# FM's heatmap of the player in the stats box (needs the ProjectFM heatmap skin): 1 on, 0 off",
+                        "Heatmap = 1",
+                        "# Its size (pixels)",
+                        "HeatmapWidth = 150",
+                        "HeatmapHeight = 220",
                     });
                 if (!File.ReadAllText(Path).ToLowerInvariant().Contains("statsboxunused"))
                     File.AppendAllLines(Path, new[]
@@ -68,6 +78,9 @@ namespace ProjectFM.MatchFaces
                     if (k == "gap") Gap = Math.Clamp(n, -20f, 20f);
                     if (k == "statsbox") StatsBox = n != 0;
                     if (k == "statsboxunused") StatsBoxUnused = n != 0;
+                    if (k == "heatmap") Heatmap = n != 0;
+                    if (k == "heatmapwidth") HeatmapWidth = Math.Clamp(n, 60f, 600f);
+                    if (k == "heatmapheight") HeatmapHeight = Math.Clamp(n, 80f, 800f);
                 }
             }
             catch (Exception e) { Plugin.L.LogWarning("match faces: settings: " + e.Message); }

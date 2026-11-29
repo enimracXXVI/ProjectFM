@@ -104,6 +104,7 @@ namespace ProjectFM.MatchFaces
             }
             box.style.display = DisplayStyle.Flex;
             Place(box, menu);
+            PlaceHeatmap(menu);
             if (!toldProbe && texts.Count >= paths.Count + Probes.Length && texts[1].text is { Length: > 0 })
             {
                 toldProbe = true;
@@ -281,16 +282,34 @@ namespace ProjectFM.MatchFaces
         private static VisualElement BuildShown()
         {
             shown.Clear();
-            var bx = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
-            var st = bx.style;
+            var outer = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
+            var st = outer.style;
             st.position = Position.Absolute;
-            st.width = 300;
+            st.flexDirection = FlexDirection.Row;
             st.backgroundColor = new Color(0.13f, 0.14f, 0.17f, 0.97f);
             st.borderTopLeftRadius = 6; st.borderTopRightRadius = 6; st.borderBottomLeftRadius = 6; st.borderBottomRightRadius = 6;
             st.paddingLeft = 10; st.paddingRight = 10; st.paddingTop = 8; st.paddingBottom = 8;
             var b = new StyleColor(new Color(1, 1, 1, 0.12f));
             st.borderTopColor = b; st.borderBottomColor = b; st.borderLeftColor = b; st.borderRightColor = b;
             st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
+
+            // Left: a place for FM's heatmap (the skin draws it in FM's menu; it is moved over this place)
+            heatCol = new VisualElement { pickingMode = PickingMode.Ignore };
+            heatCol.style.marginRight = 12;
+            var ht = Label("Heat map", 12);
+            ht.style.unityFontStyleAndWeight = FontStyle.Bold;
+            ht.style.color = new Color(0.75f, 0.78f, 0.85f);
+            ht.style.marginBottom = 4;
+            heatCol.Add(ht);
+            heatSlot = new VisualElement { name = "pfm-heat-slot", pickingMode = PickingMode.Ignore };
+            heatSlot.style.width = Settings.HeatmapWidth;
+            heatSlot.style.height = Settings.HeatmapHeight;
+            heatCol.Add(heatSlot);
+            heatCol.style.display = DisplayStyle.None;   // shown once the skin's heatmap is there
+            outer.Add(heatCol);
+            var bx = new VisualElement { pickingMode = PickingMode.Ignore };
+            bx.style.width = 300;
+            outer.Add(bx);
 
             var head = Row();
             head.style.justifyContent = Justify.SpaceBetween;
@@ -324,7 +343,44 @@ namespace ProjectFM.MatchFaces
                     bx.Add(r);
                 }
             }
-            return bx;
+            return outer;
+        }
+
+        private static VisualElement heatCol, heatSlot;
+        private static bool toldHeat, toldNoHeat;
+
+        /// <summary>
+        /// The skin puts FM's heatmap (pfm-heatmap) into every row of FM's player menu, where FM
+        /// knows the match and the player. One of them is laid over the box's heat map place; the
+        /// others are hidden. Without the skin the heat map column stays hidden.
+        /// </summary>
+        private static void PlaceHeatmap(VisualElement menu)
+        {
+            if (heatCol == null) return;
+            var maps = Find(menu, "pfm-heatmap");
+            if (!Settings.Heatmap || maps.Count == 0)
+            {
+                heatCol.style.display = DisplayStyle.None;
+                if (Settings.Heatmap && maps.Count == 0 && !toldNoHeat) { toldNoHeat = true; Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)"); }
+                return;
+            }
+            heatCol.style.display = DisplayStyle.Flex;
+            var map = maps[0];
+            for (int i = 1; i < maps.Count; i++) maps[i].style.display = DisplayStyle.None;
+            // Nothing between the map and the menu may cut it off
+            for (var p = map.parent; p != null && p != menu.parent; p = p.parent) p.style.overflow = Overflow.Visible;
+            var ms = map.style;
+            ms.display = DisplayStyle.Flex;
+            ms.position = Position.Absolute;
+            ms.width = Settings.HeatmapWidth;
+            ms.height = Settings.HeatmapHeight;
+            foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = Settings.HeatmapWidth; m.style.height = Settings.HeatmapHeight; }
+            var origin = map.parent?.worldBound ?? default;
+            var slot = heatSlot.worldBound;
+            if (slot.width < 1) return;   // the box is not laid out yet
+            ms.left = slot.xMin - origin.xMin;
+            ms.top = slot.yMin - origin.yMin;
+            if (!toldHeat) { toldHeat = true; Plugin.L.LogInfo($"match faces: FM's heatmap from the skin placed in the stats box ({maps.Count} in the menu)"); }
         }
 
         private static Label Value(float size, bool bold)
@@ -393,7 +449,8 @@ namespace ProjectFM.MatchFaces
             acc ??= new List<VisualElement>();
             if (e.name == name) { acc.Add(e); return acc; }
             if (depth > 60) return acc;
-            for (int i = 0; i < e.childCount; i++) Find(e[i], name, acc, depth + 1);
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) Find(h[i], name, acc, depth + 1);
             return acc;
         }
     }

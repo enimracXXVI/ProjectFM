@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.6.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -35,7 +35,7 @@ namespace ProjectFM.PlayerHeader
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
         private const int Version = 5;
         public static bool HideValue = true, CoachPill = true;
-        public static float CardWidth = 270f, ShirtNumberOutline = 2f, CoachPillWidth = 280f;
+        public static float CardWidth = 270f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
         public static Color? CardColour;   // null: the club's colour from FM
         public static string ProsLabel = "PROS", ConsLabel = "CONS";
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
@@ -44,7 +44,7 @@ namespace ProjectFM.PlayerHeader
         {
             ["Perfect"] = 5, ["Superb"] = 5, ["Very Good"] = 4, ["Good"] = 4, ["Okay"] = 3, ["Poor"] = 2, ["Very Poor"] = 1, ["Abysmal"] = 1,
         };
-        public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
+        public static float ShirtNumberSize = 140f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
         public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
         public static bool ColourNumbers = true;
@@ -78,8 +78,8 @@ namespace ProjectFM.PlayerHeader
             "# The picture on a card in the club's colour with the big squad number beside it (1 on, 0 off)",
             "ShirtNumber = 1",
             "CardWidth = 270",
-            "ShirtNumberSize = 110",
-            "ShirtNumberOutline = 2",
+            "ShirtNumberSize = 140",
+            "ShirtNumberOutline = 4",
             "# Card colour: auto (the club's colour from FM) or a colour like #1E5C4A",
             "CardColour = auto",
             "# Coach report pill beside the ability stars (1 on, 0 off) and its width",
@@ -209,6 +209,13 @@ namespace ProjectFM.PlayerHeader
                     if (fixedTxt != txt) File.WriteAllText(Path, fixedTxt);
                 }
                 if (File.Exists(Path) && File.ReadAllText(Path).Contains("Version = 4")) Migrate5();
+                // 1.6's number was too thin and small: its defaults become 1.7's
+                if (File.Exists(Path))
+                {
+                    var txt = File.ReadAllText(Path);
+                    var newTxt = txt.Replace("ShirtNumberSize = 110", "ShirtNumberSize = 140").Replace("ShirtNumberOutline = 2\r", "ShirtNumberOutline = 4\r").Replace("ShirtNumberOutline = 2\n", "ShirtNumberOutline = 4\n");
+                    if (newTxt != txt) File.WriteAllText(Path, newTxt);
+                }
                 // A cfg from an older version gets the new layout (the old one is kept as .old)
                 if (File.Exists(Path) && !File.ReadAllText(Path).Contains("Version = " + Version))
                 {
@@ -415,13 +422,17 @@ namespace ProjectFM.PlayerHeader
             probe.AddToClassList("fm-club-primary-color");
             probe.style.position = Position.Absolute; probe.style.opacity = 0; probe.style.width = 0; probe.style.height = 0;
             holder.Add(probe);
+            var probe2 = new Label("0") { pickingMode = PickingMode.Ignore };
+            probe2.AddToClassList("fm-club-secondary-color");
+            probe2.style.position = Position.Absolute; probe2.style.opacity = 0; probe2.style.width = 0; probe2.style.height = 0;
+            holder.Add(probe2);
             frame.Insert(0, holder);
             BindableElementUtils.BindHierarchy(holder);
-            if (Settings.CardColour == null) Cards.Add((frame, probe, t));
+            if (Settings.CardColour == null) Cards.Add((frame, probe, probe2, t));
             if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: picture card with the shirt number added"); }
         }
 
-        private static readonly List<(VisualElement frame, Label probe, SIText number)> Cards = new();
+        private static readonly List<(VisualElement frame, Label probe, Label probe2, SIText number)> Cards = new();
 
         /// <summary>Card colour from FM's club colour class, when FM resolves it (not plain white).</summary>
         [HideFromIl2Cpp]
@@ -429,10 +440,18 @@ namespace ProjectFM.PlayerHeader
         {
             for (int i = Cards.Count - 1; i >= 0; i--)
             {
-                var (frame, probe, number) = Cards[i];
+                var (frame, probe, probe2, number) = Cards[i];
                 if (frame.panel == null) { Cards.RemoveAt(i); continue; }
-                var c = probe.resolvedStyle.color;
-                if (c.a < 0.5f || (c.r > 0.95f && c.g > 0.95f && c.b > 0.95f)) continue;
+                // The club's two colours: the card takes the more colourful one (white or grey text
+                // colours are no card colour); none colourful: the default card colour
+                var a = probe.resolvedStyle.color;
+                var b2 = probe2.resolvedStyle.color;
+                Color.RGBToHSV(a, out _, out var sa, out var va);
+                Color.RGBToHSV(b2, out _, out var sb, out var vb);
+                var c = sb * vb > sa * va ? b2 : a;
+                Color.RGBToHSV(c, out _, out var sc, out var vc);
+                if (!toldColours) { toldColours = true; Plugin.L.LogInfo($"player header: club colours #{ColorUtility.ToHtmlStringRGB(a)} and #{ColorUtility.ToHtmlStringRGB(b2)}"); }
+                if (c.a < 0.5f || sc < 0.25f || vc < 0.12f) continue;
                 var bg = new Color(c.r, c.g, c.b, 1f);
                 if (frame.style.backgroundColor.value != bg)
                 {
@@ -442,7 +461,7 @@ namespace ProjectFM.PlayerHeader
                 }
             }
         }
-        private static bool toldCard;
+        private static bool toldCard, toldColours;
 
         /// <summary>Whether a style class gave the element an image (FM's icons are background or --unity-image).</summary>
         [HideFromIl2Cpp]
@@ -491,6 +510,7 @@ namespace ProjectFM.PlayerHeader
         private static bool toldIcons;
         private const string ProsLabelMark = "pfm-proscons-label";
         private const string PillMark = "pfm-coach-pill";
+        private static bool toldFmCell;
 
         /// <summary>"PROS (16)" / "CONS (5)" in front of the icons (in place of the thumbs) and a
         /// green or red tile behind each icon, like the target skin.</summary>
@@ -559,6 +579,7 @@ namespace ProjectFM.PlayerHeader
             foreach (var stars in Find(root, "AbilityStarRange"))
             {
                 if (First(stars, PillMark) != null || stars.childCount == 0) continue;
+                var fmCell = Child(stars, "pfm-coach-cell");
                 // Stars and pill side by side, pros/cons (skin) under them
                 var line = new VisualElement { name = PillMark, pickingMode = PickingMode.Ignore };
                 line.style.flexDirection = FlexDirection.Row;
@@ -574,6 +595,17 @@ namespace ProjectFM.PlayerHeader
                 title.style.unityFontStyleAndWeight = FontStyle.Bold;
                 title.style.marginBottom = 3f;
                 col.Add(title);
+                if (fmCell != null)
+                {
+                    // The skin's copy of FM's recommendation button: FM draws it and a click opens the report
+                    fmCell.RemoveFromHierarchy();
+                    fmCell.style.width = Settings.CoachPillWidth;
+                    fmCell.style.marginLeft = 0;
+                    col.Add(fmCell);
+                    line.Add(col);
+                    if (!toldFmCell) { toldFmCell = true; Plugin.L.LogInfo("player header: FM's recommendation button from the skin beside the stars"); }
+                    continue;
+                }
                 var pill = new VisualElement { pickingMode = PickingMode.Position };
                 var ps = pill.style;
                 ps.flexDirection = FlexDirection.Row;

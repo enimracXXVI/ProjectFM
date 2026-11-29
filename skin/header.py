@@ -12,64 +12,19 @@ row's sentence so only the icons are left (cfg ProsConsIconsOnly).
 
 FM loads an edited bundle without any catalog change (tested).
 """
-import copy
 import os
 import random
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools"))
 import vta  # noqa: E402
+from build import Tree  # noqa: E402
 
 SCOUT_SECTION = "f668ed18d56d6f44cb0723d8544a7475"   # PlayerReportHeaderScoutSection
 PROS_AND_CONS = "9924b510914c26d45a48ea396a2feb29"   # ScoutedProsAndCons (source of the copies)
 ABILITY_ROW = 1009                                    # BindingRemapper "AbilityStarRange" (row with the stars)
+RECOMMENDATION = 1023                                 # BindingRemapper around FM's recommendation cell
 LIST_HORIZONTAL = 1                                   # SI.UI.ListDirection.Horizontal
-
-
-class Tree:
-    def __init__(self, t):
-        self.t = t
-        self.refs = t["references"]["RefIds"]
-        self.ids = {r["rid"]: r for r in self.refs}
-        self.next_rid = max(self.ids) + 1
-        self.used_ids = {r["data"].get("m_Id") for r in self.refs if isinstance(r.get("data"), dict)}
-
-    def new_id(self):
-        while True:
-            i = random.randint(-2**31, 2**31 - 1)
-            if i not in self.used_ids and i != 0:
-                self.used_ids.add(i)
-                return i
-
-    def add(self, src_tree, src_rid, parent_rid, name=None, classes=None, **fields):
-        """Copy element src_rid (and its serialized data) from src_tree under parent_rid; returns the new rid."""
-        src = src_tree.ids[src_rid]
-        src_sd = src_tree.ids[src["data"]["m_SerializedData"]["rid"]]
-        el, sd = copy.deepcopy(src), copy.deepcopy(src_sd)
-        rid, sd_rid = self.next_rid, self.next_rid + 1
-        self.next_rid += 2
-        uid = self.new_id()
-        el["rid"], sd["rid"] = rid, sd_rid
-        d = el["data"]
-        d["m_Id"] = uid
-        d["m_Parent"] = {"rid": parent_rid}
-        d["m_Children"] = []
-        d["m_SerializedData"] = {"rid": sd_rid}
-        if classes is not None:
-            d["m_Classes"] = list(classes)
-        sd["data"]["uxmlAssetId"] = uid
-        if name is not None:
-            sd["data"]["name"] = name
-            if "name_UxmlAttributeFlags" in sd["data"]:
-                sd["data"]["name_UxmlAttributeFlags"] = 1
-        for k, v in fields.items():
-            sd["data"][k] = v
-            if k + "_UxmlAttributeFlags" in sd["data"]:
-                sd["data"][k + "_UxmlAttributeFlags"] = 1
-        self.refs.extend([el, sd])
-        self.ids[rid], self.ids[sd_rid] = el, sd
-        self.ids[parent_rid]["data"]["m_Children"].append({"rid": rid})
-        return rid
 
 
 def main():
@@ -99,6 +54,11 @@ def main():
         rid = tree.add(src, lst, row, name=list_name, classes=["row-direction-normal"], Direction=LIST_HORIZONTAL)
         sd = tree.ids[tree.ids[rid]["data"]["m_SerializedData"]["rid"]]["data"]
         sd["Binding"]["m_direct"]["Path"]["m_path"] = path
+
+    # FM's recommendation button (grade + verdict; a click opens the full report), from the
+    # scouting layout of this same section, also beside the stars of the coach layout
+    rec = tree.add_subtree(tree, RECOMMENDATION, ABILITY_ROW, name="pfm-coach-cell")
+    tree.ids[rec]["data"]["m_Classes"] = ["margin-left-global-gap-regular"]
 
     o.save_typetree(t)
     print("saved", vta.save(env, sys.argv[2]), "bytes")
