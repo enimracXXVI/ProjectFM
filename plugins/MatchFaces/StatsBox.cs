@@ -61,6 +61,7 @@ namespace ProjectFM.MatchFaces
         private static readonly List<Label> shown = new();
         private static bool toldOpen;
         private static Rect menuRect;
+        private static VisualElement menuList;
         private static int misses;
         private static bool toldMiss, toldUnused;
 
@@ -176,6 +177,7 @@ namespace ProjectFM.MatchFaces
                         // The menu's visible list (the frame itself can be a zero-size anchor)
                         var list = Up(icons[0], "si-dropdown__binding-root") ?? Up(icons[0], "streamed-list-view") ?? frame;
                         menuRect = list.worldBound;
+                        menuList = list;
                         if (menuRect.width < 10) menuRect = frame.worldBound;
                         return frame;
                     }
@@ -309,14 +311,13 @@ namespace ProjectFM.MatchFaces
             heatCol.Add(heatSlot);
             heatCol.style.display = DisplayStyle.None;   // shown once the skin's heatmap is there
             outer.Add(heatCol);
-            var bx = new VisualElement { pickingMode = PickingMode.Ignore };
-            bx.style.width = 300;
-            outer.Add(bx);
 
+            var bx = new VisualElement { pickingMode = PickingMode.Ignore };
+            outer.Add(bx);
             var head = Row();
             head.style.justifyContent = Justify.SpaceBetween;
-            head.style.marginBottom = 6;
-            var name = Value(15, true);
+            head.style.marginBottom = 4;
+            var name = Value(14, true);
             head.Add(name);
             var right = Row();
             var lr = Label("Rating", 12); lr.style.marginRight = 4; right.Add(lr);
@@ -326,23 +327,36 @@ namespace ProjectFM.MatchFaces
             head.Add(right);
             bx.Add(head);
 
+            // Two columns, like the target: Passing and Defending (and Physical) | Creation and Shooting
+            var cols = Row();
+            cols.style.alignItems = Align.FlexStart;
+            var col1 = new VisualElement { pickingMode = PickingMode.Ignore };
+            var col2 = new VisualElement { pickingMode = PickingMode.Ignore };
+            col1.style.width = 210; col2.style.width = 210; col2.style.marginLeft = 16;
+            cols.Add(col1); cols.Add(col2);
+            bx.Add(cols);
             foreach (var (title, rows) in Sections)
             {
+                var col = title == "Creation" || title == "Shooting" ? col2 : col1;
                 var t = Label(title, 12);
                 t.style.unityFontStyleAndWeight = FontStyle.Bold;
-                t.style.color = new Color(0.75f, 0.78f, 0.85f);
+                t.style.color = new Color(0.85f, 0.88f, 0.93f);
                 t.style.marginTop = 4;
-                bx.Add(t);
+                t.style.marginBottom = 1;
+                col.Add(t);
                 foreach (var (label, path, path2) in rows)
                 {
                     var r = Row();
                     r.style.justifyContent = Justify.SpaceBetween;
+                    r.style.borderBottomWidth = 1;
+                    r.style.borderBottomColor = new Color(1, 1, 1, 0.06f);
+                    r.style.paddingTop = 1; r.style.paddingBottom = 1;
                     r.Add(Label(label, 12));
                     var v = Row();
                     v.Add(Value(12, false));
                     if (path2 != null) { var sl = Label("/", 12); sl.style.marginLeft = 4; sl.style.marginRight = 4; v.Add(sl); v.Add(Value(12, false)); }
                     r.Add(v);
-                    bx.Add(r);
+                    col.Add(r);
                 }
             }
             return outer;
@@ -374,20 +388,34 @@ namespace ProjectFM.MatchFaces
             var list = Up(map, "si-dropdown__binding-root") ?? menu;
             if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; }
             if (menuWidth < 10) return;
-            float wide = menuWidth + Settings.HeatmapWidth + 20f;
+            float wide = menuWidth + Settings.HeatmapWidth + 24f;
             menu.style.minWidth = wide;
             list.style.minWidth = wide;
             foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
-            foreach (var sv in FindClassAll(menu, "unity-scroll-view__content-container")) sv.style.minWidth = wide;
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view__content-container"))
+            {
+                sv.style.minWidth = wide;
+                // The options keep their own width: the space on the right is the map's
+                for (int i = 0; i < sv.childCount; i++) { sv[i].style.width = menuWidth; sv[i].style.maxWidth = menuWidth; }
+            }
+            if (Child(map, "pfm-heat-title") == null)
+            {
+                var title = Label("Heat map", 12);
+                title.name = "pfm-heat-title";
+                title.style.unityFontStyleAndWeight = FontStyle.Bold;
+                title.style.color = new Color(0.85f, 0.88f, 0.93f);
+                title.style.marginBottom = 4;
+                map.Insert(0, title);
+            }
             var ms = map.style;
             ms.position = Position.Absolute;
             ms.width = Settings.HeatmapWidth;
-            ms.height = Settings.HeatmapHeight;
+            ms.height = Settings.HeatmapHeight + 20f;
             foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = Settings.HeatmapWidth; m.style.height = Settings.HeatmapHeight; }
             var origin = map.parent.worldBound;
             var lb = list.worldBound;
-            ms.left = lb.xMin + menuWidth + 10f - origin.xMin;
-            ms.top = lb.yMin + 10f - origin.yMin;
+            ms.left = lb.xMin + menuWidth + 12f - origin.xMin;
+            ms.top = lb.yMin + 6f - origin.yMin;
             if (!toldHeat && ++heatTicks >= 4)
             {
                 toldHeat = true;
@@ -425,10 +453,19 @@ namespace ProjectFM.MatchFaces
             var origin = layer.worldBound;
             float h = bx.resolvedStyle.height > 1 ? bx.resolvedStyle.height : 420f;
             float w = bx.resolvedStyle.width > 1 ? bx.resolvedStyle.width : 300f;
-            float left = m.xMax - origin.xMin + 8f;
+            // Joined to the menu's right edge, tops lined up, in the menu's colour (one card with it)
+            float left = m.xMax - origin.xMin;
             if (left + w > origin.width - 4f) left = m.xMin - origin.xMin - w - 8f; // no room on the right: go left of the menu
             bx.style.left = Mathf.Max(0f, left);
-            bx.style.top = Mathf.Max(0f, m.yMax - origin.yMin - h);
+            bx.style.top = Mathf.Max(0f, Mathf.Min(m.yMin - origin.yMin, origin.height - h));
+            var listEl = menuList;
+            if (listEl != null)
+            {
+                var bg = listEl.resolvedStyle.backgroundColor;
+                for (var p = listEl; bg.a < 0.5f && p != null && p != layer; p = p.parent) bg = p.resolvedStyle.backgroundColor;
+                if (bg.a >= 0.5f) bx.style.backgroundColor = new Color(bg.r, bg.g, bg.b, 1f);
+                bx.style.minHeight = m.height;
+            }
         }
 
         private static VisualElement Row()

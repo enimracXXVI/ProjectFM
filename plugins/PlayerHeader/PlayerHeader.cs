@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.9.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.9.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -35,7 +35,7 @@ namespace ProjectFM.PlayerHeader
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
         private const int Version = 5;
         public static bool HideValue = true, CoachPill = true;
-        public static float CardWidth = 320f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
+        public static float CardWidth = 260f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
         public static Color? CardColour;   // null: the club's colour from FM
         public static string ProsLabel = "PROS", ConsLabel = "CONS";
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
@@ -44,7 +44,7 @@ namespace ProjectFM.PlayerHeader
         {
             ["Perfect"] = 5, ["Superb"] = 5, ["Very Good"] = 4, ["Good"] = 4, ["Okay"] = 3, ["Poor"] = 2, ["Very Poor"] = 1, ["Abysmal"] = 1,
         };
-        public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
+        public static float ShirtNumberSize = 110f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
         public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
         public static bool ColourNumbers = true;
@@ -77,8 +77,8 @@ namespace ProjectFM.PlayerHeader
             "MoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1",
             "# The picture on a card in the club's colour with the big squad number beside it (1 on, 0 off)",
             "ShirtNumber = 1",
-            "CardWidth = 320",
-            "ShirtNumberSize = 120",
+            "CardWidth = 260",
+            "ShirtNumberSize = 110",
             "ShirtNumberOutline = 4",
             "# Card colour: auto (the club's colour from FM) or a colour like #1E5C4A",
             "CardColour = auto",
@@ -223,7 +223,7 @@ namespace ProjectFM.PlayerHeader
                 if (File.Exists(Path))
                 {
                     var txt = File.ReadAllText(Path);
-                    var newTxt = txt.Replace("ShirtNumberSize = 110", "ShirtNumberSize = 120").Replace("ShirtNumberSize = 140", "ShirtNumberSize = 120").Replace("CardWidth = 270", "CardWidth = 320").Replace("ShirtNumberOutline = 2\r", "ShirtNumberOutline = 4\r").Replace("ShirtNumberOutline = 2\n", "ShirtNumberOutline = 4\n");
+                    var newTxt = txt.Replace("ShirtNumberSize = 110", "ShirtNumberSize = 120").Replace("ShirtNumberSize = 140", "ShirtNumberSize = 120").Replace("CardWidth = 270", "CardWidth = 260").Replace("CardWidth = 320", "CardWidth = 260").Replace("ShirtNumberSize = 120", "ShirtNumberSize = 110").Replace("ShirtNumberOutline = 2\r", "ShirtNumberOutline = 4\r").Replace("ShirtNumberOutline = 2\n", "ShirtNumberOutline = 4\n");
                     if (newTxt != txt) File.WriteAllText(Path, newTxt);
                 }
                 // A cfg from an older version gets the new layout (the old one is kept as .old)
@@ -444,6 +444,8 @@ namespace ProjectFM.PlayerHeader
             t.style.fontSize = Settings.ShirtNumberSize;
             t.style.unityTextAlign = TextAnchor.MiddleRight;
             t.style.paddingRight = Settings.ShirtNumberOutline + 2f;
+            t.style.paddingLeft = Settings.ShirtNumberOutline + 6f;   // room for the outline (it was cut on the left)
+            t.style.overflow = Overflow.Visible;
             t.style.color = fs.backgroundColor.value;
             t.style.unityTextOutlineWidth = Settings.ShirtNumberOutline;
             t.style.unityTextOutlineColor = Color.white;
@@ -504,6 +506,23 @@ namespace ProjectFM.PlayerHeader
                     if (pic.name == NumberMark || pic.name == "pfm-card-stripes") continue;
                     float gap = pic.worldBound.xMin - frame.worldBound.xMin;
                     if (gap > 0.5f && pic.worldBound.width > 1) pic.style.left = pic.resolvedStyle.left - gap;
+                    // The number starts where FM's picture box ends (the box covered its left part)
+                    // and shrinks until it fits beside it
+                    var holder = Child(frame, NumberMark);
+                    if (holder != null && pic.worldBound.width > 1)
+                    {
+                        float start = pic.worldBound.xMax - frame.worldBound.xMin + 2f;
+                        if (start > frame.worldBound.width * 0.6f) start = frame.worldBound.width * 0.45f;   // a picture box as wide as the card
+                        if (Math.Abs(holder.resolvedStyle.left - start) > 0.5f) holder.style.left = start;
+                        float room = frame.worldBound.width - start - holder.resolvedStyle.right;
+                        for (int n = 0; n < holder.childCount; n++)
+                        {
+                            var num = holder[n].TryCast<SIText>();
+                            if (num == null) continue;
+                            float fsz = num.resolvedStyle.fontSize;
+                            if (num.layout.width > room + 0.5f && fsz > 40f) num.style.fontSize = fsz - 4f;
+                        }
+                    }
                     break;
                 }
                 var l = frame.layout;
@@ -931,9 +950,15 @@ namespace ProjectFM.PlayerHeader
                                 if (icon != null)
                                 {
                                     icon.RemoveFromHierarchy();
+                                    // Fixed size: FM's icons can stretch (the league logo pushed its name out)
+                                    float size = Settings.RowHeight - 4f;
                                     icon.style.flexShrink = 0f;
+                                    icon.style.flexGrow = 0f;
                                     icon.style.justifyContent = Justify.Center;
-                                    icon.style.maxHeight = Settings.RowHeight - 2f;
+                                    icon.style.alignItems = Align.Center;
+                                    icon.style.width = size; icon.style.height = size;
+                                    icon.style.maxWidth = size; icon.style.maxHeight = size;
+                                    icon.style.overflow = Overflow.Hidden;
                                     if (cell.childCount > 0) icon.style.marginLeft = 6f;
                                     cell.Add(icon);
                                 }
