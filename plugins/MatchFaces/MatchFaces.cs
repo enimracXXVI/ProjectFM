@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.MatchFaces
 {
-    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.5.1")]
+    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.6.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -33,7 +33,7 @@ namespace ProjectFM.MatchFaces
     {
         public static float Size = 32f, Gap = 2f;
         public static bool StatsBox = true, StatsBoxUnused = false, Heatmap = true;
-        public static float HeatmapWidth = 150f, HeatmapHeight = 220f;
+        public static float HeatmapWidth = 200f, HeatmapHeight = 300f, MenuHeight = 330f, MenuExtraWidth = 70f;
         private static readonly string Path = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "MatchFaces.cfg");
 
@@ -50,6 +50,19 @@ namespace ProjectFM.MatchFaces
                         "Gap = 2",
                         "# Box with the player's match stats next to FM's menu when you click a player (1 on, 0 off)",
                         "StatsBox = 1",
+                    });
+                {
+                    // 1.6: a bigger map in the taller menu (the old defaults capped it)
+                    var txt = File.ReadAllText(Path);
+                    var newTxt = txt.Replace("HeatmapWidth = 150", "HeatmapWidth = 200").Replace("HeatmapHeight = 220", "HeatmapHeight = 300");
+                    if (newTxt != txt) File.WriteAllText(Path, newTxt);
+                }
+                if (!File.ReadAllText(Path).ToLowerInvariant().Contains("menuheight"))
+                    File.AppendAllLines(Path, new[]
+                    {
+                        "# The menu with heatmap and stats: its height and extra width for the options (pixels)",
+                        "MenuHeight = 330",
+                        "MenuExtraWidth = 70",
                     });
                 if (!File.ReadAllText(Path).ToLowerInvariant().Contains("heatmapwidth"))
                     File.AppendAllLines(Path, new[]
@@ -81,6 +94,8 @@ namespace ProjectFM.MatchFaces
                     if (k == "heatmap") Heatmap = n != 0;
                     if (k == "heatmapwidth") HeatmapWidth = Math.Clamp(n, 60f, 600f);
                     if (k == "heatmapheight") HeatmapHeight = Math.Clamp(n, 80f, 800f);
+                    if (k == "menuheight") MenuHeight = Math.Clamp(n, 150f, 900f);
+                    if (k == "menuextrawidth") MenuExtraWidth = Math.Clamp(n, 0f, 400f);
                 }
             }
             catch (Exception e) { Plugin.L.LogWarning("match faces: settings: " + e.Message); }

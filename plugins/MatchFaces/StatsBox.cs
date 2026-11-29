@@ -318,7 +318,9 @@ namespace ProjectFM.MatchFaces
             head.style.justifyContent = Justify.SpaceBetween;
             head.style.marginBottom = 4;
             var name = Value(14, true);
+            name.style.display = DisplayStyle.None;   // FM's menu shows the name already
             head.Add(name);
+            head.style.justifyContent = Justify.FlexEnd;
             var right = Row();
             var lr = Label("Rating", 12); lr.style.marginRight = 4; right.Add(lr);
             right.Add(Value(13, true));
@@ -353,7 +355,7 @@ namespace ProjectFM.MatchFaces
                     r.style.borderBottomWidth = 1;
                     r.style.borderBottomColor = new Color(1, 1, 1, 0.06f);
                     r.style.paddingTop = 0; r.style.paddingBottom = 0;
-                    r.style.height = 18;
+                    r.style.height = 22;
                     r.Add(Label(label, 12));
                     var v = Row();
                     v.Add(Value(12, false));
@@ -389,13 +391,20 @@ namespace ProjectFM.MatchFaces
             // FM's menu clips what lies outside it, so it is widened and the map sits inside it,
             // to the right of the options (the menu's own width is kept from before widening)
             var list = Up(map, "si-dropdown__binding-root") ?? menu;
-            if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; }
+            if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; menuHeight = list.worldBound.height; }
             if (menuWidth < 10) return;
+            // Taller than FM's menu (like the target), grown upwards so it stays above the squad bar;
+            // the options get more room so role names do not wrap
+            float rowsW = menuWidth + Settings.MenuExtraWidth;
+            float tall = Mathf.Max(menuHeight, Settings.MenuHeight);
+            list.style.minHeight = tall;
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minHeight = tall;
+            menu.style.translate = new Translate(0, -(tall - menuHeight));
             // The map fits the menu's height (title above it), as wide as a pitch of that height
-            float mapH = Mathf.Min(Settings.HeatmapHeight, list.worldBound.height - 36f);
+            float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 36f);
             float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
             if (mapH < 40f) return;
-            float wide = menuWidth + mapW + 24f;
+            float wide = rowsW + mapW + 24f;
             menu.style.minWidth = wide;
             list.style.minWidth = wide;
             foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
@@ -403,7 +412,7 @@ namespace ProjectFM.MatchFaces
             {
                 sv.style.minWidth = wide;
                 // The options keep their own width: the space on the right is the map's
-                for (int i = 0; i < sv.childCount; i++) { sv[i].style.width = menuWidth; sv[i].style.maxWidth = menuWidth; }
+                for (int i = 0; i < sv.childCount; i++) { sv[i].style.width = rowsW; sv[i].style.maxWidth = rowsW; }
             }
             if (Child(map, "pfm-heat-title") == null)
             {
@@ -426,7 +435,7 @@ namespace ProjectFM.MatchFaces
             }
             var origin = map.parent.worldBound;
             var lb = list.worldBound;
-            ms.left = lb.xMin + menuWidth + 12f - origin.xMin;
+            ms.left = lb.xMin + rowsW + 12f - origin.xMin;
             ms.top = lb.yMin + 6f - origin.yMin;
             if (!toldHeat && ++heatTicks >= 4)
             {
@@ -436,7 +445,7 @@ namespace ProjectFM.MatchFaces
         }
 
         private static VisualElement widened;
-        private static float menuWidth;
+        private static float menuWidth, menuHeight;
 
         private static List<VisualElement> FindClassAll(VisualElement e, string cls, List<VisualElement> acc = null, int depth = 0)
         {

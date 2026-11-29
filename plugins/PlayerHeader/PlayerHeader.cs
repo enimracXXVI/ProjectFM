@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -38,6 +38,7 @@ namespace ProjectFM.PlayerHeader
         public static float CardWidth = 260f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
         public static Color? CardColour;   // null: the club's colour from FM
         public static string ProsLabel = "PROS", ConsLabel = "CONS";
+        public static float ProsConsWidth = 380f;
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
         public static bool ShirtNumber = true, ProsConsIconsOnly = true;
         public static readonly Dictionary<string, int> MoraleFaces = new(StringComparer.OrdinalIgnoreCase)
@@ -287,6 +288,7 @@ namespace ProjectFM.PlayerHeader
                         case "cardwidth": CardWidth = Math.Clamp(n, 120f, 600f); break;
                         case "shirtnumberoutline": ShirtNumberOutline = Math.Clamp(n, 0f, 10f); break;
                         case "coachpill": CoachPill = n != 0; break;
+                        case "prosconswidth": ProsConsWidth = Math.Clamp(n, 100f, 1200f); break;
                         case "coachpillwidth": CoachPillWidth = Math.Clamp(n, 100f, 700f); break;
                         case "shirtnumbersize": ShirtNumberSize = Math.Clamp(n, 20f, 300f); break;
                         case "shirtnumberopacity": ShirtNumberOpacity = Math.Clamp(n, 0f, 1f); break;
@@ -517,14 +519,11 @@ namespace ProjectFM.PlayerHeader
                 float width = f.width - left;
                 float height = bottom - top;
                 if (width < 20 || height < 20) continue;
+                // Always set (an absolute element reads NaN until placed, so a "changed?" test never fired)
                 var cs = card.style;
-                if (Math.Abs(card.resolvedStyle.left - left) > 0.5f || Math.Abs(card.resolvedStyle.top - top) > 0.5f
-                    || Math.Abs(card.resolvedStyle.width - width) > 0.5f || Math.Abs(card.resolvedStyle.height - height) > 0.5f)
-                {
-                    cs.left = left; cs.top = top; cs.width = width; cs.height = height;
-                    shadow.style.left = left + 3f; shadow.style.top = top + 6f;
-                    shadow.style.width = width + 2f; shadow.style.height = height + 2f;
-                }
+                cs.left = left; cs.top = top; cs.width = width; cs.height = height;
+                shadow.style.left = left + 3f; shadow.style.top = top + 6f;
+                shadow.style.width = width + 2f; shadow.style.height = height + 2f;
             }
             for (int i = Cards.Count - 1; i >= 0; i--)
             {
@@ -643,6 +642,11 @@ namespace ProjectFM.PlayerHeader
                     }
                     foreach (var list in Find(row, listName))
                     {
+                        // A fixed width; icons that do not fit are cut off (hover one to read it)
+                        list.style.maxWidth = Settings.ProsConsWidth;
+                        list.style.width = Settings.ProsConsWidth;
+                        list.style.overflow = Overflow.Hidden;
+                        list.style.flexWrap = Wrap.NoWrap;
                         var images = new List<VisualElement>();
                         CollectImages(list, images);
                         foreach (var img in images)
