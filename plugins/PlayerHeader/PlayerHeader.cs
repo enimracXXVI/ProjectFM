@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.1")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -35,7 +35,7 @@ namespace ProjectFM.PlayerHeader
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
         private const int Version = 5;
         public static bool HideValue = true, CoachPill = true;
-        public static float CardWidth = 270f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
+        public static float CardWidth = 320f, ShirtNumberOutline = 4f, CoachPillWidth = 280f;
         public static Color? CardColour;   // null: the club's colour from FM
         public static string ProsLabel = "PROS", ConsLabel = "CONS";
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
@@ -44,7 +44,7 @@ namespace ProjectFM.PlayerHeader
         {
             ["Perfect"] = 5, ["Superb"] = 5, ["Very Good"] = 4, ["Good"] = 4, ["Okay"] = 3, ["Poor"] = 2, ["Very Poor"] = 1, ["Abysmal"] = 1,
         };
-        public static float ShirtNumberSize = 140f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
+        public static float ShirtNumberSize = 120f, ShirtNumberOpacity = 0.35f, ShirtNumberLeft = 60f;
         public static float[] ConditionLevels = { 59f, 68f, 77f, 86f };              // from-values of heart levels 2..5 (?)
         public static float[] SharpnessLevels = { 15f, 30f, 45f, 60f, 75f, 90f };     // from-values of sharpness levels 2..7 (?)
         public static bool ColourNumbers = true;
@@ -77,8 +77,8 @@ namespace ProjectFM.PlayerHeader
             "MoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1",
             "# The picture on a card in the club's colour with the big squad number beside it (1 on, 0 off)",
             "ShirtNumber = 1",
-            "CardWidth = 270",
-            "ShirtNumberSize = 140",
+            "CardWidth = 320",
+            "ShirtNumberSize = 120",
             "ShirtNumberOutline = 4",
             "# Card colour: auto (the club's colour from FM) or a colour like #1E5C4A",
             "CardColour = auto",
@@ -213,7 +213,7 @@ namespace ProjectFM.PlayerHeader
                 if (File.Exists(Path))
                 {
                     var txt = File.ReadAllText(Path);
-                    var newTxt = txt.Replace("ShirtNumberSize = 110", "ShirtNumberSize = 140").Replace("ShirtNumberOutline = 2\r", "ShirtNumberOutline = 4\r").Replace("ShirtNumberOutline = 2\n", "ShirtNumberOutline = 4\n");
+                    var newTxt = txt.Replace("ShirtNumberSize = 110", "ShirtNumberSize = 120").Replace("ShirtNumberSize = 140", "ShirtNumberSize = 120").Replace("CardWidth = 270", "CardWidth = 320").Replace("ShirtNumberOutline = 2\r", "ShirtNumberOutline = 4\r").Replace("ShirtNumberOutline = 2\n", "ShirtNumberOutline = 4\n");
                     if (newTxt != txt) File.WriteAllText(Path, newTxt);
                 }
                 // A cfg from an older version gets the new layout (the old one is kept as .old)
@@ -400,6 +400,7 @@ namespace ProjectFM.PlayerHeader
         {
             var fs = frame.style;
             fs.width = Settings.CardWidth;
+            fs.marginLeft = 24f;
             fs.justifyContent = Justify.FlexStart;
             fs.overflow = Overflow.Hidden;
             fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 10f;
@@ -407,7 +408,7 @@ namespace ProjectFM.PlayerHeader
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.left = Settings.CardWidth * 0.36f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
+            hs.left = Settings.CardWidth * 0.45f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
             hs.alignItems = Align.FlexEnd;
             hs.justifyContent = Justify.Center;
             var t = Text("person.SquadNumberBlankIfInvalid");
@@ -435,6 +436,20 @@ namespace ProjectFM.PlayerHeader
         }
 
         private static readonly List<(VisualElement frame, Label probe, Label probe2, SIText number)> Cards = new();
+
+        /// <summary>FM's Actions button at the end of the top right line (stars, coach report), so all the
+        /// player's info sits together on the left.</summary>
+        [HideFromIl2Cpp]
+        private static void ActionsToTop(VisualElement banner)
+        {
+            var line = First(banner, PillMark);
+            var actions = First(banner, "FrameActions");
+            if (line == null || actions == null || actions.parent == line) return;
+            actions.RemoveFromHierarchy();
+            actions.style.marginLeft = 16f;
+            actions.style.alignSelf = Align.Center;
+            line.Add(actions);
+        }
 
         /// <summary>Card colour from FM's club colour class, when FM resolves it (not plain white).</summary>
         [HideFromIl2Cpp]
@@ -699,7 +714,7 @@ namespace ProjectFM.PlayerHeader
                     foreach (var banner in banners)
                     {
                         var have = Child(banner, Mark);
-                        if (have != null) { Report(have); continue; }
+                        if (have != null) { Report(have); ActionsToTop(banner); continue; }
                         // FM's banner: [0] name/position/age, [1] status flags + Actions, [2] club | nation | value | scouting
                         var nameFrame = banner.childCount > 0 ? banner[0] : null;
                         var actions = banner.childCount > 1 ? banner[1] : null;
@@ -722,14 +737,7 @@ namespace ProjectFM.PlayerHeader
                         banner.Insert(Math.Min(1, banner.childCount), boxes);
                         BindableElementUtils.BindHierarchy(boxes);
                         if (Settings.HideName && nameFrame != null) nameFrame.style.display = DisplayStyle.None;
-                        if (actions != null)
-                        {
-                            // Actions at the right end, so all the player's info sits together
-                            actions.style.flexShrink = 0f;
-                            actions.RemoveFromHierarchy();
-                            banner.Add(actions);
-                            actions.style.marginLeft = 16f;
-                        }
+                        if (actions != null) actions.style.flexShrink = 0f;
                         if (right != null && right.childCount >= 8)
                         {
                             // divider, club, divider, nation, divider, value/contract, divider, scouting

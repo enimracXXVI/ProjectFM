@@ -36,6 +36,7 @@ SRC = {
     "switch": ("00276d0f9b7926e4da6c13c171b240d3", 1023),     # BindableSwitchElement
     "heatmap": ("508de6382f8092d40821b881698becbe", 1021),    # FMHeatMap
     "plain": ("0014280facad1c948a6d4b327dc65935", 1002),      # VisualElement
+    "text": ("0014280facad1c948a6d4b327dc65935", 1007),       # SIText with a direct binding
 }
 TYPE_HEATMAP_PLAYER = 930179183   # HeatMapPlayerData (the type FM's heatmap block gives "person")
 TYPE_FIXTURE = 1718188148
@@ -92,6 +93,16 @@ def main():
     count = add("setter", data, "pfm-hm-count",
                 ValueVariables=[value_var("pfmhmn", "Int|0|")],
                 BindFunction=[func(COUNT, Path("pfmhmlist"), Path("pfmhmn"), False)])
+    # Hidden check texts (the plugin logs them): each step of the chain
+    def check(parent, name, path):
+        return add("text", parent, name, TextBinding={
+            "m_kind": 1, "m_direct": {"Path": {"m_path": path}, "Nullable": 0},
+            "m_visualFunction": {"m_target": {"m_guid": ""}, "m_inputs": {"m_variable": {"m_argumentBytes": []}},
+                                 "m_outputs": {"m_variable": {"m_argumentBytes": []}}}})
+
+    check(data, "pfm-hm-dbg-home", "match.IsHomeTeamHuman")
+    check(data, "pfm-hm-dbg-player", "playerinfo.person.UniqueId")
+    check(count, "pfm-hm-dbg-count", "pfmhmn")
     for i in range(SLOTS):
         has = add("switch", count, f"pfm-hm-has{i}",
                   Binding=switch_binding(func(COMPARE_INT, GREATER_EQUAL, i + 1, Path("pfmhmn"))))
@@ -113,6 +124,7 @@ def main():
                      func(CHOOSE, Path("pfmfix.HomeHeatMap"), Path("pfmfix.AwayHeatMap"), Path("pfmheat"), True,
                           Path("match.IsHomeTeamHuman"), False),
                  ])
+    check(person, "pfm-hm-dbg-pick", "pfmhmp.Player.UniqueId")
     add("heatmap", person, "pfm-hm-map",
         DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
         GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapYResolution"},

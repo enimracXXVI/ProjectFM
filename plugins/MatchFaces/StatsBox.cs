@@ -350,6 +350,7 @@ namespace ProjectFM.MatchFaces
 
         private static VisualElement heatCol, heatSlot;
         private static bool toldHeat, toldNoHeat;
+        private static int heatTicks;
 
         /// <summary>
         /// The skin puts FM's heatmap (pfm-heatmap) into every row of FM's player menu, where FM
@@ -382,7 +383,27 @@ namespace ProjectFM.MatchFaces
             if (slot.width < 1) return;   // the box is not laid out yet
             ms.left = slot.xMin - origin.xMin;
             ms.top = slot.yMin - origin.yMin;
-            if (!toldHeat) { toldHeat = true; Plugin.L.LogInfo($"match faces: FM's heatmap from the skin placed in the stats box ({maps.Count} in the menu)"); }
+            // The skin's check texts: hidden, logged once with where the map is drawn
+            var checks = new List<TextElement>();
+            Collect(map, checks);
+            foreach (var c in checks) if (c.name != null && c.name.StartsWith("pfm-hm-dbg")) { c.style.position = Position.Absolute; c.style.opacity = 0; }
+            if (!toldHeat && ++heatTicks >= 4)
+            {
+                toldHeat = true;
+                var parts = new List<string>();
+                foreach (var c in checks) if (c.name != null && c.name.StartsWith("pfm-hm-dbg")) parts.Add($"{c.name.Substring(11)} = \"{c.text}\"");
+                var maps2 = Find(map, "pfm-hm-map");
+                var hm = maps2.Count > 0 ? maps2[0] : null;
+                var chain = new List<string>();
+                for (var p = hm; p != null && p != menu; p = p.parent)
+                {
+                    var r = p.resolvedStyle;
+                    if (r.display == DisplayStyle.None || r.visibility == Visibility.Hidden || r.opacity < 0.01f || p.worldBound.width < 1 || p.worldBound.height < 1)
+                        chain.Add($"{p.GetIl2CppType().Name}#{p.name} {p.worldBound} display {r.display} opacity {r.opacity}");
+                }
+                Plugin.L.LogInfo($"match faces: heatmap from the skin in the stats box ({maps.Count} in the menu): {string.Join(", ", parts)}; map at {hm?.worldBound}, slot at {heatSlot.worldBound}" +
+                    (chain.Count > 0 ? "; hidden or zero-sized on the way: " + string.Join(" | ", chain) : "; nothing hidden on the way"));
+            }
         }
 
         private static Label Value(float size, bool bold)
