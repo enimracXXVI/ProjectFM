@@ -125,11 +125,17 @@ def main():
                           Path("match.IsHomeTeamHuman"), False),
                  ])
     check(person, "pfm-hm-dbg-pick", "pfmhmp.Player.UniqueId")
-    add("heatmap", person, "pfm-hm-map",
-        DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
-        GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapYResolution"},
-        GridCellsAcrossWidthBinding={"m_path": "pfmheat.HeatMapXResolution"})
-    tree.ids[tree.refs[-2]["rid"]]["data"]["m_Classes"] = ["colours-heat-maps-key"]
+    hm = add("heatmap", person, "pfm-hm-map",
+             DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
+             GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapXResolution"},
+             GridCellsAcrossWidthBinding={"m_path": "pfmheat.HeatMapYResolution"})
+    tree.ids[hm]["data"]["m_Classes"] = ["colours-heat-maps-key"]
+    # The pitch settings stay FM's defaults: marked as set (even empty) they replace them, and the
+    # map has no pitch to draw on (the copy from HeatMaps_4x4 had them marked)
+    hsd = tree.sd(hm)
+    for k in ("PitchLengthBinding", "PitchWidthBinding", "OrientationBindingPath", "ZoneBindingPath"):
+        if k + "_UxmlAttributeFlags" in hsd:
+            hsd[k + "_UxmlAttributeFlags"] = 0
 
     o.save_typetree(t)
     print("saved", vta.save(env, sys.argv[2]), "bytes")

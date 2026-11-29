@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.7.2")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.8.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -401,6 +401,24 @@ namespace ProjectFM.PlayerHeader
             var fs = frame.style;
             fs.width = Settings.CardWidth;
             fs.marginLeft = 24f;
+            // The picture starts at the card's left edge (no colour to its left)
+            fs.paddingLeft = 0f;
+            for (int i = 0; i < frame.childCount; i++) frame[i].style.marginLeft = 0f;
+            // Faint horizontal stripes across the card, under the picture and the number
+            var stripes = new VisualElement { name = "pfm-card-stripes", pickingMode = PickingMode.Ignore };
+            stripes.style.position = Position.Absolute;
+            stripes.style.left = 0; stripes.style.right = 0; stripes.style.top = 0; stripes.style.bottom = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                var line = new VisualElement { pickingMode = PickingMode.Ignore };
+                line.style.position = Position.Absolute;
+                line.style.left = 0; line.style.right = 0;
+                line.style.top = i * 7f;
+                line.style.height = 3f;
+                line.style.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
+                stripes.Add(line);
+            }
+            frame.Insert(0, stripes);
             fs.justifyContent = Justify.FlexStart;
             fs.overflow = Overflow.Hidden;
             fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 10f;
@@ -408,7 +426,7 @@ namespace ProjectFM.PlayerHeader
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.left = Settings.CardWidth * 0.45f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
+            hs.left = Settings.CardWidth * 0.40f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
             hs.alignItems = Align.FlexEnd;
             hs.justifyContent = Justify.Center;
             var t = Text("person.SquadNumberBlankIfInvalid");
@@ -419,6 +437,8 @@ namespace ProjectFM.PlayerHeader
             t.style.color = fs.backgroundColor.value;
             t.style.unityTextOutlineWidth = Settings.ShirtNumberOutline;
             t.style.unityTextOutlineColor = Color.white;
+            // A slight shadow lifts the number off the card
+            t.style.textShadow = new TextShadow { offset = new Vector2(2f, 3f), blurRadius = 4f, color = new Color(0f, 0f, 0f, 0.45f) };
             holder.Add(t);
             // A hidden text with FM's club colour class: its colour, once styled, is the club's colour
             var probe = new Label("0") { pickingMode = PickingMode.Ignore };
@@ -429,13 +449,21 @@ namespace ProjectFM.PlayerHeader
             probe2.AddToClassList("fm-club-secondary-color");
             probe2.style.position = Position.Absolute; probe2.style.opacity = 0; probe2.style.width = 0; probe2.style.height = 0;
             holder.Add(probe2);
-            frame.Insert(0, holder);
+            frame.Insert(1, holder);
+            // A shadow under the card: a dark rounded copy of it, a little lower, behind it
+            var shadow = new VisualElement { name = "pfm-card-shadow", pickingMode = PickingMode.Ignore };
+            shadow.style.position = Position.Absolute;
+            shadow.style.backgroundColor = new Color(0f, 0f, 0f, 0.38f);
+            shadow.style.borderTopLeftRadius = shadow.style.borderTopRightRadius = shadow.style.borderBottomLeftRadius = shadow.style.borderBottomRightRadius = 12f;
+            if (frame.parent != null) frame.parent.Insert(frame.parent.IndexOf(frame), shadow);
+            Shadows.Add((frame, shadow));
             BindableElementUtils.BindHierarchy(holder);
             if (Settings.CardColour == null) Cards.Add((frame, probe, probe2, t));
             if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: picture card with the shirt number added"); }
         }
 
         private static readonly List<(VisualElement frame, Label probe, Label probe2, SIText number)> Cards = new();
+        private static readonly List<(VisualElement frame, VisualElement shadow)> Shadows = new();
 
         /// <summary>FM's Actions button at the end of the top right line (stars, coach report), so all the
         /// player's info sits together on the left.</summary>
@@ -455,6 +483,15 @@ namespace ProjectFM.PlayerHeader
         [HideFromIl2Cpp]
         private static void UpdateCards()
         {
+            for (int i = Shadows.Count - 1; i >= 0; i--)
+            {
+                var (frame, shadow) = Shadows[i];
+                if (frame.panel == null) { Shadows.RemoveAt(i); continue; }
+                var l = frame.layout;
+                if (l.width < 1) continue;
+                shadow.style.left = l.x + 3f; shadow.style.top = l.y + 6f;
+                shadow.style.width = l.width + 2f; shadow.style.height = l.height + 2f;
+            }
             for (int i = Cards.Count - 1; i >= 0; i--)
             {
                 var (frame, probe, probe2, number) = Cards[i];
