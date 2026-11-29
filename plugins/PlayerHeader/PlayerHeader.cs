@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.9.2")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -402,8 +402,10 @@ namespace ProjectFM.PlayerHeader
         }
 
         /// <summary>
-        /// The picture on a card in the club's colour with the big squad number beside it, drawn in
-        /// the card's colour with a white outline (the picture is drawn over the card).
+        /// A card in the club's colour behind FM's picture, like the target: it starts behind the face
+        /// (not left of it), is shorter than the picture (the head stands out above it), has faint
+        /// stripes and a shadow, and holds the big squad number on its right in the card's colour with
+        /// a white outline. The picture is drawn over the card.
         /// </summary>
         [HideFromIl2Cpp]
         private static void AddNumber(VisualElement frame)
@@ -411,13 +413,22 @@ namespace ProjectFM.PlayerHeader
             var fs = frame.style;
             fs.width = Settings.CardWidth;
             fs.marginLeft = 24f;
-            // The picture starts at the card's left edge (no colour to its left)
             fs.paddingLeft = 0f;
-            for (int i = 0; i < frame.childCount; i++) frame[i].style.marginLeft = 0f;
-            // Faint horizontal stripes across the card, under the picture and the number
-            var stripes = new VisualElement { name = "pfm-card-stripes", pickingMode = PickingMode.Ignore };
-            stripes.style.position = Position.Absolute;
-            stripes.style.left = 0; stripes.style.right = 0; stripes.style.top = 0; stripes.style.bottom = 0;
+            fs.overflow = Overflow.Visible;
+            fs.justifyContent = Justify.FlexStart;
+            var colour = Settings.CardColour ?? new Color(0.12f, 0.36f, 0.29f);
+
+            var shadow = new VisualElement { name = "pfm-card-shadow", pickingMode = PickingMode.Ignore };
+            shadow.style.position = Position.Absolute;
+            shadow.style.backgroundColor = new Color(0f, 0f, 0f, 0.38f);
+            shadow.style.borderTopLeftRadius = shadow.style.borderTopRightRadius = shadow.style.borderBottomLeftRadius = shadow.style.borderBottomRightRadius = 12f;
+
+            var card = new VisualElement { name = CardMark, pickingMode = PickingMode.Ignore };
+            var cs = card.style;
+            cs.position = Position.Absolute;
+            cs.overflow = Overflow.Hidden;
+            cs.backgroundColor = colour;
+            cs.borderTopLeftRadius = cs.borderTopRightRadius = cs.borderBottomLeftRadius = cs.borderBottomRightRadius = 10f;
             for (int i = 0; i < 40; i++)
             {
                 var line = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -426,17 +437,12 @@ namespace ProjectFM.PlayerHeader
                 line.style.top = i * 7f;
                 line.style.height = 3f;
                 line.style.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
-                stripes.Add(line);
+                card.Add(line);
             }
-            frame.Insert(0, stripes);
-            fs.justifyContent = Justify.FlexStart;
-            fs.overflow = Overflow.Hidden;
-            fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 10f;
-            fs.backgroundColor = Settings.CardColour ?? new Color(0.12f, 0.36f, 0.29f);
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.left = 0f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
+            hs.left = 0f; hs.right = 8f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
             hs.alignItems = Align.FlexEnd;
             hs.justifyContent = Justify.Center;
             var t = Text("person.SquadNumberBlankIfInvalid");
@@ -444,15 +450,13 @@ namespace ProjectFM.PlayerHeader
             t.style.fontSize = Settings.ShirtNumberSize;
             t.style.unityTextAlign = TextAnchor.MiddleRight;
             t.style.paddingRight = Settings.ShirtNumberOutline + 2f;
-            t.style.paddingLeft = Settings.ShirtNumberOutline + 6f;   // room for the outline (it was cut on the left)
-            t.style.overflow = Overflow.Visible;
-            t.style.color = fs.backgroundColor.value;
+            t.style.paddingLeft = Settings.ShirtNumberOutline + 6f;
+            t.style.color = colour;
             t.style.unityTextOutlineWidth = Settings.ShirtNumberOutline;
             t.style.unityTextOutlineColor = Color.white;
-            // A slight shadow lifts the number off the card
             t.style.textShadow = new TextShadow { offset = new Vector2(2f, 3f), blurRadius = 4f, color = new Color(0f, 0f, 0f, 0.45f) };
             holder.Add(t);
-            // A hidden text with FM's club colour class: its colour, once styled, is the club's colour
+            // Hidden texts with FM's club colour classes (fallback when the header has no gradient)
             var probe = new Label("0") { pickingMode = PickingMode.Ignore };
             probe.AddToClassList("fm-club-primary-color");
             probe.style.position = Position.Absolute; probe.style.opacity = 0; probe.style.width = 0; probe.style.height = 0;
@@ -461,21 +465,21 @@ namespace ProjectFM.PlayerHeader
             probe2.AddToClassList("fm-club-secondary-color");
             probe2.style.position = Position.Absolute; probe2.style.opacity = 0; probe2.style.width = 0; probe2.style.height = 0;
             holder.Add(probe2);
-            frame.Insert(1, holder);
-            // A shadow under the card: a dark rounded copy of it, a little lower, behind it
-            var shadow = new VisualElement { name = "pfm-card-shadow", pickingMode = PickingMode.Ignore };
-            shadow.style.position = Position.Absolute;
-            shadow.style.backgroundColor = new Color(0f, 0f, 0f, 0.38f);
-            shadow.style.borderTopLeftRadius = shadow.style.borderTopRightRadius = shadow.style.borderBottomLeftRadius = shadow.style.borderBottomRightRadius = 12f;
-            if (frame.parent != null) frame.parent.Insert(frame.parent.IndexOf(frame), shadow);
-            Shadows.Add((frame, shadow));
-            BindableElementUtils.BindHierarchy(holder);
+            card.Add(holder);
+
+            // Shadow, then card, then FM's picture (drawn last, over the card)
+            frame.Insert(0, shadow);
+            frame.Insert(1, card);
+            BindableElementUtils.BindHierarchy(card);
+            Shadows.Add((frame, card, shadow));
             if (Settings.CardColour == null) Cards.Add((frame, probe, probe2, t));
             if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: picture card with the shirt number added"); }
         }
 
+        private const string CardMark = "pfm-card";
+
         private static readonly List<(VisualElement frame, Label probe, Label probe2, SIText number)> Cards = new();
-        private static readonly List<(VisualElement frame, VisualElement shadow)> Shadows = new();
+        private static readonly List<(VisualElement frame, VisualElement card, VisualElement shadow)> Shadows = new();
 
         /// <summary>FM's Actions button at the end of the top right line (stars, coach report), so all the
         /// player's info sits together on the left.</summary>
@@ -495,40 +499,32 @@ namespace ProjectFM.PlayerHeader
         [HideFromIl2Cpp]
         private static void UpdateCards()
         {
+            // The card follows FM's picture: from a third into it to the frame's right edge, from a
+            // little below its top to its bottom
             for (int i = Shadows.Count - 1; i >= 0; i--)
             {
-                var (frame, shadow) = Shadows[i];
+                var (frame, card, shadow) = Shadows[i];
                 if (frame.panel == null) { Shadows.RemoveAt(i); continue; }
-                // The picture against the card's left edge (FM's picture keeps some room to its left)
+                VisualElement pic = null;
                 for (int k = 0; k < frame.childCount; k++)
+                    if (frame[k] != card && frame[k] != shadow) { pic = frame[k]; break; }
+                if (pic == null || pic.worldBound.width < 1) continue;
+                var f = frame.worldBound;
+                var p = pic.worldBound;
+                float left = p.xMin - f.xMin + p.width * 0.3f;
+                float top = p.yMin - f.yMin + p.height * 0.14f;
+                float bottom = p.yMax - f.yMin;
+                float width = f.width - left;
+                float height = bottom - top;
+                if (width < 20 || height < 20) continue;
+                var cs = card.style;
+                if (Math.Abs(card.resolvedStyle.left - left) > 0.5f || Math.Abs(card.resolvedStyle.top - top) > 0.5f
+                    || Math.Abs(card.resolvedStyle.width - width) > 0.5f || Math.Abs(card.resolvedStyle.height - height) > 0.5f)
                 {
-                    var pic = frame[k];
-                    if (pic.name == NumberMark || pic.name == "pfm-card-stripes") continue;
-                    float gap = pic.worldBound.xMin - frame.worldBound.xMin;
-                    if (gap > 0.5f && pic.worldBound.width > 1) pic.style.left = pic.resolvedStyle.left - gap;
-                    // The number starts where FM's picture box ends (the box covered its left part)
-                    // and shrinks until it fits beside it
-                    var holder = Child(frame, NumberMark);
-                    if (holder != null && pic.worldBound.width > 1)
-                    {
-                        float start = pic.worldBound.xMax - frame.worldBound.xMin + 2f;
-                        if (start > frame.worldBound.width * 0.6f) start = frame.worldBound.width * 0.45f;   // a picture box as wide as the card
-                        if (Math.Abs(holder.resolvedStyle.left - start) > 0.5f) holder.style.left = start;
-                        float room = frame.worldBound.width - start - holder.resolvedStyle.right;
-                        for (int n = 0; n < holder.childCount; n++)
-                        {
-                            var num = holder[n].TryCast<SIText>();
-                            if (num == null) continue;
-                            float fsz = num.resolvedStyle.fontSize;
-                            if (num.layout.width > room + 0.5f && fsz > 40f) num.style.fontSize = fsz - 4f;
-                        }
-                    }
-                    break;
+                    cs.left = left; cs.top = top; cs.width = width; cs.height = height;
+                    shadow.style.left = left + 3f; shadow.style.top = top + 6f;
+                    shadow.style.width = width + 2f; shadow.style.height = height + 2f;
                 }
-                var l = frame.layout;
-                if (l.width < 1) continue;
-                shadow.style.left = l.x + 3f; shadow.style.top = l.y + 6f;
-                shadow.style.width = l.width + 2f; shadow.style.height = l.height + 2f;
             }
             for (int i = Cards.Count - 1; i >= 0; i--)
             {
@@ -555,9 +551,10 @@ namespace ProjectFM.PlayerHeader
                 if (!toldColours) { toldColours = true; Plugin.L.LogInfo($"player header: club colours #{ColorUtility.ToHtmlStringRGB(a)} and #{ColorUtility.ToHtmlStringRGB(b2)}"); }
                 if (sc < 0.2f || vc < 0.1f) continue;
                 var bg = new Color(c.r, c.g, c.b, 1f);
-                if (frame.style.backgroundColor.value != bg)
+                var cardEl = Child(frame, CardMark);
+                if (cardEl != null && cardEl.style.backgroundColor.value != bg)
                 {
-                    frame.style.backgroundColor = bg;
+                    cardEl.style.backgroundColor = bg;
                     number.style.color = bg;
                     if (!toldCard) { toldCard = true; Plugin.L.LogInfo($"player header: club colour #{ColorUtility.ToHtmlStringRGB(bg)}"); }
                 }
@@ -787,7 +784,7 @@ namespace ProjectFM.PlayerHeader
                     if (Settings.CoachPill) AddCoachPill(root);
                     if (Settings.ShirtNumber)
                         foreach (var frame in Find(root, "PersonPictureFrame"))
-                            if (Child(frame, NumberMark) == null) AddNumber(frame);
+                            if (Child(frame, CardMark) == null) AddNumber(frame);
                     foreach (var banner in banners)
                     {
                         var have = Child(banner, Mark);

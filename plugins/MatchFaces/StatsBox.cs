@@ -332,17 +332,19 @@ namespace ProjectFM.MatchFaces
             cols.style.alignItems = Align.FlexStart;
             var col1 = new VisualElement { pickingMode = PickingMode.Ignore };
             var col2 = new VisualElement { pickingMode = PickingMode.Ignore };
-            col1.style.width = 210; col2.style.width = 210; col2.style.marginLeft = 16;
-            cols.Add(col1); cols.Add(col2);
+            var col3 = new VisualElement { pickingMode = PickingMode.Ignore };
+            col1.style.width = 180; col2.style.width = 180; col3.style.width = 150;
+            col2.style.marginLeft = 14; col3.style.marginLeft = 14;
+            cols.Add(col1); cols.Add(col2); cols.Add(col3);
             bx.Add(cols);
             foreach (var (title, rows) in Sections)
             {
-                var col = title == "Creation" || title == "Shooting" ? col2 : col1;
+                var col = title == "Creation" || title == "Shooting" ? col2 : title == "Physical" ? col3 : col1;
                 var t = Label(title, 12);
                 t.style.unityFontStyleAndWeight = FontStyle.Bold;
                 t.style.color = new Color(0.85f, 0.88f, 0.93f);
-                t.style.marginTop = 4;
-                t.style.marginBottom = 1;
+                t.style.marginTop = 2;
+                t.style.marginBottom = 0;
                 col.Add(t);
                 foreach (var (label, path, path2) in rows)
                 {
@@ -350,7 +352,8 @@ namespace ProjectFM.MatchFaces
                     r.style.justifyContent = Justify.SpaceBetween;
                     r.style.borderBottomWidth = 1;
                     r.style.borderBottomColor = new Color(1, 1, 1, 0.06f);
-                    r.style.paddingTop = 1; r.style.paddingBottom = 1;
+                    r.style.paddingTop = 0; r.style.paddingBottom = 0;
+                    r.style.height = 18;
                     r.Add(Label(label, 12));
                     var v = Row();
                     v.Add(Value(12, false));
@@ -388,7 +391,11 @@ namespace ProjectFM.MatchFaces
             var list = Up(map, "si-dropdown__binding-root") ?? menu;
             if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; }
             if (menuWidth < 10) return;
-            float wide = menuWidth + Settings.HeatmapWidth + 24f;
+            // The map fits the menu's height (title above it), as wide as a pitch of that height
+            float mapH = Mathf.Min(Settings.HeatmapHeight, list.worldBound.height - 36f);
+            float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
+            if (mapH < 40f) return;
+            float wide = menuWidth + mapW + 24f;
             menu.style.minWidth = wide;
             list.style.minWidth = wide;
             foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
@@ -409,9 +416,14 @@ namespace ProjectFM.MatchFaces
             }
             var ms = map.style;
             ms.position = Position.Absolute;
-            ms.width = Settings.HeatmapWidth;
-            ms.height = Settings.HeatmapHeight + 20f;
-            foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = Settings.HeatmapWidth; m.style.height = Settings.HeatmapHeight; }
+            ms.width = mapW;
+            ms.height = mapH + 22f;
+            foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = mapW; m.style.height = mapH; }
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view"))
+            {
+                var scroll = sv.TryCast<ScrollView>();
+                if (scroll != null) { scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden; scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden; }
+            }
             var origin = map.parent.worldBound;
             var lb = list.worldBound;
             ms.left = lb.xMin + menuWidth + 12f - origin.xMin;
@@ -457,7 +469,7 @@ namespace ProjectFM.MatchFaces
             float left = m.xMax - origin.xMin;
             if (left + w > origin.width - 4f) left = m.xMin - origin.xMin - w - 8f; // no room on the right: go left of the menu
             bx.style.left = Mathf.Max(0f, left);
-            bx.style.top = Mathf.Max(0f, Mathf.Min(m.yMin - origin.yMin, origin.height - h));
+            bx.style.top = Mathf.Max(0f, m.yMin - origin.yMin);
             var listEl = menuList;
             if (listEl != null)
             {
@@ -465,6 +477,9 @@ namespace ProjectFM.MatchFaces
                 for (var p = listEl; bg.a < 0.5f && p != null && p != layer; p = p.parent) bg = p.resolvedStyle.backgroundColor;
                 if (bg.a >= 0.5f) bx.style.backgroundColor = new Color(bg.r, bg.g, bg.b, 1f);
                 bx.style.minHeight = m.height;
+                bx.style.maxHeight = m.height;
+                bx.style.borderTopLeftRadius = 0; bx.style.borderBottomLeftRadius = 0;
+                bx.style.borderLeftWidth = 0;
             }
         }
 
