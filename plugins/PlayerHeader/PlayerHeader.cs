@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.5.1")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.6.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -33,7 +33,11 @@ namespace ProjectFM.PlayerHeader
     {
         public static bool On = true, HideName = true, HideClub = true, HideNation = true;
         public static float LabelWidth = 110f, ValueWidth = 200f, FontSize = 12f, RowHeight = 21f;
-        private const int Version = 4;
+        private const int Version = 5;
+        public static bool HideValue = true, CoachPill = true;
+        public static float CardWidth = 270f, ShirtNumberOutline = 2f, CoachPillWidth = 280f;
+        public static Color? CardColour;   // null: the club's colour from FM
+        public static string ProsLabel = "PROS", ConsLabel = "CONS";
         public static float RatingGreenFrom = 7.0f, RatingRedBelow = 6.0f;
         public static bool ShirtNumber = true, ProsConsIconsOnly = true;
         public static readonly Dictionary<string, int> MoraleFaces = new(StringComparer.OrdinalIgnoreCase)
@@ -57,7 +61,7 @@ namespace ProjectFM.PlayerHeader
         {
             "# ProjectFM Player Header: boxes with the player's details in the header of the player page.",
             "# Restart FM after changing this file.",
-            "Version = 4",
+            "Version = 5",
             "# On: 1 shows the boxes, 0 hides them",
             "On = 1",
             "# Hide FM's own parts of the header that the boxes replace (1 hide, 0 keep):",
@@ -65,16 +69,25 @@ namespace ProjectFM.PlayerHeader
             "HideName = 1",
             "HideClub = 1",
             "HideNation = 1",
-            "# Big shirt number behind the player's picture (1 on, 0 off), its size, see-through (0..1)",
-            "# and how far right it starts (pixels)",
+            "# FM's value/wage block (shown in the Club box instead, as Contract and Transfer value)",
+            "HideValue = 1",
             "# Pros/cons in the header (skin): show only FM's icons, without the sentences (1 yes, 0 no)",
             "ProsConsIconsOnly = 1",
             "# Morale face when FM has no icon for the word itself: word = face 1..5 (?)",
             "MoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1",
+            "# The picture on a card in the club's colour with the big squad number beside it (1 on, 0 off)",
             "ShirtNumber = 1",
-            "ShirtNumberSize = 120",
-            "ShirtNumberOpacity = 0.35",
-            "ShirtNumberLeft = 60",
+            "CardWidth = 270",
+            "ShirtNumberSize = 110",
+            "ShirtNumberOutline = 2",
+            "# Card colour: auto (the club's colour from FM) or a colour like #1E5C4A",
+            "CardColour = auto",
+            "# Coach report pill beside the ability stars (1 on, 0 off) and its width",
+            "CoachPill = 1",
+            "CoachPillWidth = 280",
+            "# Labels in front of the pros/cons icons (the count is added: PROS (16))",
+            "ProsLabel = PROS",
+            "ConsLabel = CONS",
             "# Widths of the label and value columns, text size and row height (pixels)",
             "LabelWidth = 110",
             "ValueWidth = 200",
@@ -96,6 +109,7 @@ namespace ProjectFM.PlayerHeader
             "# [Title | 300] gives that box its own value width. Text that does not fit shows in full on hover.",
             "# Several parts joined with + are shown side by side. Special parts:",
             "#   fm:age          FM's own age text (\"29 years old (23/4/1999)\")",
+            "#   fm:value        FM's own transfer value button (with its tooltip)",
             "#   icon:morale     FM's morale face   (from person.MoraleString)",
             "#   icon:condition  FM's condition heart (from person.Condition)",
             "#   icon:sharpness  FM's sharpness icon (from person.Sharpness)",
@@ -106,7 +120,6 @@ namespace ProjectFM.PlayerHeader
             "# Add, remove or reorder lines as you like. A row FM has no data for stays empty.",
             "[Personal info | 240]",
             "Name = person.Name",
-            "Position = person.PositionCombinedString",
             "Age = fm:age",
             "Nationality = person.NationalityText",
             "National teams = person.InternationalCapsAndGoalsString",
@@ -115,18 +128,12 @@ namespace ProjectFM.PlayerHeader
             "Club = person.Club.Name",
             "Division = person.Division.Name",
             "Playing time = person.FullContract.AgreedPlayingTime.DisplayValue",
-            "Wage = person.FullContract.Wage.DisplayValue",
-            "Contract ends = person.FullContract.EndDateDescription",
+            "Contract = person.FullContract.Wage.DisplayValue + person.FullContract.EndDateDescription",
+            "Transfer value = fm:value",
             "[Status]",
             "Morale = icon:morale + person.MoraleString",
             "Condition = icon:condition + person.ConditionString + person.Condition%",
             "Match sharpness = icon:sharpness + person.Sharpness%",
-            "[Coach report | 300]",
-            "Report = person.ClubCoachReport.ScoutedGradeInfo.GradeString",
-            "Current = person.ClubCoachReport.ScoutedCurrentAbilityInfo.ShortString",
-            "Potential = person.ClubCoachReport.ScoutedPotentialAbilityInfo.ShortString",
-            "Pros = person.ClubCoachReport.ScoutedProConsList.ProsCount",
-            "Cons = person.ClubCoachReport.ScoutedProConsList.ConsCount",
         };
 
         private static float[] Floats(string v, float[] fallback)
@@ -145,6 +152,46 @@ namespace ProjectFM.PlayerHeader
             return l;
         }
 
+        /// <summary>1.5 cfg to 1.6, keeping the user's own rows: the target look (club card, coach pill,
+        /// pros/cons labels, Contract and Transfer value in the Club box, no Coach report box).</summary>
+        private static void Migrate5()
+        {
+            var old = File.ReadAllLines(Path);
+            File.Copy(Path, Path + ".old", true);
+            var acc = new List<string>();
+            bool skip = false;
+            foreach (var raw in old)
+            {
+                var t = raw.Trim();
+                if (t.StartsWith("[")) skip = t.StartsWith("[Coach report");
+                if (skip) continue;
+                if (t.StartsWith("Version = 4")) { acc.Add("Version = 5"); continue; }
+                if (t.StartsWith("ShirtNumberOpacity") || t.StartsWith("ShirtNumberLeft") || t.StartsWith("ShirtNumberSize")
+                    || t.StartsWith("# Big shirt number") || t.StartsWith("# and how far right")) continue;
+                if (t.StartsWith("Contract ends =")) continue;
+                if (t.StartsWith("Wage =") && t.Contains("FullContract.Wage"))
+                {
+                    acc.Add("Contract = person.FullContract.Wage.DisplayValue + person.FullContract.EndDateDescription");
+                    acc.Add("Transfer value = fm:value");
+                    continue;
+                }
+                if (t.StartsWith("HideNation"))
+                {
+                    acc.Add(raw);
+                    acc.Add("# FM's value/wage block (shown in the Club box instead, as Contract and Transfer value)");
+                    acc.Add("HideValue = 1");
+                    continue;
+                }
+                if (t.StartsWith("ShirtNumber ="))
+                {
+                    for (int k = Array.IndexOf(Default, "ShirtNumber = 1") - 1; k < Default.Length && !Default[k].StartsWith("# Widths"); k++) acc.Add(Default[k]);
+                    continue;
+                }
+                acc.Add(raw);
+            }
+            File.WriteAllLines(Path, acc);
+        }
+
         public static void Load()
         {
             try
@@ -161,6 +208,7 @@ namespace ProjectFM.PlayerHeader
                         fixedTxt = fixedTxt.Replace("ShirtNumber = ", "# Pros/cons in the header (skin): show only FM's icons, without the sentences (1 yes, 0 no)\r\nProsConsIconsOnly = 1\r\n# Morale face when FM has no icon for the word itself: word = face 1..5 (?)\r\nMoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1\r\nShirtNumber = ");
                     if (fixedTxt != txt) File.WriteAllText(Path, fixedTxt);
                 }
+                if (File.Exists(Path) && File.ReadAllText(Path).Contains("Version = 4")) Migrate5();
                 // A cfg from an older version gets the new layout (the old one is kept as .old)
                 if (File.Exists(Path) && !File.ReadAllText(Path).Contains("Version = " + Version))
                 {
@@ -184,6 +232,15 @@ namespace ProjectFM.PlayerHeader
                     var k = line.Substring(0, eq).Trim();
                     var v = line.Substring(eq + 1).Trim();
                     if (rows != null) { rows.Add((k, v)); continue; }
+                    switch (k.ToLowerInvariant())
+                    {
+                        case "cardcolour":
+                        case "cardcolor":
+                            CardColour = ColorUtility.TryParseHtmlString(v, out var cc) ? cc : null;
+                            continue;
+                        case "proslabel": ProsLabel = v; continue;
+                        case "conslabel": ConsLabel = v; continue;
+                    }
                     if (k.ToLowerInvariant() == "moralefaces")
                     {
                         MoraleFaces.Clear();
@@ -209,6 +266,11 @@ namespace ProjectFM.PlayerHeader
                         case "ratingredbelow": RatingRedBelow = n; break;
                         case "shirtnumber": ShirtNumber = n != 0; break;
                         case "prosconsiconsonly": ProsConsIconsOnly = n != 0; break;
+                        case "hidevalue": HideValue = n != 0; break;
+                        case "cardwidth": CardWidth = Math.Clamp(n, 120f, 600f); break;
+                        case "shirtnumberoutline": ShirtNumberOutline = Math.Clamp(n, 0f, 10f); break;
+                        case "coachpill": CoachPill = n != 0; break;
+                        case "coachpillwidth": CoachPillWidth = Math.Clamp(n, 100f, 700f); break;
                         case "shirtnumbersize": ShirtNumberSize = Math.Clamp(n, 20f, 300f); break;
                         case "shirtnumberopacity": ShirtNumberOpacity = Math.Clamp(n, 0f, 1f); break;
                         case "shirtnumberleft": ShirtNumberLeft = Math.Clamp(n, -300f, 600f); break;
@@ -251,6 +313,20 @@ namespace ProjectFM.PlayerHeader
                 var it = Live[i];
                 if (it.Shown.panel == null) { Live.RemoveAt(i); continue; }
                 var raw = Plain(it.Source.text);
+                if (it.Kind == "count")
+                {
+                    var l = (Label)it.Shown;
+                    var txt = raw.Length > 0 ? $"{it.Format} ({raw})" : it.Format;
+                    if (l.text != txt) l.text = txt;
+                    continue;
+                }
+                if (it.Kind == "grade")
+                {
+                    var l = (Label)it.Shown;
+                    if (l.text != raw) l.text = raw;
+                    l.style.display = raw.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                    continue;
+                }
                 if (it.Kind == "morale")
                 {
                     // FM's word class first (like its Happiness tile); if FM has no icon for that word,
@@ -308,27 +384,65 @@ namespace ProjectFM.PlayerHeader
             }
         }
 
-        /// <summary>The squad number, big and see-through, behind the picture (the picture is drawn over it).</summary>
+        /// <summary>
+        /// The picture on a card in the club's colour with the big squad number beside it, drawn in
+        /// the card's colour with a white outline (the picture is drawn over the card).
+        /// </summary>
         [HideFromIl2Cpp]
         private static void AddNumber(VisualElement frame)
         {
+            var fs = frame.style;
+            fs.width = Settings.CardWidth;
+            fs.justifyContent = Justify.FlexStart;
+            fs.overflow = Overflow.Hidden;
+            fs.borderTopLeftRadius = fs.borderTopRightRadius = fs.borderBottomLeftRadius = fs.borderBottomRightRadius = 10f;
+            fs.backgroundColor = Settings.CardColour ?? new Color(0.12f, 0.36f, 0.29f);
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.left = Settings.ShirtNumberLeft; hs.top = 0; hs.bottom = 0;
+            hs.right = 14f; hs.top = 0; hs.bottom = 0;
             hs.justifyContent = Justify.Center;
-            hs.opacity = Settings.ShirtNumberOpacity;
             var t = Text("person.SquadNumberBlankIfInvalid");
-            t.style.fontSize = Settings.ShirtNumberSize;
-            t.style.unityTextAlign = TextAnchor.MiddleLeft;
             t.AddToClassList("fm-universe-132px");
             t.style.fontSize = Settings.ShirtNumberSize;
+            t.style.unityTextAlign = TextAnchor.MiddleRight;
+            t.style.color = fs.backgroundColor.value;
+            t.style.unityTextOutlineWidth = Settings.ShirtNumberOutline;
+            t.style.unityTextOutlineColor = Color.white;
             holder.Add(t);
-            frame.style.overflow = Overflow.Visible;
+            // A hidden text with FM's club colour class: its colour, once styled, is the club's colour
+            var probe = new Label("0") { pickingMode = PickingMode.Ignore };
+            probe.AddToClassList("fm-club-primary-color");
+            probe.style.position = Position.Absolute; probe.style.opacity = 0; probe.style.width = 0; probe.style.height = 0;
+            holder.Add(probe);
             frame.Insert(0, holder);
             BindableElementUtils.BindHierarchy(holder);
-            if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: shirt number added behind the picture"); }
+            if (Settings.CardColour == null) Cards.Add((frame, probe, t));
+            if (!toldNumber) { toldNumber = true; Plugin.L.LogInfo("player header: picture card with the shirt number added"); }
         }
+
+        private static readonly List<(VisualElement frame, Label probe, SIText number)> Cards = new();
+
+        /// <summary>Card colour from FM's club colour class, when FM resolves it (not plain white).</summary>
+        [HideFromIl2Cpp]
+        private static void UpdateCards()
+        {
+            for (int i = Cards.Count - 1; i >= 0; i--)
+            {
+                var (frame, probe, number) = Cards[i];
+                if (frame.panel == null) { Cards.RemoveAt(i); continue; }
+                var c = probe.resolvedStyle.color;
+                if (c.a < 0.5f || (c.r > 0.95f && c.g > 0.95f && c.b > 0.95f)) continue;
+                var bg = new Color(c.r, c.g, c.b, 1f);
+                if (frame.style.backgroundColor.value != bg)
+                {
+                    frame.style.backgroundColor = bg;
+                    number.style.color = bg;
+                    if (!toldCard) { toldCard = true; Plugin.L.LogInfo($"player header: club colour #{ColorUtility.ToHtmlStringRGB(bg)}"); }
+                }
+            }
+        }
+        private static bool toldCard;
 
         /// <summary>Whether a style class gave the element an image (FM's icons are background or --unity-image).</summary>
         [HideFromIl2Cpp]
@@ -375,6 +489,127 @@ namespace ProjectFM.PlayerHeader
             for (int i = 0; i < h.childCount; i++) CollectAll(h[i], acc, depth + 1);
         }
         private static bool toldIcons;
+        private const string ProsLabelMark = "pfm-proscons-label";
+        private const string PillMark = "pfm-coach-pill";
+
+        /// <summary>"PROS (16)" / "CONS (5)" in front of the icons (in place of the thumbs) and a
+        /// green or red tile behind each icon, like the target skin.</summary>
+        [HideFromIl2Cpp]
+        private static void ProsConsLook(VisualElement root)
+        {
+            foreach (var (rowName, listName, label, countPath, colour) in new[]
+            {
+                ("pfm-pros", "pfm-pros-list", Settings.ProsLabel, "person.ClubCoachReport.ScoutedProConsList.ProsCount", new Color(0.45f, 0.85f, 0.35f)),
+                ("pfm-cons", "pfm-cons-list", Settings.ConsLabel, "person.ClubCoachReport.ScoutedProConsList.ConsCount", new Color(0.95f, 0.35f, 0.45f)),
+            })
+            {
+                foreach (var row in Find(root, rowName))
+                {
+                    if (Child(row, ProsLabelMark) == null && row.childCount > 0)
+                    {
+                        row[0].style.display = DisplayStyle.None;   // FM's thumbs icon
+                        var holder = new VisualElement { name = ProsLabelMark, pickingMode = PickingMode.Ignore };
+                        holder.style.width = 90f;
+                        holder.style.flexShrink = 0f;
+                        var src = Text(countPath);
+                        src.style.position = Position.Absolute; src.style.width = 0; src.style.height = 0;
+                        src.style.opacity = 0; src.style.overflow = Overflow.Hidden;
+                        holder.Add(src);
+                        var shown = Label(label, Settings.FontSize, colour);
+                        shown.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        holder.Add(shown);
+                        row.Insert(0, holder);
+                        BindableElementUtils.BindHierarchy(holder);
+                        Live.Add(new LiveItem { Source = src, Shown = shown, Kind = "count", Format = label });
+                    }
+                    foreach (var list in Find(row, listName))
+                    {
+                        var images = new List<VisualElement>();
+                        CollectImages(list, images);
+                        foreach (var img in images)
+                        {
+                            var tile = img.parent;
+                            if (tile == null || tile.ClassListContains("pfm-tile")) continue;
+                            tile.AddToClassList("pfm-tile");
+                            var ts = tile.style;
+                            ts.backgroundColor = new Color(colour.r, colour.g, colour.b, 0.22f);
+                            ts.borderTopLeftRadius = ts.borderTopRightRadius = ts.borderBottomLeftRadius = ts.borderBottomRightRadius = 4f;
+                            ts.paddingLeft = ts.paddingRight = ts.paddingTop = ts.paddingBottom = 3f;
+                            ts.marginRight = 4f;
+                            img.style.marginRight = 0f;
+                        }
+                    }
+                }
+            }
+        }
+
+        [HideFromIl2Cpp]
+        private static void CollectImages(VisualElement e, List<VisualElement> acc, int depth = 0)
+        {
+            if (e.TryCast<Image>() != null) { acc.Add(e); return; }
+            if (depth > 40) return;
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) CollectImages(h[i], acc, depth + 1);
+        }
+
+        /// <summary>The coach's recommendation as a pill beside FM's ability stars.</summary>
+        [HideFromIl2Cpp]
+        private static void AddCoachPill(VisualElement root)
+        {
+            foreach (var stars in Find(root, "AbilityStarRange"))
+            {
+                if (First(stars, PillMark) != null || stars.childCount == 0) continue;
+                // Stars and pill side by side, pros/cons (skin) under them
+                var line = new VisualElement { name = PillMark, pickingMode = PickingMode.Ignore };
+                line.style.flexDirection = FlexDirection.Row;
+                line.style.alignItems = Align.FlexEnd;
+                var starButton = stars[0];
+                stars.Insert(0, line);
+                starButton.RemoveFromHierarchy();
+                line.Add(starButton);
+                var col = new VisualElement { pickingMode = PickingMode.Ignore };
+                col.style.marginLeft = 14f;
+                col.style.alignItems = Align.FlexEnd;
+                var title = Label("Coach report", Settings.FontSize - 1f, new Color(0.75f, 0.78f, 0.84f));
+                title.style.unityFontStyleAndWeight = FontStyle.Bold;
+                title.style.marginBottom = 3f;
+                col.Add(title);
+                var pill = new VisualElement { pickingMode = PickingMode.Position };
+                var ps = pill.style;
+                ps.flexDirection = FlexDirection.Row;
+                ps.alignItems = Align.Center;
+                ps.width = Settings.CoachPillWidth;
+                ps.backgroundColor = new Color(1f, 1f, 1f, 0.08f);
+                ps.borderTopLeftRadius = ps.borderTopRightRadius = ps.borderBottomLeftRadius = ps.borderBottomRightRadius = 6f;
+                ps.borderTopWidth = ps.borderBottomWidth = ps.borderLeftWidth = ps.borderRightWidth = 1f;
+                ps.borderTopColor = ps.borderBottomColor = ps.borderLeftColor = ps.borderRightColor = new Color(1f, 1f, 1f, 0.18f);
+                ps.paddingLeft = 6f; ps.paddingRight = 8f; ps.paddingTop = 4f; ps.paddingBottom = 4f;
+                var gradeSrc = Text("person.ClubCoachReport.ScoutedGradeInfo.Grade");
+                gradeSrc.style.position = Position.Absolute; gradeSrc.style.width = 0; gradeSrc.style.height = 0;
+                gradeSrc.style.opacity = 0; gradeSrc.style.overflow = Overflow.Hidden;
+                pill.Add(gradeSrc);
+                var badge = Label("", Settings.FontSize - 1f, new Color(0.08f, 0.10f, 0.12f));
+                var bs = badge.style;
+                bs.unityFontStyleAndWeight = FontStyle.Bold;
+                bs.unityTextAlign = TextAnchor.MiddleCenter;
+                bs.minWidth = 22f; bs.height = 22f;
+                bs.paddingLeft = 4f; bs.paddingRight = 4f;
+                bs.borderTopLeftRadius = bs.borderTopRightRadius = bs.borderBottomLeftRadius = bs.borderBottomRightRadius = 11f;
+                bs.backgroundColor = new Color(0.62f, 0.85f, 0.25f);
+                bs.marginRight = 8f;
+                pill.Add(badge);
+                Live.Add(new LiveItem { Source = gradeSrc, Shown = badge, Kind = "grade" });
+                var text = Text("person.ClubCoachReport.ScoutedGradeInfo.GradeString");
+                text.pickingMode = PickingMode.Position;
+                text.style.fontSize = Settings.FontSize;
+                text.style.flexShrink = 1f;
+                text.style.flexGrow = 1f;
+                pill.Add(text);
+                col.Add(pill);
+                line.Add(col);
+                BindableElementUtils.BindHierarchy(col);
+            }
+        }
 
         [HideFromIl2Cpp]
         private static void SetClass(LiveItem it, string cls)
@@ -417,7 +652,8 @@ namespace ProjectFM.PlayerHeader
                         toldMissing = true;
                         Plugin.L.LogInfo("player header: FM's player header is open but its banner was not found; " + Names(Find(root, HeaderRoot)[0]));
                     }
-                    if (Settings.ProsConsIconsOnly) IconsOnly(root);
+                    if (Settings.ProsConsIconsOnly) { IconsOnly(root); ProsConsLook(root); }
+                    if (Settings.CoachPill) AddCoachPill(root);
                     if (Settings.ShirtNumber)
                         foreach (var frame in Find(root, "PersonPictureFrame"))
                             if (Child(frame, NumberMark) == null) AddNumber(frame);
@@ -430,7 +666,20 @@ namespace ProjectFM.PlayerHeader
                         var actions = banner.childCount > 1 ? banner[1] : null;
                         var right = banner.childCount > 2 ? banner[2] : null;
                         var age = nameFrame != null ? First(nameFrame, "data_display-cell-standard-regular-2") : null;
-                        var boxes = Build(age);
+                        // FM's transfer value button sits in a remapper with the wage text: keep only the button
+                        VisualElement value = null;
+                        if (right != null)
+                        {
+                            var buttons = new List<VisualElement>();
+                            FindClass(right, "data-display-data_display-cell-icon-string-transfer-value", buttons);
+                            if (buttons.Count > 0 && buttons[0].parent != null)
+                            {
+                                value = buttons[0].parent;
+                                for (int i = 0; i < value.childCount; i++)
+                                    if (value[i] != buttons[0]) value[i].style.display = DisplayStyle.None;
+                            }
+                        }
+                        var boxes = Build(age, value);
                         banner.Insert(Math.Min(1, banner.childCount), boxes);
                         BindableElementUtils.BindHierarchy(boxes);
                         if (Settings.HideName && nameFrame != null) nameFrame.style.display = DisplayStyle.None;
@@ -440,6 +689,7 @@ namespace ProjectFM.PlayerHeader
                             // divider, club, divider, nation, divider, value/contract, divider, scouting
                             if (Settings.HideClub) { right[0].style.display = DisplayStyle.None; right[1].style.display = DisplayStyle.None; }
                             if (Settings.HideNation) { right[2].style.display = DisplayStyle.None; right[3].style.display = DisplayStyle.None; }
+                            if (Settings.HideValue) { right[4].style.display = DisplayStyle.None; right[5].style.display = DisplayStyle.None; }
                         }
                         else if (!toldRight) { toldRight = true; Plugin.L.LogInfo($"player header: FM's right part has {right?.childCount ?? 0} parts, not hiding club/nation; " + (right != null ? Names(right) : "")); }
                         last = boxes;
@@ -447,6 +697,7 @@ namespace ProjectFM.PlayerHeader
                     }
                 }
                 UpdateLive();
+                UpdateCards();
                 errors = 0;
             }
             catch (Exception e) { if (++errors <= 3) Plugin.L.LogWarning("player header: " + e.Message); }
@@ -494,7 +745,7 @@ namespace ProjectFM.PlayerHeader
         }
 
         [HideFromIl2Cpp]
-        private static VisualElement Build(VisualElement fmAge)
+        private static VisualElement Build(VisualElement fmAge, VisualElement fmValue)
         {
             var wrap = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
             wrap.style.flexDirection = FlexDirection.Row;
@@ -540,7 +791,13 @@ namespace ProjectFM.PlayerHeader
                     cell.style.justifyContent = Justify.FlexEnd;
                     cell.style.alignItems = Align.Center;
                     cell.style.overflow = Overflow.Hidden;
-                    if (path.Trim().ToLowerInvariant() == "fm:age" && fmAge != null)
+                    if (path.Trim().ToLowerInvariant() == "fm:value" && fmValue != null)
+                    {
+                        // FM's own transfer value button (its remapper comes along, so it keeps its data)
+                        fmValue.RemoveFromHierarchy();
+                        cell.Add(fmValue);
+                    }
+                    else if (path.Trim().ToLowerInvariant() == "fm:age" && fmAge != null)
                     {
                         // FM's own age text ("29 years old (23/4/1999)"), moved into the row
                         fmAge.RemoveFromHierarchy();
