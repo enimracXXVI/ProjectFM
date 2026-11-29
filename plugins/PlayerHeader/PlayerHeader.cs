@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.5.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.5.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -104,7 +104,7 @@ namespace ProjectFM.PlayerHeader
             "#   rating:path     a rating pill like FM's Av Rat column, e.g. rating:person.AverageRating",
             "# The list of FM data names is in PlayerHeader-paths.txt next to this file.",
             "# Add, remove or reorder lines as you like. A row FM has no data for stays empty.",
-            "[Personal info]",
+            "[Personal info | 240]",
             "Name = person.Name",
             "Position = person.PositionCombinedString",
             "Age = fm:age",
@@ -155,7 +155,8 @@ namespace ProjectFM.PlayerHeader
                     var txt = File.ReadAllText(Path);
                     var fixedTxt = txt.Replace("ScoutedProConsList.ProsList.Count", "ScoutedProConsList.ProsCount")
                                       .Replace("ScoutedProConsList.ConsList.Count", "ScoutedProConsList.ConsCount")
-                                      .Replace("[Coach report]", "[Coach report | 300]");
+                                      .Replace("[Coach report]", "[Coach report | 300]")
+                                      .Replace("[Personal info]", "[Personal info | 240]");
                     if (!fixedTxt.Contains("ProsConsIconsOnly"))
                         fixedTxt = fixedTxt.Replace("ShirtNumber = ", "# Pros/cons in the header (skin): show only FM's icons, without the sentences (1 yes, 0 no)\r\nProsConsIconsOnly = 1\r\n# Morale face when FM has no icon for the word itself: word = face 1..5 (?)\r\nMoraleFaces = Perfect=5, Superb=5, Very Good=4, Good=4, Okay=3, Poor=2, Very Poor=1, Abysmal=1\r\nShirtNumber = ");
                     if (fixedTxt != txt) File.WriteAllText(Path, fixedTxt);
@@ -349,15 +350,29 @@ namespace ProjectFM.PlayerHeader
         {
             foreach (var name in new[] { "pfm-pros-list", "pfm-cons-list" })
                 foreach (var list in Find(root, name))
-                    foreach (var label in Find(list, "DescriptionLabel"))
-                        if (label.style.display != DisplayStyle.None)
+                {
+                    // Every text in the list's rows (the sentence); the row's icon stays
+                    var texts = new List<SIText>();
+                    CollectAll(list, texts);
+                    foreach (var te in texts)
+                        if (te.style.display != DisplayStyle.None)
                         {
-                            var te = label.TryCast<TextElement>();
-                            var row = label.parent;
-                            if (te != null && row != null) row.tooltip = te.text;
-                            label.style.display = DisplayStyle.None;
+                            var row = te.parent;
+                            if (row != null && !string.IsNullOrEmpty(te.text)) row.tooltip = te.text;
+                            te.style.display = DisplayStyle.None;
                             if (!toldIcons) { toldIcons = true; Plugin.L.LogInfo("player header: pros/cons from the skin shown as icons only"); }
                         }
+                }
+        }
+
+        [HideFromIl2Cpp]
+        private static void CollectAll(VisualElement e, List<SIText> acc, int depth = 0)
+        {
+            var t = e.TryCast<SIText>();
+            if (t != null) acc.Add(t);
+            if (depth > 60) return;
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) CollectAll(h[i], acc, depth + 1);
         }
         private static bool toldIcons;
 

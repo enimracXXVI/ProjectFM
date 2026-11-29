@@ -85,13 +85,20 @@ def main():
 
     # Plain VisualElement source: the thumbs-up icon (VisualElement with no bindings)
     THUMBS_UP, THUMBS_DOWN, PROS_LIST, CONS_LIST = 1013, 1017, 1008, 1011
+    # Stars on top, pros/cons under them (the row is too narrow beside the stars)
+    tree.ids[ABILITY_ROW]["data"]["m_Classes"] = ["column-direction-normal", "align-items-start"]
     box = tree.add(src, THUMBS_UP, ABILITY_ROW, name="pfm-pros-cons",
-                   classes=["column-direction-normal", "justify-content-center", "margin-left-global-gap-regular"])
-    for icon, lst, row_name, list_name in ((THUMBS_UP, PROS_LIST, "pfm-pros", "pfm-pros-list"),
-                                           (THUMBS_DOWN, CONS_LIST, "pfm-cons", "pfm-cons-list")):
+                   classes=["column-direction-normal", "margin-top-global-gap-small"])
+    # FM's own pros/cons lists read the scouting report ("report"), which is empty for the
+    # user's own players; the coach report has them (as FM's coach report card reads it)
+    for icon, lst, row_name, list_name, path in (
+            (THUMBS_UP, PROS_LIST, "pfm-pros", "pfm-pros-list", "person.ClubCoachReport.ScoutedProConsList.ProsList"),
+            (THUMBS_DOWN, CONS_LIST, "pfm-cons", "pfm-cons-list", "person.ClubCoachReport.ScoutedProConsList.ConsList")):
         row = tree.add(src, THUMBS_UP, box, name=row_name, classes=["row-direction-normal", "align-items-center"])
         tree.add(src, icon, row)
-        tree.add(src, lst, row, name=list_name, classes=["row-direction-normal"], Direction=LIST_HORIZONTAL)
+        rid = tree.add(src, lst, row, name=list_name, classes=["row-direction-normal"], Direction=LIST_HORIZONTAL)
+        sd = tree.ids[tree.ids[rid]["data"]["m_SerializedData"]["rid"]]["data"]
+        sd["Binding"]["m_direct"]["Path"]["m_path"] = path
 
     o.save_typetree(t)
     print("saved", vta.save(env, sys.argv[2]), "bytes")
