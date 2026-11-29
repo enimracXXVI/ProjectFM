@@ -24,6 +24,10 @@ SCOUT_SECTION = "f668ed18d56d6f44cb0723d8544a7475"   # PlayerReportHeaderScoutSe
 PROS_AND_CONS = "9924b510914c26d45a48ea396a2feb29"   # ScoutedProsAndCons (source of the copies)
 ABILITY_ROW = 1009                                    # BindingRemapper "AbilityStarRange" (row with the stars)
 RECOMMENDATION = 1023                                 # BindingRemapper around FM's recommendation cell
+BANNER_MAX = "528775c3a6df3ee44a81b3d826326f09"       # report-player-banner-max
+BANNER_ROOT = 1004                                    # its "report-player-banner-max" element
+BANNER_REMAPPER = 1069                                # a BindingRemapper in it (nation -> person.nation)
+BANNER_TEMPLATE = 1015                                # a template instance in it (a divider)
 LIST_HORIZONTAL = 1                                   # SI.UI.ListDirection.Horizontal
 
 
@@ -61,6 +65,29 @@ def main():
     tree.ids[rec]["data"]["m_Classes"] = ["margin-left-global-gap-regular"]
 
     o.save_typetree(t)
+
+    # The header banner: FM's club crest, league logo and nation flag (FM's own small icon
+    # templates, fed from the banner's own data), for the plugin to move into its rows
+    bo, bt = vta.asset(env, BANNER_MAX)
+    banner = Tree(bt)
+    usings = bt["m_Usings"]
+    for alias, guid in (("TeamIcon20px", "768046c88dcfde74f85a0b2c23df54d0"),
+                        ("CompIcon", "9bc6b09cb6fef3545a166203afbd10eb"),
+                        ("NationFlag_Small", "419069e4639bbd4488b658673c2d7d9b")):
+        if not any(u["alias"] == alias for u in usings):
+            usings.append({"alias": alias, "path": guid, "asset": {"m_FileID": 0, "m_PathID": 0}})
+    for name, alias, frm, to, type_id in (
+            ("pfm-crest", "TeamIcon20px", "team", "teamtodisplay", 1145176088),
+            ("pfm-leaguelogo", "CompIcon", "comp", "teamtodisplay.MainDivision", 1145176089),
+            ("pfm-flag", "NationFlag_Small", "nation", "person.nation", 1145176074)):
+        remap = banner.add(banner, BANNER_REMAPPER, BANNER_ROOT, name=name,
+                           Mappings=[{"m_serialisedType": 0, "from": frm, "to": {"m_path": to}, "type": {"id": type_id}}])
+        tpl = banner.add(banner, BANNER_TEMPLATE, remap, name=name + "-icon")
+        banner.ids[tpl]["data"]["m_TemplateAlias"] = alias
+        banner.ids[tpl]["data"]["m_SerializedDataOverride"] = []
+        banner.ids[tpl]["data"]["m_AttributeOverrides"] = []
+        Tree._set(banner.sd(tpl), "templateId", alias)
+    bo.save_typetree(bt)
     print("saved", vta.save(env, sys.argv[2]), "bytes")
     _, t2 = vta.asset(vta.load(sys.argv[2]), SCOUT_SECTION)
     vta.tree(t2, width=160)

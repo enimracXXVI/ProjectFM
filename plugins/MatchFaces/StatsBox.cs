@@ -359,51 +359,53 @@ namespace ProjectFM.MatchFaces
         /// </summary>
         private static void PlaceHeatmap(VisualElement menu)
         {
-            if (heatCol == null) return;
-            var maps = Find(menu, "pfm-heatmap");
+            if (heatCol != null) heatCol.style.display = DisplayStyle.None;   // the map lives in FM's menu now
+            var maps = new List<VisualElement>();
+            foreach (var m in Find(menu, "pfm-heatmap"))
+                if (m.parent != null && m.parent.resolvedStyle.display != DisplayStyle.None) maps.Add(m);
             if (!Settings.Heatmap || maps.Count == 0)
             {
-                heatCol.style.display = DisplayStyle.None;
-                if (Settings.Heatmap && maps.Count == 0 && !toldNoHeat) { toldNoHeat = true; Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)"); }
+                if (Settings.Heatmap && !toldNoHeat && Find(menu, "pfm-heatmap").Count == 0) { toldNoHeat = true; Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)"); }
                 return;
             }
-            heatCol.style.display = DisplayStyle.Flex;
             var map = maps[0];
-            for (int i = 1; i < maps.Count; i++) maps[i].style.display = DisplayStyle.None;
-            // Nothing between the map and the menu may cut it off
-            for (var p = map.parent; p != null && p != menu.parent; p = p.parent) p.style.overflow = Overflow.Visible;
+            // FM's menu clips what lies outside it, so it is widened and the map sits inside it,
+            // to the right of the options (the menu's own width is kept from before widening)
+            var list = Up(map, "si-dropdown__binding-root") ?? menu;
+            if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; }
+            if (menuWidth < 10) return;
+            float wide = menuWidth + Settings.HeatmapWidth + 20f;
+            menu.style.minWidth = wide;
+            list.style.minWidth = wide;
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view__content-container")) sv.style.minWidth = wide;
             var ms = map.style;
-            ms.display = DisplayStyle.Flex;
             ms.position = Position.Absolute;
             ms.width = Settings.HeatmapWidth;
             ms.height = Settings.HeatmapHeight;
             foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = Settings.HeatmapWidth; m.style.height = Settings.HeatmapHeight; }
-            var origin = map.parent?.worldBound ?? default;
-            var slot = heatSlot.worldBound;
-            if (slot.width < 1) return;   // the box is not laid out yet
-            ms.left = slot.xMin - origin.xMin;
-            ms.top = slot.yMin - origin.yMin;
-            // The skin's check texts: hidden, logged once with where the map is drawn
-            var checks = new List<TextElement>();
-            Collect(map, checks);
-            foreach (var c in checks) if (c.name != null && c.name.StartsWith("pfm-hm-dbg")) { c.style.position = Position.Absolute; c.style.opacity = 0; }
+            var origin = map.parent.worldBound;
+            var lb = list.worldBound;
+            ms.left = lb.xMin + menuWidth + 10f - origin.xMin;
+            ms.top = lb.yMin + 10f - origin.yMin;
             if (!toldHeat && ++heatTicks >= 4)
             {
                 toldHeat = true;
-                var parts = new List<string>();
-                foreach (var c in checks) if (c.name != null && c.name.StartsWith("pfm-hm-dbg")) parts.Add($"{c.name.Substring(11)} = \"{c.text}\"");
-                var maps2 = Find(map, "pfm-hm-map");
-                var hm = maps2.Count > 0 ? maps2[0] : null;
-                var chain = new List<string>();
-                for (var p = hm; p != null && p != menu; p = p.parent)
-                {
-                    var r = p.resolvedStyle;
-                    if (r.display == DisplayStyle.None || r.visibility == Visibility.Hidden || r.opacity < 0.01f || p.worldBound.width < 1 || p.worldBound.height < 1)
-                        chain.Add($"{p.GetIl2CppType().Name}#{p.name} {p.worldBound} display {r.display} opacity {r.opacity}");
-                }
-                Plugin.L.LogInfo($"match faces: heatmap from the skin in the stats box ({maps.Count} in the menu): {string.Join(", ", parts)}; map at {hm?.worldBound}, slot at {heatSlot.worldBound}" +
-                    (chain.Count > 0 ? "; hidden or zero-sized on the way: " + string.Join(" | ", chain) : "; nothing hidden on the way"));
+                Plugin.L.LogInfo($"match faces: heatmap placed in FM's widened menu ({maps.Count} player row, menu {menuWidth:0} -> {wide:0} px, map at {map.worldBound})");
             }
+        }
+
+        private static VisualElement widened;
+        private static float menuWidth;
+
+        private static List<VisualElement> FindClassAll(VisualElement e, string cls, List<VisualElement> acc = null, int depth = 0)
+        {
+            acc ??= new List<VisualElement>();
+            if (e.ClassListContains(cls)) acc.Add(e);
+            if (depth > 60) return acc;
+            var h = e.hierarchy;
+            for (int i = 0; i < h.childCount; i++) FindClassAll(h[i], cls, acc, depth + 1);
+            return acc;
         }
 
         private static Label Value(float size, bool bold)

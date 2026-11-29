@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.8.0")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "1.9.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -110,6 +110,7 @@ namespace ProjectFM.PlayerHeader
             "# Several parts joined with + are shown side by side. Special parts:",
             "#   fm:age          FM's own age text (\"29 years old (23/4/1999)\")",
             "#   fm:value        FM's own transfer value button (with its tooltip)",
+            "#   fm:flag, fm:crest, fm:leaguelogo   FM's nation flag, club crest and league logo (header skin)",
             "#   icon:morale     FM's morale face   (from person.MoraleString)",
             "#   icon:condition  FM's condition heart (from person.Condition)",
             "#   icon:sharpness  FM's sharpness icon (from person.Sharpness)",
@@ -121,12 +122,12 @@ namespace ProjectFM.PlayerHeader
             "[Personal info | 240]",
             "Name = person.Name",
             "Age = fm:age",
-            "Nationality = person.NationalityText",
+            "Nationality = fm:flag + person.NationalityText",
             "National teams = person.InternationalCapsAndGoalsString",
             "ID = person.UniqueId",
             "[Club]",
-            "Club = person.Club.Name",
-            "Division = person.Division.Name",
+            "Club = fm:crest + person.Club.Name",
+            "Division = fm:leaguelogo + person.Division.Name",
             "Playing time = person.FullContract.AgreedPlayingTime.DisplayValue",
             "Contract = person.FullContract.Wage.DisplayValue + person.FullContract.EndDateDescription",
             "Transfer value = fm:value",
@@ -209,6 +210,15 @@ namespace ProjectFM.PlayerHeader
                     if (fixedTxt != txt) File.WriteAllText(Path, fixedTxt);
                 }
                 if (File.Exists(Path) && File.ReadAllText(Path).Contains("Version = 4")) Migrate5();
+                // 1.9: flag, crest and league logo in the default rows
+                if (File.Exists(Path))
+                {
+                    var txt = File.ReadAllText(Path);
+                    var newTxt = txt.Replace("Nationality = person.NationalityText", "Nationality = fm:flag + person.NationalityText")
+                                    .Replace("Club = person.Club.Name", "Club = fm:crest + person.Club.Name")
+                                    .Replace("Division = person.Division.Name", "Division = fm:leaguelogo + person.Division.Name");
+                    if (newTxt != txt) File.WriteAllText(Path, newTxt);
+                }
                 // 1.6's number was too thin and small: its defaults become 1.7's
                 if (File.Exists(Path))
                 {
@@ -426,7 +436,7 @@ namespace ProjectFM.PlayerHeader
             var holder = new VisualElement { name = NumberMark, pickingMode = PickingMode.Ignore };
             var hs = holder.style;
             hs.position = Position.Absolute;
-            hs.left = Settings.CardWidth * 0.40f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
+            hs.left = 0f; hs.right = 10f + Settings.ShirtNumberOutline; hs.top = 0; hs.bottom = 0;
             hs.alignItems = Align.FlexEnd;
             hs.justifyContent = Justify.Center;
             var t = Text("person.SquadNumberBlankIfInvalid");
@@ -487,6 +497,15 @@ namespace ProjectFM.PlayerHeader
             {
                 var (frame, shadow) = Shadows[i];
                 if (frame.panel == null) { Shadows.RemoveAt(i); continue; }
+                // The picture against the card's left edge (FM's picture keeps some room to its left)
+                for (int k = 0; k < frame.childCount; k++)
+                {
+                    var pic = frame[k];
+                    if (pic.name == NumberMark || pic.name == "pfm-card-stripes") continue;
+                    float gap = pic.worldBound.xMin - frame.worldBound.xMin;
+                    if (gap > 0.5f && pic.worldBound.width > 1) pic.style.left = pic.resolvedStyle.left - gap;
+                    break;
+                }
                 var l = frame.layout;
                 if (l.width < 1) continue;
                 shadow.style.left = l.x + 3f; shadow.style.top = l.y + 6f;
@@ -510,8 +529,10 @@ namespace ProjectFM.PlayerHeader
                 }
                 Color.RGBToHSV(a, out _, out var sa, out var va);
                 Color.RGBToHSV(b2, out _, out var sb, out var vb);
+                // The more colourful one; neither colourful (black and white clubs): the darker one
                 var c = sb * vb > sa * va ? b2 : a;
                 Color.RGBToHSV(c, out _, out var sc, out var vc);
+                if (sc < 0.2f) { c = vb < va ? b2 : a; Color.RGBToHSV(c, out _, out sc, out vc); if (vc > 0.85f) c = new Color(0.12f, 0.12f, 0.14f); sc = 1f; vc = 1f; }
                 if (!toldColours) { toldColours = true; Plugin.L.LogInfo($"player header: club colours #{ColorUtility.ToHtmlStringRGB(a)} and #{ColorUtility.ToHtmlStringRGB(b2)}"); }
                 if (sc < 0.2f || vc < 0.1f) continue;
                 var bg = new Color(c.r, c.g, c.b, 1f);
@@ -770,7 +791,7 @@ namespace ProjectFM.PlayerHeader
                                     if (value[i] != buttons[0]) value[i].style.display = DisplayStyle.None;
                             }
                         }
-                        var boxes = Build(age, value);
+                        var boxes = Build(age, value, banner);
                         banner.Insert(Math.Min(1, banner.childCount), boxes);
                         BindableElementUtils.BindHierarchy(boxes);
                         if (Settings.HideName && nameFrame != null) nameFrame.style.display = DisplayStyle.None;
@@ -836,7 +857,7 @@ namespace ProjectFM.PlayerHeader
         }
 
         [HideFromIl2Cpp]
-        private static VisualElement Build(VisualElement fmAge, VisualElement fmValue)
+        private static VisualElement Build(VisualElement fmAge, VisualElement fmValue, VisualElement banner)
         {
             var wrap = new VisualElement { name = Mark, pickingMode = PickingMode.Ignore };
             wrap.style.flexDirection = FlexDirection.Row;
@@ -903,6 +924,21 @@ namespace ProjectFM.PlayerHeader
                             var p = parts[i].Trim();
                             var low = p.ToLowerInvariant();
                             if (low == "fm:age") p = "person.Age";
+                            if (low.StartsWith("fm:") && low != "fm:age")
+                            {
+                                // An FM icon the header skin puts in the banner (pfm-flag, pfm-crest, pfm-leaguelogo)
+                                var icon = First(banner, "pfm-" + low.Substring(3));
+                                if (icon != null)
+                                {
+                                    icon.RemoveFromHierarchy();
+                                    icon.style.flexShrink = 0f;
+                                    icon.style.justifyContent = Justify.Center;
+                                    icon.style.maxHeight = Settings.RowHeight - 2f;
+                                    if (cell.childCount > 0) icon.style.marginLeft = 6f;
+                                    cell.Add(icon);
+                                }
+                                continue;
+                            }
                             VisualElement v;
                             string fmt = null;
                             int colon = p.IndexOf(':');

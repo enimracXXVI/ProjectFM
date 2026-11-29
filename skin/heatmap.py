@@ -27,6 +27,7 @@ from build import (  # noqa: E402
 
 DROPDOWN_ROW = "140e068023343cf4cb747bc4f2e58ccc"   # SquadOverviewPlayerDropdownRow
 ROOT = 1001                                         # its BindingExpect (row, match, ...)
+PLAYER_ICON_GATE = 1004                             # its SIVisible "PlayerIcon" (shown on the player row)
 SLOTS = 24                                          # players a side can field in a match, subs included
 
 # Where FM's element types are taken from (same bundle)
@@ -80,7 +81,10 @@ def main():
                 Tree._set(sd, k, [])
         return new
 
-    box = add("plain", ROOT, "pfm-heatmap")
+    # Only in the menu's player row (FM's own "is a person" check, from its player icon), and
+    # taking no room in it: the plugin places the map beside the options in the widened menu
+    gate = tree.add(tree, PLAYER_ICON_GATE, ROOT, name="pfm-heatmap-gate", classes=["absolute-position-fill-container"])
+    box = add("plain", gate, "pfm-heatmap")
     vars_ = add("vars", box, "pfm-hm-vars", ReferenceVariables=[ref_var(TYPE_HEATMAP_PLAYER, "pfmhmp")])
     data = add("setter", vars_, "pfm-hm-data",
                ReferenceVariables=[ref_var(TYPE_FIXTURE, "pfmfix")],
@@ -93,16 +97,6 @@ def main():
     count = add("setter", data, "pfm-hm-count",
                 ValueVariables=[value_var("pfmhmn", "Int|0|")],
                 BindFunction=[func(COUNT, Path("pfmhmlist"), Path("pfmhmn"), False)])
-    # Hidden check texts (the plugin logs them): each step of the chain
-    def check(parent, name, path):
-        return add("text", parent, name, TextBinding={
-            "m_kind": 1, "m_direct": {"Path": {"m_path": path}, "Nullable": 0},
-            "m_visualFunction": {"m_target": {"m_guid": ""}, "m_inputs": {"m_variable": {"m_argumentBytes": []}},
-                                 "m_outputs": {"m_variable": {"m_argumentBytes": []}}}})
-
-    check(data, "pfm-hm-dbg-home", "match.IsHomeTeamHuman")
-    check(data, "pfm-hm-dbg-player", "playerinfo.person.UniqueId")
-    check(count, "pfm-hm-dbg-count", "pfmhmn")
     for i in range(SLOTS):
         has = add("switch", count, f"pfm-hm-has{i}",
                   Binding=switch_binding(func(COMPARE_INT, GREATER_EQUAL, i + 1, Path("pfmhmn"))))
@@ -124,7 +118,6 @@ def main():
                      func(CHOOSE, Path("pfmfix.HomeHeatMap"), Path("pfmfix.AwayHeatMap"), Path("pfmheat"), True,
                           Path("match.IsHomeTeamHuman"), False),
                  ])
-    check(person, "pfm-hm-dbg-pick", "pfmhmp.Player.UniqueId")
     hm = add("heatmap", person, "pfm-hm-map",
              DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
              GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapXResolution"},
