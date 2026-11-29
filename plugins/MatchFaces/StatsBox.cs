@@ -83,7 +83,7 @@ namespace ProjectFM.MatchFaces
             Collect(source, texts);
             // The visible box sits on FM's top layer beside the menu and shows those values
             var layer = menu.parent;
-            if (box == null || box.parent != layer)
+            if (box == null || !Same(box.parent, layer))
             {
                 box?.RemoveFromHierarchy();
                 box = BuildShown();
@@ -297,21 +297,29 @@ namespace ProjectFM.MatchFaces
             st.borderTopColor = b; st.borderBottomColor = b; st.borderLeftColor = b; st.borderRightColor = b;
             st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
 
-            // Left: a place for FM's heatmap (the skin draws it in FM's menu; it is moved over this place)
+            // Left: places for FM's two heatmaps (the skin draws them in FM's menu; they are laid over these)
             heatCol = new VisualElement { pickingMode = PickingMode.Ignore };
-            heatCol.style.marginRight = 12;
-            var ht = Label("Heat map", 12);
-            ht.style.unityFontStyleAndWeight = FontStyle.Bold;
-            ht.style.color = new Color(0.75f, 0.78f, 0.85f);
-            ht.style.marginBottom = 4;
-            heatCol.Add(ht);
-            heatSlot = new VisualElement { name = "pfm-heat-slot", pickingMode = PickingMode.Ignore };
-            heatSlot.style.width = Settings.HeatmapWidth;
-            heatSlot.style.height = Settings.HeatmapHeight;
-            heatCol.Add(heatSlot);
-            heatCol.style.display = DisplayStyle.None;   // shown once the skin's heatmap is there
+            heatCol.style.flexDirection = FlexDirection.Row;
+            heatCol.style.marginRight = 14;
+            heatSlots.Clear();
+            foreach (var text in new[] { "In possession", "Out of possession" })
+            {
+                var c = new VisualElement { pickingMode = PickingMode.Ignore };
+                c.style.marginRight = 10;
+                var ht = Label(text, 12);
+                ht.style.unityFontStyleAndWeight = FontStyle.Bold;
+                ht.style.color = new Color(0.85f, 0.88f, 0.93f);
+                ht.style.marginBottom = 4;
+                c.Add(ht);
+                var slot = new VisualElement { pickingMode = PickingMode.Ignore };
+                slot.style.width = Settings.HeatmapWidth;
+                slot.style.height = Settings.HeatmapHeight;
+                c.Add(slot);
+                heatSlots.Add(slot);
+                heatCol.Add(c);
+            }
+            heatCol.style.display = DisplayStyle.None;   // shown once the skin's heatmaps are there
             outer.Add(heatCol);
-
             var bx = new VisualElement { pickingMode = PickingMode.Ignore };
             outer.Add(bx);
             var head = Row();
@@ -378,93 +386,53 @@ namespace ProjectFM.MatchFaces
         /// </summary>
         private static void PlaceHeatmap(VisualElement menu)
         {
-            if (heatCol != null) heatCol.style.display = DisplayStyle.None;   // the map lives in FM's menu now
+            if (heatCol == null) return;
             var maps = new List<VisualElement>();
             foreach (var m in Find(menu, "pfm-heatmap"))
                 if (m.parent != null && m.parent.resolvedStyle.display != DisplayStyle.None) maps.Add(m);
             if (!Settings.Heatmap || maps.Count == 0)
             {
+                heatCol.style.display = DisplayStyle.None;
                 if (Settings.Heatmap && !toldNoHeat && Find(menu, "pfm-heatmap").Count == 0) { toldNoHeat = true; Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)"); }
                 return;
             }
+            heatCol.style.display = DisplayStyle.Flex;
             var map = maps[0];
-            // FM's menu clips what lies outside it, so it is widened and the map sits inside it,
-            // to the right of the options (the menu's own width is kept from before widening)
-            var list = Up(map, "si-dropdown__binding-root") ?? menu;
-            if (widened != menu) { widened = menu; menuWidth = list.worldBound.width; menuHeight = list.worldBound.height; }
-            if (menuWidth < 10) return;
-            // Taller than FM's menu (like the target), grown upwards so it stays above the squad bar;
-            // the options get more room so role names do not wrap
-            float rowsW = menuWidth + Settings.MenuExtraWidth;
-            float tall = Mathf.Max(menuHeight, Settings.MenuHeight);
-            list.style.minHeight = tall;
-            foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minHeight = tall;
-            menu.style.translate = new Translate(0, -(tall - menuHeight));
-            // The map fits the menu's height (title above it), as wide as a pitch of that height
-            float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 36f);
-            float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
-            if (mapH < 40f) return;
-            // Two maps side by side: In Possession and Out of Possession
-            float wide = rowsW + 2f * mapW + 36f;
-            menu.style.minWidth = wide;
-            list.style.minWidth = wide;
-            foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
-            foreach (var sv in FindClassAll(menu, "unity-scroll-view__content-container"))
-            {
-                sv.style.minWidth = wide;
-                // The options keep their own width: the space on the right is the map's
-                for (int i = 0; i < sv.childCount; i++) { sv[i].style.width = rowsW; sv[i].style.maxWidth = rowsW; }
-            }
-            if (Child(map, "pfm-heat-title") == null)
-            {
-                foreach (var (text, i) in new[] { ("In possession", 0), ("Out of possession", 1) })
-                {
-                    var title = Label(text, 12);
-                    title.name = i == 0 ? "pfm-heat-title" : "pfm-heat-title2";
-                    title.style.unityFontStyleAndWeight = FontStyle.Bold;
-                    title.style.color = new Color(0.85f, 0.88f, 0.93f);
-                    title.style.position = Position.Absolute;
-                    title.style.top = 0;
-                    title.style.left = i * (mapW + 12f);
-                    map.Insert(i, title);
-                }
-            }
-            var t2 = Child(map, "pfm-heat-title2");
-            if (t2 != null) t2.style.left = mapW + 12f;
+            // FM's menu is left as FM makes it. The maps live in it (where FM knows the match and
+            // the player) and are laid over the box's two heat map places; nothing between a map and
+            // the menu may cut it off
+            for (var p = map.parent; p != null && !Same(p, menu.parent); p = p.parent) p.style.overflow = Overflow.Visible;
             var ms = map.style;
             ms.position = Position.Absolute;
-            ms.width = 2f * mapW + 12f;
-            ms.height = mapH + 22f;
-            float boxX = list.worldBound.xMin + rowsW + 12f, boxY = list.worldBound.yMin + 6f;
-            foreach (var (mapName, i) in new[] { ("pfm-hm-map-ip", 0), ("pfm-hm-map-oop", 1), ("pfm-hm-map", 0) })
+            ms.left = 0; ms.top = 0; ms.width = 0; ms.height = 0;
+            ms.overflow = Overflow.Visible;
+            int placed = 0;
+            foreach (var (mapName, i) in new[] { ("pfm-hm-map-ip", 0), ("pfm-hm-map-oop", 1) })
                 foreach (var m in Find(map, mapName))
                 {
+                    if (i >= heatSlots.Count || m.parent == null) continue;
+                    var slot = heatSlots[i].worldBound;
+                    if (slot.width < 1) continue;
                     var st = m.style;
-                    st.width = mapW; st.height = mapH;
                     st.position = Position.Absolute;
-                    if (m.parent == null) continue;
+                    st.width = slot.width; st.height = slot.height;
                     var po = m.parent.worldBound;
-                    st.left = boxX + i * (mapW + 12f) - po.xMin;
-                    st.top = boxY + 22f - po.yMin;
+                    st.left = slot.xMin - po.xMin;
+                    st.top = slot.yMin - po.yMin;
+                    placed++;
                 }
-            foreach (var sv in FindClassAll(menu, "unity-scroll-view"))
-            {
-                var scroll = sv.TryCast<ScrollView>();
-                if (scroll != null) { scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden; scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden; }
-            }
-            var origin = map.parent.worldBound;
-            var lb = list.worldBound;
-            ms.left = lb.xMin + rowsW + 12f - origin.xMin;
-            ms.top = lb.yMin + 6f - origin.yMin;
-            if (!toldHeat && ++heatTicks >= 4)
+            if (!toldHeat && placed > 0 && ++heatTicks >= 4)
             {
                 toldHeat = true;
-                Plugin.L.LogInfo($"match faces: heatmaps (in / out of possession) placed in FM's widened menu (menu {menuWidth:0} -> {wide:0} px, {Find(map, "pfm-hm-map-ip").Count + Find(map, "pfm-hm-map-oop").Count} maps)");
+                Plugin.L.LogInfo($"match faces: {placed} heatmaps (in / out of possession) laid over the stats box");
             }
         }
 
-        private static VisualElement widened;
-        private static float menuWidth, menuHeight;
+        private static readonly List<VisualElement> heatSlots = new();
+
+        /// <summary>The same element: each lookup gives a new wrapper, so == and != compare wrappers.</summary>
+        private static bool Same(VisualElement a, VisualElement b) =>
+            a != null && b != null && a.Pointer == b.Pointer;
 
         private static List<VisualElement> FindClassAll(VisualElement e, string cls, List<VisualElement> acc = null, int depth = 0)
         {
@@ -497,15 +465,14 @@ namespace ProjectFM.MatchFaces
             float left = m.xMax - origin.xMin;
             if (left + w > origin.width - 4f) left = m.xMin - origin.xMin - w - 8f; // no room on the right: go left of the menu
             bx.style.left = Mathf.Max(0f, left);
-            bx.style.top = Mathf.Max(0f, m.yMin - origin.yMin);
+            bx.style.top = Mathf.Max(0f, m.yMax - origin.yMin - h);
             var listEl = menuList;
             if (listEl != null)
             {
                 var bg = listEl.resolvedStyle.backgroundColor;
-                for (var p = listEl; bg.a < 0.5f && p != null && p != layer; p = p.parent) bg = p.resolvedStyle.backgroundColor;
+                for (var p = listEl; bg.a < 0.5f && p != null && !Same(p, layer); p = p.parent) bg = p.resolvedStyle.backgroundColor;
                 if (bg.a >= 0.5f) bx.style.backgroundColor = new Color(bg.r, bg.g, bg.b, 1f);
-                bx.style.minHeight = m.height;
-                bx.style.maxHeight = m.height;
+                bx.style.minHeight = Mathf.Max(m.height, Settings.MenuHeight);
                 bx.style.borderTopLeftRadius = 0; bx.style.borderBottomLeftRadius = 0;
                 bx.style.borderLeftWidth = 0;
             }

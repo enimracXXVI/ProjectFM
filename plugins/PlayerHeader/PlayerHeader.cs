@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.1")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -490,7 +490,7 @@ namespace ProjectFM.PlayerHeader
         {
             var line = First(banner, PillMark);
             var actions = First(banner, "FrameActions");
-            if (line == null || actions == null || actions.parent == line) return;
+            if (line == null || actions == null || (actions.parent != null && actions.parent.Pointer == line.Pointer)) return;
             actions.RemoveFromHierarchy();
             actions.style.marginLeft = 16f;
             actions.style.alignSelf = Align.Center;
@@ -508,8 +508,9 @@ namespace ProjectFM.PlayerHeader
                 var (frame, card, shadow) = Shadows[i];
                 if (frame.panel == null) { Shadows.RemoveAt(i); continue; }
                 VisualElement pic = null;
+                // By name: each lookup gives a new wrapper, so != never matched our own elements
                 for (int k = 0; k < frame.childCount; k++)
-                    if (frame[k] != card && frame[k] != shadow) { pic = frame[k]; break; }
+                    if (frame[k].name != CardMark && frame[k].name != "pfm-card-shadow") { pic = frame[k]; break; }
                 if (pic == null || pic.worldBound.width < 1) continue;
                 var f = frame.worldBound;
                 var p = pic.worldBound;
@@ -640,6 +641,17 @@ namespace ProjectFM.PlayerHeader
                         BindableElementUtils.BindHierarchy(holder);
                         Live.Add(new LiveItem { Source = src, Shown = shown, Kind = "count", Format = label });
                     }
+                    var more = Child(row, "pfm-more") as VisualElement;
+                    if (more == null)
+                    {
+                        var m = Label("", Settings.FontSize, colour);
+                        m.name = "pfm-more";
+                        m.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        m.style.marginLeft = 6f;
+                        m.pickingMode = PickingMode.Position;
+                        row.Add(m);
+                        more = m;
+                    }
                     foreach (var list in Find(row, listName))
                     {
                         // A fixed width; icons that do not fit are cut off (hover one to read it)
@@ -649,6 +661,17 @@ namespace ProjectFM.PlayerHeader
                         list.style.flexWrap = Wrap.NoWrap;
                         var images = new List<VisualElement>();
                         CollectImages(list, images);
+                        // Icons cut off at the list's right edge: "+N" after the row
+                        int hidden = 0;
+                        var lb = list.worldBound;
+                        foreach (var img in images) if (img.worldBound.width > 0 && img.worldBound.xMax > lb.xMax + 1f) hidden++;
+                        var ml = more.TryCast<Label>();
+                        if (ml != null)
+                        {
+                            var txt = hidden > 0 ? $"+{hidden}" : "";
+                            if (ml.text != txt) ml.text = txt;
+                            ml.tooltip = hidden > 0 ? $"{hidden} more not shown (ProsConsWidth in PlayerHeader.cfg)" : "";
+                        }
                         foreach (var img in images)
                         {
                             var tile = img.parent;
