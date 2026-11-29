@@ -404,7 +404,8 @@ namespace ProjectFM.MatchFaces
             float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 36f);
             float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
             if (mapH < 40f) return;
-            float wide = rowsW + mapW + 24f;
+            // Two maps side by side: In Possession and Out of Possession
+            float wide = rowsW + 2f * mapW + 36f;
             menu.style.minWidth = wide;
             list.style.minWidth = wide;
             foreach (var sv in FindClassAll(menu, "unity-scroll-view")) sv.style.minWidth = wide;
@@ -416,18 +417,36 @@ namespace ProjectFM.MatchFaces
             }
             if (Child(map, "pfm-heat-title") == null)
             {
-                var title = Label("Heat map", 12);
-                title.name = "pfm-heat-title";
-                title.style.unityFontStyleAndWeight = FontStyle.Bold;
-                title.style.color = new Color(0.85f, 0.88f, 0.93f);
-                title.style.marginBottom = 4;
-                map.Insert(0, title);
+                foreach (var (text, i) in new[] { ("In possession", 0), ("Out of possession", 1) })
+                {
+                    var title = Label(text, 12);
+                    title.name = i == 0 ? "pfm-heat-title" : "pfm-heat-title2";
+                    title.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    title.style.color = new Color(0.85f, 0.88f, 0.93f);
+                    title.style.position = Position.Absolute;
+                    title.style.top = 0;
+                    title.style.left = i * (mapW + 12f);
+                    map.Insert(i, title);
+                }
             }
+            var t2 = Child(map, "pfm-heat-title2");
+            if (t2 != null) t2.style.left = mapW + 12f;
             var ms = map.style;
             ms.position = Position.Absolute;
-            ms.width = mapW;
+            ms.width = 2f * mapW + 12f;
             ms.height = mapH + 22f;
-            foreach (var m in Find(map, "pfm-hm-map")) { m.style.width = mapW; m.style.height = mapH; }
+            float boxX = list.worldBound.xMin + rowsW + 12f, boxY = list.worldBound.yMin + 6f;
+            foreach (var (mapName, i) in new[] { ("pfm-hm-map-ip", 0), ("pfm-hm-map-oop", 1), ("pfm-hm-map", 0) })
+                foreach (var m in Find(map, mapName))
+                {
+                    var st = m.style;
+                    st.width = mapW; st.height = mapH;
+                    st.position = Position.Absolute;
+                    if (m.parent == null) continue;
+                    var po = m.parent.worldBound;
+                    st.left = boxX + i * (mapW + 12f) - po.xMin;
+                    st.top = boxY + 22f - po.yMin;
+                }
             foreach (var sv in FindClassAll(menu, "unity-scroll-view"))
             {
                 var scroll = sv.TryCast<ScrollView>();
@@ -440,7 +459,7 @@ namespace ProjectFM.MatchFaces
             if (!toldHeat && ++heatTicks >= 4)
             {
                 toldHeat = true;
-                Plugin.L.LogInfo($"match faces: heatmap placed in FM's widened menu ({maps.Count} player row, menu {menuWidth:0} -> {wide:0} px, map at {map.worldBound})");
+                Plugin.L.LogInfo($"match faces: heatmaps (in / out of possession) placed in FM's widened menu (menu {menuWidth:0} -> {wide:0} px, {Find(map, "pfm-hm-map-ip").Count + Find(map, "pfm-hm-map-oop").Count} maps)");
             }
         }
 

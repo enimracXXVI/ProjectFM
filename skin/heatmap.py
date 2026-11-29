@@ -13,7 +13,8 @@ visual functions:
   slot i    = item i of the list, when the list has more than i items
   picked    = the slot whose player has the clicked person's Unique ID
   heatmap   = the human side's heatmap, with "person" = picked (what FM's heatmap reads)
-  FMHeatMap draws heatmap.SubjectTeamPlayerData (as FM's own match heatmap block does).
+  FMHeatMap draws heatmap.SubjectTeamPlayerData (as FM's own match heatmap block does), twice:
+  possession mode 1 (In Possession) and 2 (Out of Possession).
 The ProjectFM Match Faces plugin moves the drawn map into its stats box (element pfm-heatmap).
 """
 import os
@@ -110,25 +111,27 @@ def main():
         add("plain", mine, f"pfm-hm-no{i}")
         add("setter", mine, f"pfm-hm-pick{i}",
             BindFunction=[func(ITEM, Path("pfmhmlist"), Path("pfmhmp"), i, False, False)])
-    heat_vars = add("vars", data, "pfm-hm-heatvars", ValueVariables=[value_var("possessionmode", "Int|0|")])
-    person = add("setter", heat_vars, "pfm-hm-person",
-                 ReferenceVariables=[ref_var(TYPE_HEATMAP_PLAYER, "person"), ref_var(TYPE_HEATMAP, "pfmheat")],
-                 BindFunction=[
-                     func(SET, Path("pfmhmp"), Path("person"), False),
-                     func(CHOOSE, Path("pfmfix.HomeHeatMap"), Path("pfmfix.AwayHeatMap"), Path("pfmheat"), True,
-                          Path("match.IsHomeTeamHuman"), False),
-                 ])
-    hm = add("heatmap", person, "pfm-hm-map",
-             DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
-             GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapXResolution"},
-             GridCellsAcrossWidthBinding={"m_path": "pfmheat.HeatMapYResolution"})
-    tree.ids[hm]["data"]["m_Classes"] = ["colours-heat-maps-key"]
-    # The pitch settings stay FM's defaults: marked as set (even empty) they replace them, and the
-    # map has no pitch to draw on (the copy from HeatMaps_4x4 had them marked)
-    hsd = tree.sd(hm)
-    for k in ("PitchLengthBinding", "PitchWidthBinding", "OrientationBindingPath", "ZoneBindingPath"):
-        if k + "_UxmlAttributeFlags" in hsd:
-            hsd[k + "_UxmlAttributeFlags"] = 0
+    # Two maps: FM's possession modes 1 (In Possession) and 2 (Out of Possession), as its own
+    # heatmap block's buttons set them (0 is Combined)
+    for mode, suffix in ((1, "ip"), (2, "oop")):
+        heat_vars = add("vars", data, f"pfm-hm-heatvars-{suffix}", ValueVariables=[value_var("possessionmode", f"Int|{mode}|")])
+        person = add("setter", heat_vars, f"pfm-hm-person-{suffix}",
+                     ReferenceVariables=[ref_var(TYPE_HEATMAP_PLAYER, "person"), ref_var(TYPE_HEATMAP, "pfmheat")],
+                     BindFunction=[
+                         func(SET, Path("pfmhmp"), Path("person"), False),
+                         func(CHOOSE, Path("pfmfix.HomeHeatMap"), Path("pfmfix.AwayHeatMap"), Path("pfmheat"), True,
+                              Path("match.IsHomeTeamHuman"), False),
+                     ])
+        hm = add("heatmap", person, f"pfm-hm-map-{suffix}",
+                 DataBinding={"m_path": "pfmheat.SubjectTeamPlayerData"},
+                 GridCellsAlongLengthBinding={"m_path": "pfmheat.HeatMapXResolution"},
+                 GridCellsAcrossWidthBinding={"m_path": "pfmheat.HeatMapYResolution"})
+        tree.ids[hm]["data"]["m_Classes"] = ["colours-heat-maps-key"]
+        # The pitch settings stay FM's defaults: marked as set (even empty) they replace them
+        hsd = tree.sd(hm)
+        for k in ("PitchLengthBinding", "PitchWidthBinding", "OrientationBindingPath", "ZoneBindingPath"):
+            if k + "_UxmlAttributeFlags" in hsd:
+                hsd[k + "_UxmlAttributeFlags"] = 0
 
     o.save_typetree(t)
     print("saved", vta.save(env, sys.argv[2]), "bytes")
