@@ -149,3 +149,47 @@ export function RoleWarningsSettings() {
     </SettingsShell>
   )
 }
+
+/** The month a new season starts: a save dated on or after it opens the next season. */
+export function SeasonSettings() {
+  const { seasonStartMonth } = useConfig()
+  const { save, reset } = useSaveConfig('seasonStartMonth')
+  const [value, setValue] = useState(String(seasonStartMonth))
+  const [prev, setPrev] = useState(seasonStartMonth)
+  if (prev !== seasonStartMonth) {
+    setPrev(seasonStartMonth)
+    setValue(String(seasonStartMonth))
+  }
+  const n = Number(value)
+  const valid = Number.isInteger(n) && n >= 1 && n <= 12
+  return (
+    <SettingsShell
+      title="Seasons"
+      subtitle="When the app counts a save as a new season."
+      dirty={valid && n !== seasonStartMonth}
+      saving={save.isPending || reset.isPending}
+      saved={save.isSuccess}
+      error={save.error ?? reset.error}
+      onSave={() => valid && save.mutate(n)}
+      onReset={() => reset.mutate()}
+    >
+      <SettingsSection id="seasons/start" title="Season start">
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted">
+            Month a new season starts (1–12). A save whose in-game date is in this month or later
+            belongs to the season starting that year (7: 1 July 2027 is 2027/28). Importing a save
+            from a later season than the career&apos;s closes the old season and keeps its squad.
+          </span>
+          <input
+            type="number"
+            min={1}
+            max={12}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={input}
+          />
+        </label>
+      </SettingsSection>
+    </SettingsShell>
+  )
+}

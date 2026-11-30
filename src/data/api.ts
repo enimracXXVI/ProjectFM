@@ -10,7 +10,7 @@ import { relabel, type LearnedKind } from '../lib/learned'
 import { knowledgeMins, labelKnowledge } from '../lib/knowledge'
 import { UNKNOWN_WORD, withValue } from '../lib/valueWord'
 import { loadStoredConfig, mergeConfig, saveConfig } from './config'
-import { closeSeasonIfNew, recordLeavers } from './seasons'
+import { closeSeasonIfNew, recordLeavers, saveSeasonOf } from './seasons'
 import { applyImportWords, DUMP_PRESENT, type DumpSummary } from '../import/dump'
 import type { CoreField } from '../import/fields'
 import type { ImportColumns, ImportedPlayer } from '../import/types'
@@ -548,7 +548,7 @@ export async function importFmSave(opts: {
   const config = mergeConfig(await loadStoredConfig())
   const season = await closeSeasonIfNew(
     career,
-    data.competitions?.season ?? null,
+    saveSeasonOf(data.competitions?.season, data.gameDate, config.seasonStartMonth),
     await listPlayers(career.id),
   )
   const importRow = check(

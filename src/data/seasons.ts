@@ -29,6 +29,31 @@ export function seasonYear(label: string | null | undefined): number | null {
   return m ? Number(m[1]) : null
 }
 
+/**
+ * Season of a save from its game date: the year it starts in when the date is on or after the
+ * season's start month, else the year before. null without a date.
+ */
+export function seasonFromDate(
+  gameDate: string | null | undefined,
+  startMonth: number,
+): number | null {
+  const m = gameDate?.match(/^(\d{4})-(\d{2})/)
+  if (!m) return null
+  const year = Number(m[1])
+  return Number(m[2]) >= startMonth ? year : year - 1
+}
+
+/** The save's season: the later of its fixtures' season and its game date's season. */
+export function saveSeasonOf(
+  fixturesSeason: number | null | undefined,
+  gameDate: string | null | undefined,
+  startMonth: number,
+): number | null {
+  const fromDate = seasonFromDate(gameDate, startMonth)
+  const seasons = [fixturesSeason ?? null, fromDate].filter((y): y is number => y !== null)
+  return seasons.length ? Math.max(...seasons) : null
+}
+
 export const seasonText = (year: number) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`
 
 async function folder(careerId: string): Promise<string> {

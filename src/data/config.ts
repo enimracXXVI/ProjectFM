@@ -152,6 +152,8 @@ export interface AppConfig {
   fmCodes: FmCodes
   /** Best XI: the match rating a player must beat to add to his score. */
   bestXiBaseline: number
+  /** Month (1–12) a new season starts: a save dated on or after it is the next season. */
+  seasonStartMonth: number
   /** Tactic briefing: a player's fit for his roles below this is flagged (0–100). */
   briefingLowFit: number
   /** Colours marking a role's key and preferred attributes. */
@@ -236,6 +238,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   fmCodes: DEFAULT_FM_CODES,
   bestXiBaseline: 6,
   briefingLowFit: 55,
+  // Confirmed by the user: a save dated 1 July 2027 is the start of 2027/28
+  seasonStartMonth: 7,
   positionMin: 15,
   roleColors: DEFAULT_ROLE_COLORS,
   loanColors: DEFAULT_LOAN_COLORS,
@@ -342,6 +346,7 @@ export function mergeConfig(stored: Stored): AppConfig {
     fmCodes: { ...DEFAULT_CONFIG.fmCodes, ...stored.fmCodes },
     bestXiBaseline: stored.bestXiBaseline ?? DEFAULT_CONFIG.bestXiBaseline,
     briefingLowFit: stored.briefingLowFit ?? DEFAULT_CONFIG.briefingLowFit,
+    seasonStartMonth: stored.seasonStartMonth ?? DEFAULT_CONFIG.seasonStartMonth,
     positionMin: stored.positionMin ?? DEFAULT_CONFIG.positionMin,
     roleColors: { ...DEFAULT_CONFIG.roleColors, ...stored.roleColors },
     loanColors: { ...DEFAULT_CONFIG.loanColors, ...stored.loanColors },

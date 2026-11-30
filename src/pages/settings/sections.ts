@@ -35,6 +35,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'One career per FM save: its name, club, crest, kits and current season. Create a new one, edit or clear one here; switch between them with the club picker at the top (its last entry also opens this page).',
       },
       {
+        to: '/settings/seasons',
+        label: 'Seasons',
+        hint: 'Month a new season starts (default July)',
+        about:
+          'The app works out a save’s season from its in-game date and its fixtures. A save dated in this month or later is the season starting that year; importing one from a later season closes the old season and keeps its squad.',
+      },
+      {
         to: '/check',
         label: 'Check in game',
         hint: 'What the app could not work out, for you to look up',

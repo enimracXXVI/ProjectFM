@@ -50,7 +50,11 @@ import { GameIdeasSettings } from './pages/settings/GameIdeas'
 import { TacticAssistant } from './pages/TacticAssistant'
 import { TraitsSettings } from './pages/settings/TraitNames'
 import { Training } from './pages/Training'
-import { RoleWarningsSettings, TacticsSettings } from './pages/settings/TacticsSettings'
+import {
+  RoleWarningsSettings,
+  SeasonSettings,
+  TacticsSettings,
+} from './pages/settings/TacticsSettings'
 import { InstructionsSettings, PlayerInstructionsSettings } from './pages/settings/Instructions'
 import { DatabaseSettings } from './pages/settings/Database'
 import { ColoursSettings } from './pages/settings/Colours'
@@ -129,6 +133,7 @@ function SignedIn() {
         <Route path="settings/player-instructions" element={<PlayerInstructionsSettings />} />
         <Route path="settings/fm-codes" element={<FmCodesSettings />} />
         <Route path="settings/tactics" element={<TacticsSettings />} />
+        <Route path="settings/seasons" element={<SeasonSettings />} />
         <Route path="settings/training-sessions" element={<TrainingSessionsSettings />} />
         <Route path="settings/training-focuses" element={<TrainingFocusesSettings />} />
         <Route path="settings/tactical-styles" element={<TacticalStylesSettings />} />

@@ -13,10 +13,11 @@ import {
 } from '../data/api'
 import type { Career } from '../data/db'
 import { usePlayers, useStaff } from '../data/hooks'
-import { seasonText } from '../data/seasons'
+import { saveSeasonOf, seasonText } from '../data/seasons'
 import type { DumpSummary } from '../import/dump'
 import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
+import { useConfig } from '../lib/config'
 import { uploadSeasonStats, uploadWorld, uploadWorldStaff } from '../world/storage'
 import type { ReadSaveResult } from '../import/readSave'
 
@@ -58,6 +59,7 @@ export function SaveImport({
 }) {
   const career = useCurrentCareer()
   const { setCurrentId } = useCareer()
+  const { seasonStartMonth } = useConfig()
   const qc = useQueryClient()
   const [into, setInto] = useState<Career | null>(null)
 
@@ -115,7 +117,7 @@ export function SaveImport({
 
   const newCareer = useMutation({
     mutationFn: async () => {
-      const year = data.competitions?.season ?? null
+      const year = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
       const created = await createCareer({
         name: data.club,
         club: data.club,
