@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.MatchFaces
 {
-    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.8.0")]
+    [BepInPlugin("projectfm.matchfaces", "ProjectFM Match Faces", "1.9.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;

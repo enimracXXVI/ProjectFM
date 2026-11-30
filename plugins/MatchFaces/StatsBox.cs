@@ -81,16 +81,18 @@ namespace ProjectFM.MatchFaces
             var source = Child(block, SourceMark) ?? BuildSource(block);
             var texts = new List<TextElement>();
             Collect(source, texts);
-            // The visible box sits on FM's top layer beside the menu and shows those values
+            // With the heatmap skin: one box, FM's menu widened to hold options | maps | stats (FM's
+            // menu clips what lies outside it). Without: the stats box beside the menu
             var layer = menu.parent;
-            if (box == null || !Same(box.parent, layer))
+            var maps = VisibleMaps(menu);
+            bool combined = Settings.Heatmap && maps.Count > 0;
+            var host = combined ? menu : layer;
+            if (box == null || !Same(box.parent, host))
             {
                 box?.RemoveFromHierarchy();
                 box = BuildShown();
-                layer.Add(box);
+                host.Add(box);
             }
-            // Under FM's menu, so the heatmap (drawn in the menu by the skin) shows over the box
-            if (layer.IndexOf(box) > layer.IndexOf(menu)) { box.RemoveFromHierarchy(); layer.Insert(layer.IndexOf(menu), box); }
             // Unused subs: no rating yet, nothing to show (unless the cfg says so)
             if (!Settings.StatsBoxUnused && texts.Count > 1 && !(double.TryParse((texts[1].text ?? "").Replace(',', '.'),
                     System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rating) && rating > 0))
@@ -106,8 +108,8 @@ namespace ProjectFM.MatchFaces
                 if (shown[i].text != v) shown[i].text = v;
             }
             box.style.display = DisplayStyle.Flex;
-            Place(box, menu);
-            PlaceHeatmap(menu);
+            if (combined) Combine(menu, maps[0], box);
+            else Place(box, menu);
             if (!toldProbe && texts.Count >= paths.Count + Probes.Length && texts[1].text is { Length: > 0 })
             {
                 toldProbe = true;
@@ -384,47 +386,106 @@ namespace ProjectFM.MatchFaces
         /// knows the match and the player. One of them is laid over the box's heat map place; the
         /// others are hidden. Without the skin the heat map column stays hidden.
         /// </summary>
-        private static void PlaceHeatmap(VisualElement menu)
+        private static List<VisualElement> VisibleMaps(VisualElement menu)
         {
-            if (heatCol == null) return;
             var maps = new List<VisualElement>();
             foreach (var m in Find(menu, "pfm-heatmap"))
                 if (m.parent != null && m.parent.resolvedStyle.display != DisplayStyle.None) maps.Add(m);
-            if (!Settings.Heatmap || maps.Count == 0)
+            if (maps.Count == 0 && Settings.Heatmap && !toldNoHeat && Find(menu, "pfm-heatmap").Count == 0)
             {
-                heatCol.style.display = DisplayStyle.None;
-                if (Settings.Heatmap && !toldNoHeat && Find(menu, "pfm-heatmap").Count == 0) { toldNoHeat = true; Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)"); }
-                return;
+                toldNoHeat = true;
+                Plugin.L.LogInfo("match faces: no heatmap in FM's menu (the ProjectFM heatmap skin is not installed)");
             }
-            heatCol.style.display = DisplayStyle.Flex;
-            var map = maps[0];
-            // FM's menu is left as FM makes it. The maps live in it (where FM knows the match and
-            // the player) and are laid over the box's two heat map places; nothing between a map and
-            // the menu may cut it off
+            return maps;
+        }
+
+        private static VisualElement measured;
+        private static float rowsW0, rowsH0;
+
+        /// <summary>
+        /// One box like the target: FM's menu is made wider and taller (grown upwards) and holds the
+        /// options (at their own width plus some room), FM's two heatmaps (drawn by the skin in the
+        /// player row, laid out here) and the stats box. Measured once per menu, before changing it.
+        /// </summary>
+        private static void Combine(VisualElement menu, VisualElement map, VisualElement bx)
+        {
+            if (heatCol != null) heatCol.style.display = DisplayStyle.None;
+            var list = Up(map, "si-dropdown__binding-root") ?? menuList ?? menu;
+            if (!Same(measured, menu))
+            {
+                var b0 = list.worldBound;
+                if (b0.width < 50 || b0.width > 700 || b0.height < 50 || b0.height > 900) return;   // not laid out yet
+                measured = menu; rowsW0 = b0.width; rowsH0 = b0.height;
+                Plugin.L.LogInfo($"match faces: FM's menu {rowsW0:0} x {rowsH0:0} px, made one box with the heatmaps and stats");
+            }
+            float rowsW = rowsW0 + Settings.MenuExtraWidth;
+            float tall = Mathf.Max(rowsH0, Settings.MenuHeight);
+            float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 44f);
+            float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
+            float mapsW = 2f * mapW + 36f;
+            float statsW = bx.resolvedStyle.width > 1 ? bx.resolvedStyle.width : 600f;
+            float wide = rowsW + mapsW + statsW;
+
+            foreach (var e in new[] { menu, list }) { e.style.minWidth = wide; e.style.minHeight = tall; }
+            foreach (var sv in FindClassAll(menu, "unity-scroll-view"))
+            {
+                sv.style.minWidth = wide; sv.style.minHeight = tall;
+                var scroll = sv.TryCast<ScrollView>();
+                if (scroll != null) { scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden; scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden; }
+            }
+            foreach (var cc in FindClassAll(menu, "unity-scroll-view__content-container"))
+            {
+                cc.style.minWidth = wide;
+                for (int i = 0; i < cc.childCount; i++) { cc[i].style.width = rowsW; cc[i].style.maxWidth = rowsW; }
+            }
+            // Grown upwards, so the box stays above the squad bar
+            menu.style.translate = new Translate(0, -(tall - rowsH0));
+
+            var lb = list.worldBound;
+            var fb = menu.worldBound;
+            float lx = lb.xMin - fb.xMin, ly = lb.yMin - fb.yMin;
+            // The maps, with their titles, after the options
+            var mc = map.style;
+            mc.position = Position.Absolute; mc.left = 0; mc.top = 0; mc.width = 0; mc.height = 0; mc.overflow = Overflow.Visible;
             for (var p = map.parent; p != null && !Same(p, menu.parent); p = p.parent) p.style.overflow = Overflow.Visible;
-            var ms = map.style;
-            ms.position = Position.Absolute;
-            ms.left = 0; ms.top = 0; ms.width = 0; ms.height = 0;
-            ms.overflow = Overflow.Visible;
-            int placed = 0;
-            foreach (var (mapName, i) in new[] { ("pfm-hm-map-ip", 0), ("pfm-hm-map-oop", 1) })
+            foreach (var (mapName, title, i) in new[] { ("pfm-hm-map-ip", "In possession", 0), ("pfm-hm-map-oop", "Out of possession", 1) })
+            {
+                float x = rowsW + 12f + i * (mapW + 12f);
+                var t = Child(menu, "pfm-heat-title-" + i);
+                if (t == null)
+                {
+                    var l = Label(title, 12);
+                    l.name = "pfm-heat-title-" + i;
+                    l.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    l.style.color = new Color(0.85f, 0.88f, 0.93f);
+                    l.style.position = Position.Absolute;
+                    menu.Add(l);
+                    t = l;
+                }
+                t.style.left = lx + x; t.style.top = ly + 10f;
                 foreach (var m in Find(map, mapName))
                 {
-                    if (i >= heatSlots.Count || m.parent == null) continue;
-                    var slot = heatSlots[i].worldBound;
-                    if (slot.width < 1) continue;
+                    if (m.parent == null) continue;
                     var st = m.style;
                     st.position = Position.Absolute;
-                    st.width = slot.width; st.height = slot.height;
+                    st.width = mapW; st.height = mapH;
                     var po = m.parent.worldBound;
-                    st.left = slot.xMin - po.xMin;
-                    st.top = slot.yMin - po.yMin;
-                    placed++;
+                    st.left = lb.xMin + x - po.xMin;
+                    st.top = lb.yMin + 32f - po.yMin;
                 }
-            if (!toldHeat && placed > 0 && ++heatTicks >= 4)
+            }
+            // The stats after the maps, in the menu's own background
+            var bs = bx.style;
+            bs.position = Position.Absolute;
+            bs.left = lx + rowsW + mapsW; bs.top = ly;
+            bs.height = tall; bs.minHeight = tall; bs.maxHeight = tall;
+            bs.backgroundColor = new Color(0, 0, 0, 0);
+            bs.borderTopWidth = 0; bs.borderBottomWidth = 0; bs.borderLeftWidth = 0; bs.borderRightWidth = 0;
+            bs.paddingTop = 10;
+            if (!toldHeat && ++heatTicks >= 4)
             {
                 toldHeat = true;
-                Plugin.L.LogInfo($"match faces: {placed} heatmaps (in / out of possession) laid over the stats box");
+                Plugin.L.LogInfo($"match faces: one box {wide:0} x {tall:0} px: options {rowsW:0}, maps {mapW:0} x {mapH:0}, stats {statsW:0}");
             }
         }
 

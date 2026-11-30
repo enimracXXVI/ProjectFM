@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PlayerHeader
 {
-    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.2")]
+    [BepInPlugin("projectfm.playerheader", "ProjectFM Player Header", "2.0.3")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -662,9 +662,20 @@ namespace ProjectFM.PlayerHeader
                         var images = new List<VisualElement>();
                         CollectImages(list, images);
                         // Icons cut off at the list's right edge: "+N" after the row
-                        int hidden = 0;
+                        // FM only creates the icons that fit, so the total comes from our "PROS (14)" label
                         var lb = list.worldBound;
-                        foreach (var img in images) if (img.worldBound.width > 0 && img.worldBound.xMax > lb.xMax + 1f) hidden++;
+                        int shownIcons = 0;
+                        foreach (var img in images) if (img.worldBound.width > 0 && img.worldBound.xMax <= lb.xMax + 1f) shownIcons++;
+                        int total = 0;
+                        var labelHolder = Child(row, ProsLabelMark);
+                        if (labelHolder != null)
+                            for (int k = 0; k < labelHolder.childCount; k++)
+                            {
+                                var lt = labelHolder[k].TryCast<Label>()?.text ?? "";
+                                int open = lt.LastIndexOf('('), close = lt.LastIndexOf(')');
+                                if (open >= 0 && close > open && int.TryParse(lt.Substring(open + 1, close - open - 1), out var n)) total = n;
+                            }
+                        int hidden = Math.Max(0, total - shownIcons);
                         var ml = more.TryCast<Label>();
                         if (ml != null)
                         {
