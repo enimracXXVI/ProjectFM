@@ -19,7 +19,7 @@ namespace ProjectFM.StaffOverview
     /// changing game files). The roles list, the staff list and the comparison fold with a
     /// chevron; folds are saved in StaffOverview.cfg next to the plugin.
     /// </summary>
-    [BepInPlugin("projectfm.staffoverview", "ProjectFM Staff Overview", "1.0.0")]
+    [BepInPlugin("projectfm.staffoverview", "ProjectFM Staff Overview", "1.0.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -244,7 +244,7 @@ namespace ProjectFM.StaffOverview
         {
             var list = new List<VisualElement>();
             for (int i = 0; i < holder.childCount; i++)
-                if (holder[i] != keep) list.Add(holder[i]);
+                if (holder[i].Pointer != keep.Pointer) list.Add(holder[i]);   // by pointer: each lookup gives a new wrapper
             return list;
         }
 

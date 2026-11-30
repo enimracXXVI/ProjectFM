@@ -12,7 +12,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.PitchFaces
 {
-    [BepInPlugin("projectfm.pitchfaces", "ProjectFM Pitch Faces", "1.0.0")]
+    [BepInPlugin("projectfm.pitchfaces", "ProjectFM Pitch Faces", "1.0.1")]
     public class Plugin : BasePlugin
     {
         public override void Load()
@@ -88,7 +88,7 @@ namespace ProjectFM.PitchFaces
         }
         private static bool first = true;
 
-        public static void Start(ManualLogSource log) { L = log; next = 0; added = 0; first = true; measuredLogged = true; LoadSettings(); L.LogInfo($"pitch faces: picture {Size:0}px, overlap {Overlap:0}px"); }
+        public static void Start(ManualLogSource log) { L = log; next = 0; added = 0; first = true; LoadSettings(); L.LogInfo($"pitch faces: picture {Size:0}px, overlap {Overlap:0}px"); }
 
         public static void Stop()
         {
@@ -184,10 +184,10 @@ namespace ProjectFM.PitchFaces
             if (sb.width <= 1f || sb.height <= 1f) return;
             var ib = inner.worldBound;
 
-            // The role row (the coloured bar with the role names) under the shirt: the shirt
-            // runs behind it, so its top is where everything above has to end
-            var card = row.parent;
-            float bottom = BarTop(card, row, sb);
+            // The picture's bottom is the shirt's bottom (as it has always been placed: the old
+            // search for the role bar compared elements with ==, which never matches in IL2CPP, so
+            // it always ended here; kept, as this is the look in use)
+            float bottom = sb.yMax;
             float room = bottom - sb.yMin; // visible height beside the shirt
 
             // Arrows: one column, the same size, the pair as tall as the room beside the shirt
@@ -210,7 +210,9 @@ namespace ProjectFM.PitchFaces
             // The group (picture overlapping the shirt a little, shirt, arrows) centred on the
             // card's role bar. The shirt is moved by a translation only, so FM's layout stays.
             var rb = row.worldBound;
-            float shirtNatural = sb.xMin - Translation(shirt);
+            // Where FM lays the shirt out, without our shift: from its layout box, not its drawn box
+            // (the drawn box lags a frame behind a new shift, which made the group jump)
+            float shirtNatural = ib.xMin + shirt.layout.xMin;
             float total = Size - Overlap + sb.width + 1f + aw;
             float start = rb.xMin + (rb.width - total) / 2f;
             float shirtX = start + Size - Overlap;
@@ -253,46 +255,6 @@ namespace ProjectFM.PitchFaces
         {
             if (e.pickingMode != PickingMode.Ignore) e.pickingMode = PickingMode.Ignore;
             for (int i = 0; i < e.childCount; i++) NoPicking(e[i]);
-        }
-
-        private static bool measuredLogged;
-
-        /// <summary>
-        /// The top of the role bar: the highest visible thing drawn in the card after the shirt
-        /// row (the bar overlaps the shirt, so the shirt's bottom is not it). The shirt's bottom
-        /// when nothing is found.
-        /// </summary>
-        private static float BarTop(VisualElement card, VisualElement row, Rect shirt)
-        {
-            float top = float.MaxValue;
-            string what = "nothing";
-            if (card != null)
-            {
-                bool after = false;
-                for (int i = 0; i < card.childCount; i++)
-                {
-                    var c = card[i];
-                    if (c == row) { after = true; continue; }
-                    if (!after) continue;
-                    void Walk(VisualElement e, int depth)
-                    {
-                        if (depth > 8) return;
-                        try { if (e.resolvedStyle.display == DisplayStyle.None) return; } catch { }
-                        var b = e.worldBound;
-                        // Something with a real box that starts below the shirt's top
-                        if (b.width > 20f && b.height > 4f && b.yMin > shirt.yMin + 4f && b.yMin < top)
-                        { top = b.yMin; what = (e.name ?? "") + " " + b; }
-                        for (int k = 0; k < e.childCount; k++) Walk(e[k], depth + 1);
-                    }
-                    Walk(c, 0);
-                }
-            }
-            if (!measuredLogged)
-            {
-                measuredLogged = true;
-                L.LogInfo($"dev faces: first card: shirt {shirt}, row {row.worldBound}, card {card?.worldBound}, bar top {(top == float.MaxValue ? "not found" : top.ToString("0"))} from '{what}'");
-            }
-            return top == float.MaxValue ? shirt.yMax : top;
         }
 
         private static void Move(VisualElement e, float x, float y)
