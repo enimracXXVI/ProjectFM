@@ -86,7 +86,8 @@ namespace ProjectFM.MatchFaces
             var layer = menu.parent;
             var maps = VisibleMaps(menu);
             bool combined = Settings.Heatmap && maps.Count > 0;
-            var host = combined ? menu : layer;
+            var host = layer;   // always beside FM's menu: FM cannot place a menu made too big
+            if (box != null && Same(box.parent, layer) && layer.IndexOf(box) > layer.IndexOf(menu)) { box.RemoveFromHierarchy(); layer.Insert(layer.IndexOf(menu), box); }
             if (box == null || !Same(box.parent, host))
             {
                 box?.RemoveFromHierarchy();
@@ -109,7 +110,7 @@ namespace ProjectFM.MatchFaces
             }
             box.style.display = DisplayStyle.Flex;
             if (combined) Combine(menu, maps[0], box);
-            else Place(box, menu);
+            Place(box, menu);
             if (!toldProbe && texts.Count >= paths.Count + Probes.Length && texts[1].text is { Length: > 0 })
             {
                 toldProbe = true;
@@ -365,7 +366,7 @@ namespace ProjectFM.MatchFaces
                     r.style.borderBottomWidth = 1;
                     r.style.borderBottomColor = new Color(1, 1, 1, 0.06f);
                     r.style.paddingTop = 0; r.style.paddingBottom = 0;
-                    r.style.height = 22;
+                    r.style.height = 19;
                     r.Add(Label(label, 12));
                     var v = Row();
                     v.Add(Value(12, false));
@@ -419,17 +420,16 @@ namespace ProjectFM.MatchFaces
                 Plugin.L.LogInfo($"match faces: FM's menu {rowsW0:0} x {rowsH0:0} px, made one box with the heatmaps and stats");
             }
             float rowsW = rowsW0 + Settings.MenuExtraWidth;
-            float tall = Mathf.Max(rowsH0, Settings.MenuHeight);
-            float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 44f);
+            float tall = rowsH0;   // FM's own height: a taller menu makes FM drop it at the top left
+            float mapH = Mathf.Min(Settings.HeatmapHeight, tall - 40f);
             float mapW = Mathf.Min(Settings.HeatmapWidth, mapH * 0.66f);
             float mapsW = 2f * mapW + 36f;
-            float statsW = bx.resolvedStyle.width > 1 ? bx.resolvedStyle.width : 600f;
-            float wide = rowsW + mapsW + statsW;
+            float wide = rowsW + mapsW;   // options and maps; the stats sit against its right edge
 
-            foreach (var e in new[] { menu, list }) { e.style.minWidth = wide; e.style.minHeight = tall; }
+            foreach (var e in new[] { menu, list }) e.style.minWidth = wide;
             foreach (var sv in FindClassAll(menu, "unity-scroll-view"))
             {
-                sv.style.minWidth = wide; sv.style.minHeight = tall;
+                sv.style.minWidth = wide;
                 var scroll = sv.TryCast<ScrollView>();
                 if (scroll != null) { scroll.verticalScrollerVisibility = ScrollerVisibility.Hidden; scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden; }
             }
@@ -438,8 +438,6 @@ namespace ProjectFM.MatchFaces
                 cc.style.minWidth = wide;
                 for (int i = 0; i < cc.childCount; i++) { cc[i].style.width = rowsW; cc[i].style.maxWidth = rowsW; }
             }
-            // Grown upwards, so the box stays above the squad bar
-            menu.style.translate = new Translate(0, -(tall - rowsH0));
 
             var lb = list.worldBound;
             var fb = menu.worldBound;
@@ -474,18 +472,10 @@ namespace ProjectFM.MatchFaces
                     st.top = lb.yMin + 32f - po.yMin;
                 }
             }
-            // The stats after the maps, in the menu's own background
-            var bs = bx.style;
-            bs.position = Position.Absolute;
-            bs.left = lx + rowsW + mapsW; bs.top = ly;
-            bs.height = tall; bs.minHeight = tall; bs.maxHeight = tall;
-            bs.backgroundColor = new Color(0, 0, 0, 0);
-            bs.borderTopWidth = 0; bs.borderBottomWidth = 0; bs.borderLeftWidth = 0; bs.borderRightWidth = 0;
-            bs.paddingTop = 10;
             if (!toldHeat && ++heatTicks >= 4)
             {
                 toldHeat = true;
-                Plugin.L.LogInfo($"match faces: one box {wide:0} x {tall:0} px: options {rowsW:0}, maps {mapW:0} x {mapH:0}, stats {statsW:0}");
+                Plugin.L.LogInfo($"match faces: FM's menu {wide:0} x {tall:0} px with options {rowsW:0} and maps {mapW:0} x {mapH:0}; stats against its right edge");
             }
         }
 
@@ -526,14 +516,14 @@ namespace ProjectFM.MatchFaces
             float left = m.xMax - origin.xMin;
             if (left + w > origin.width - 4f) left = m.xMin - origin.xMin - w - 8f; // no room on the right: go left of the menu
             bx.style.left = Mathf.Max(0f, left);
-            bx.style.top = Mathf.Max(0f, m.yMax - origin.yMin - h);
+            bx.style.top = Mathf.Max(0f, m.yMin - origin.yMin);
             var listEl = menuList;
             if (listEl != null)
             {
                 var bg = listEl.resolvedStyle.backgroundColor;
                 for (var p = listEl; bg.a < 0.5f && p != null && !Same(p, layer); p = p.parent) bg = p.resolvedStyle.backgroundColor;
                 if (bg.a >= 0.5f) bx.style.backgroundColor = new Color(bg.r, bg.g, bg.b, 1f);
-                bx.style.minHeight = Mathf.Max(m.height, Settings.MenuHeight);
+                bx.style.minHeight = m.height; bx.style.maxHeight = m.height;
                 bx.style.borderTopLeftRadius = 0; bx.style.borderBottomLeftRadius = 0;
                 bx.style.borderLeftWidth = 0;
             }
