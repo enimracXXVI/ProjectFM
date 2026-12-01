@@ -1,3 +1,4 @@
+import { SearchInput, TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { KEY_CHIP, KEY_TEXT, PREFERRED_CHIP, PREFERRED_TEXT } from '../../lib/roleMarks'
 import { Plus, Trash2 } from 'lucide-react'
@@ -122,12 +123,11 @@ export function RolesSettings() {
             </button>
           ))}
         </div>
-        <input
-          type="search"
+        <SearchInput
           placeholder="Find role"
           aria-label="Find role"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onSearch={setFilter}
           className={`${input} bg-surface sm:max-w-xs`}
         />
       </div>
@@ -177,7 +177,7 @@ export function RolesSettings() {
                   <div className="flex flex-wrap items-end gap-2">
                     <label className="grid min-w-48 flex-1 gap-1 text-xs text-muted">
                       Name
-                      <input
+                      <TextInput
                         value={r.name}
                         onChange={(e) => update(r.id, { name: e.target.value })}
                         className={input}
@@ -185,7 +185,7 @@ export function RolesSettings() {
                     </label>
                     <label className="grid w-24 gap-1 text-xs text-muted">
                       Short name
-                      <input
+                      <TextInput
                         value={r.short ?? ''}
                         placeholder={defaultShort(r.id)}
                         onChange={(e) => update(r.id, { short: e.target.value.toUpperCase() })}
@@ -268,7 +268,7 @@ export function RolesSettings() {
                   </label>
                   <label className="grid gap-1 text-xs text-muted">
                     Tags, separated by commas (their meaning is in Settings &gt; FM codes)
-                    <input
+                    <TextInput
                       value={(r.tags ?? []).join(', ')}
                       onChange={(e) =>
                         update(r.id, {
@@ -368,7 +368,7 @@ function RoleFmEditor({ role, onChange }: { role: RoleDef; onChange: (fm: RoleFm
       <div className="grid gap-3 border-t border-border p-3">
         <label className="grid gap-1 text-xs text-muted">
           Number the save and tactic files store for the role
-          <input
+          <TextInput
             value={fm.code ?? ''}
             inputMode="numeric"
             onChange={(e) =>
@@ -380,7 +380,7 @@ function RoleFmEditor({ role, onChange }: { role: RoleDef; onChange: (fm: RoleFm
         <label className="grid gap-1 text-xs text-muted">
           Complexity points (FM&apos;s match data: what the role adds to a player&apos;s tactical
           complexity, up to 9 a player)
-          <input
+          <TextInput
             value={fm.complexity ?? ''}
             inputMode="numeric"
             onChange={(e) =>

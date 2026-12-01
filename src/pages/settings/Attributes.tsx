@@ -1,3 +1,4 @@
+import { SearchInput, TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { useMemo, useState, type ReactNode } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -98,12 +99,11 @@ function AttributesSettings({ tabs }: { tabs: ReactNode }) {
       onSave={() => save.mutate(values)}
       onReset={() => reset.mutate()}
     >
-      <input
-        type="search"
+      <SearchInput
         placeholder="Find attribute"
         aria-label="Find attribute"
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
+        onSearch={setFilter}
         className={`${input} mb-3 bg-surface md:max-w-xs`}
       />
       <div className="grid gap-3">
@@ -125,7 +125,7 @@ function AttributesSettings({ tabs }: { tabs: ReactNode }) {
                   >
                     <label className="grid gap-1 text-xs text-muted">
                       Name
-                      <input
+                      <TextInput
                         value={values[n]?.label ?? ''}
                         placeholder={n}
                         onChange={(e) => update(n, { label: e.target.value })}
@@ -134,7 +134,7 @@ function AttributesSettings({ tabs }: { tabs: ReactNode }) {
                     </label>
                     <label className="grid gap-1 text-xs text-muted">
                       Short
-                      <input
+                      <TextInput
                         value={values[n]?.abbr ?? ''}
                         onChange={(e) => update(n, { abbr: e.target.value })}
                         className={input}

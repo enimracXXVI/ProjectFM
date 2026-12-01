@@ -45,6 +45,7 @@ import { footLevel } from '../lib/profile'
 import { valueOf } from '../lib/valueWord'
 import { useAddClick } from '../lib/addClick'
 import { Chip, PositionChips } from '../components/PositionChips'
+import { TextInput } from '../components/TextInput'
 import { PlanChips, PlanDialog } from '../components/Plans'
 import { hasPlan, planOf, planRank } from '../lib/plans'
 import { canPlay } from '../tactics/analysis'
@@ -123,7 +124,7 @@ export function Squad() {
   // Phones: cards, or the full table (scrolls sideways, names stay in place)
   const [layout, setLayout] = useUrlState<'cards' | 'table'>('layout', 'cards', TEXT as never)
   const [role, setRole] = useUrlState<Role>('role', 'outfield', TEXT as never)
-  const [filterInput, setFilter, filter] = useUrlText('q')
+  const [, , filter, filterField] = useUrlText('q')
   const [team, setTeam] = useUrlState<'all' | Team>('team', 'all', TEXT as never)
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
   const [sorts, setSorts] = useUrlState<SortKey[]>(
@@ -381,12 +382,11 @@ export function Squad() {
             className="mb-2"
           />
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <input
+            <TextInput
               type="search"
-              placeholder="Filter by name or position"
+              placeholder="Name or position, then Enter"
               aria-label="Filter players"
-              value={filterInput}
-              onChange={(e) => setFilter(e.target.value)}
+              {...filterField}
               className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 text-base md:max-w-xs md:text-sm"
             />
             <div className="md:hidden">

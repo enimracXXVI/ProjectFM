@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -80,7 +81,7 @@ export function StaffRatingsSettings() {
           <ul className="grid gap-1">
             {rows.map((r, i) => (
               <li key={i} className="flex items-center gap-1">
-                <input
+                <TextInput
                   aria-label={`Rating ${i + 1}`}
                   value={r.w}
                   onChange={(e) =>
@@ -90,7 +91,7 @@ export function StaffRatingsSettings() {
                 />
                 <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
                   from
-                  <input
+                  <TextInput
                     aria-label={`${r.w} starts at`}
                     inputMode="numeric"
                     value={r.min}
@@ -154,7 +155,7 @@ export function StaffRatingsSettings() {
               return (
                 <li key={i} className="grid gap-1 rounded-lg border border-border p-2">
                   <div className="flex items-center gap-1">
-                    <input
+                    <TextInput
                       aria-label={`Level ${i + 1}`}
                       value={w}
                       onChange={(e) =>
@@ -167,7 +168,7 @@ export function StaffRatingsSettings() {
                     />
                     <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
                       From
-                      <input
+                      <TextInput
                         aria-label={`${w} from`}
                         inputMode="numeric"
                         placeholder="?"

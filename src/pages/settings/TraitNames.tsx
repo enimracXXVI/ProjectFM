@@ -1,3 +1,4 @@
+import { SearchInput, TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
 import type { TraitGuideEntry } from '../../data/traitGuide'
@@ -61,7 +62,7 @@ export function TraitsSettings() {
           onChange={(e) => setEntry(i, name, { about: e.target.value })}
           className={`${input} py-2`}
         />
-        <input
+        <TextInput
           aria-label={`What suits ${name}`}
           value={g?.suits.join(', ') ?? ''}
           placeholder="What suits it (comma separated)"
@@ -103,12 +104,11 @@ export function TraitsSettings() {
         guide.reset.mutate()
       }}
     >
-      <input
-        type="search"
+      <SearchInput
         placeholder="Find trait"
         aria-label="Find trait"
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
+        onSearch={setFilter}
         className={`${input} mb-3 bg-surface md:max-w-xs`}
       />
       <ul className="grid gap-2">
@@ -122,7 +122,7 @@ export function TraitsSettings() {
                 className="grid gap-2 rounded-xl border border-border bg-surface p-3 md:grid-cols-[2rem_16rem_minmax(0,1fr)_16rem]"
               >
                 <span className="text-sm text-muted tabular-nums md:pt-3">{bit}</span>
-                <input
+                <TextInput
                   aria-label={`Name of trait ${bit}`}
                   value={name}
                   placeholder={`Trait #${bit}`}
@@ -145,7 +145,7 @@ export function TraitsSettings() {
                   key={i}
                   className="grid gap-2 rounded-xl border border-border bg-surface p-3 md:grid-cols-[18rem_minmax(0,1fr)_16rem]"
                 >
-                  <input
+                  <TextInput
                     aria-label="Trait"
                     value={g.trait}
                     onChange={(e) => setEntry(i, g.trait, { trait: e.target.value })}

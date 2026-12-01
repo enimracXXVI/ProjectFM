@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
 import { useConfig } from '../../lib/config'
@@ -43,13 +44,13 @@ export function OlderRolesSettings() {
               onChange={(e) => update(i, { show: e.target.checked })}
               className="size-5"
             />
-            <input
+            <TextInput
               aria-label="Name"
               value={r.name}
               onChange={(e) => update(i, { name: e.target.value })}
               className={input}
             />
-            <input
+            <TextInput
               aria-label={`FM number of ${r.name}`}
               title="The number FM stores for the role"
               inputMode="numeric"

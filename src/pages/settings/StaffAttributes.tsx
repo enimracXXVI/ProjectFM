@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronUp, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
@@ -86,7 +87,7 @@ export function StaffAttributesSettings() {
               {g.attributes.map((a) => (
                 <li key={a} className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm">{a}</span>
-                  <input
+                  <TextInput
                     aria-label={`Header for ${a}`}
                     value={form.short[a] ?? ''}
                     maxLength={4}
@@ -163,7 +164,7 @@ export function StaffAttributesSettings() {
             {sections.map((s, i) => (
               <div key={i} className="rounded-lg border border-border p-2">
                 <div className="flex items-center gap-1">
-                  <input
+                  <TextInput
                     aria-label="Section name"
                     value={s.label}
                     onChange={(e) => setSection(i, { label: e.target.value })}

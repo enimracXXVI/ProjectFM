@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -108,7 +109,7 @@ export function TrainingRolesSettings() {
           </div>
         )}
         <div className="mt-3 flex items-center gap-2">
-          <input
+          <TextInput
             inputMode="numeric"
             placeholder="Number"
             aria-label="New role number"

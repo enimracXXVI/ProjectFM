@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useState } from 'react'
@@ -83,7 +84,7 @@ export function TacticalStylesSettings() {
                 <div className="grid grid-cols-[minmax(0,1fr)_6rem_auto] items-end gap-1">
                   <label className="grid gap-1 text-xs text-muted">
                     Name
-                    <input
+                    <TextInput
                       value={s.name}
                       onChange={(e) => update(i, { name: e.target.value })}
                       className={input}
@@ -91,7 +92,7 @@ export function TacticalStylesSettings() {
                   </label>
                   <label className="grid gap-1 text-xs text-muted">
                     FM code
-                    <input
+                    <TextInput
                       value={s.code}
                       maxLength={4}
                       onChange={(e) => update(i, { code: e.target.value.toUpperCase() })}

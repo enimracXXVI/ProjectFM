@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -57,7 +58,7 @@ export function TacticsSettings() {
             Flag a player in the briefing&apos;s Watch list when his fit for the roles is below
             (0–100, the same score as Squad fit)
           </span>
-          <input
+          <TextInput
             type="number"
             min={0}
             max={100}
@@ -75,7 +76,7 @@ export function TacticsSettings() {
             and in the tactic assistant. Players without ratings use the positions FM lists for
             them.
           </span>
-          <input
+          <TextInput
             type="number"
             min={1}
             max={20}
@@ -127,7 +128,7 @@ export function RoleWarningsSettings() {
             {w.limit !== undefined && (
               <label className="flex items-center gap-2 text-sm text-muted">
                 How many
-                <input
+                <TextInput
                   type="number"
                   min={1}
                   value={w.limit}
@@ -190,7 +191,7 @@ export function SeasonSettings() {
             belongs to the season starting that year (7: 1 July 2027 is 2027/28). Importing a save
             from a later season than the career&apos;s closes the old season and keeps its squad.
           </span>
-          <input
+          <TextInput
             type="number"
             min={1}
             max={12}
@@ -336,7 +337,7 @@ export function PizzaSettingsPage() {
             <span className="text-muted">
               Minutes a player needs (in the season and competitions shown) to be in the pool
             </span>
-            <input
+            <TextInput
               type="number"
               min={0}
               value={minutes}
@@ -468,7 +469,7 @@ export function PlansSettingsPage() {
                 }
                 className="h-11 w-12 shrink-0 rounded border border-border bg-surface-2"
               />
-              <input
+              <TextInput
                 aria-label="Name"
                 value={form.labels[k]}
                 onChange={(e) =>

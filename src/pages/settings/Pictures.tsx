@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
 import { DEFAULT_PICTURES, type Pictures } from '../../data/config'
@@ -22,7 +23,7 @@ export function PicturesSettings() {
   const field = (key: 'base' | 'face' | 'club' | 'flag', label: string) => (
     <label className="grid gap-1 text-xs text-muted">
       {label}
-      <input
+      <TextInput
         value={form[key]}
         placeholder={DEFAULT_PICTURES[key]}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })}

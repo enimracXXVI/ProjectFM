@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -85,7 +86,7 @@ export function RoleWeightsSettings() {
           ).map(([k, label]) => (
             <label key={k} className="grid gap-1 text-xs text-muted">
               {label}
-              <input
+              <TextInput
                 type="number"
                 step="0.05"
                 min={0}
@@ -126,7 +127,7 @@ export function RoleWeightsSettings() {
             <li key={i} className="flex items-end gap-2">
               <label className="grid flex-1 gap-1 text-xs text-muted">
                 Name
-                <input
+                <TextInput
                   value={t.name}
                   onChange={(e) =>
                     setTiers(tiers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))
@@ -136,7 +137,7 @@ export function RoleWeightsSettings() {
               </label>
               <label className="grid w-24 gap-1 text-xs text-muted">
                 Weight
-                <input
+                <TextInput
                   type="number"
                   step="0.5"
                   min={0}

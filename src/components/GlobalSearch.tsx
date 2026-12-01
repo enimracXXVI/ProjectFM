@@ -1,3 +1,4 @@
+import { TextInput } from './TextInput'
 import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -61,7 +62,7 @@ export function GlobalSearch() {
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
         aria-hidden
       />
-      <input
+      <TextInput
         ref={ref}
         type="search"
         placeholder="Search players, staff…"
@@ -75,9 +76,11 @@ export function GlobalSearch() {
         }}
         className="min-h-11 w-full rounded-lg border border-border bg-surface pr-10 pl-9 text-sm placeholder:text-muted"
       />
-      <kbd className="absolute top-1/2 right-3 -translate-y-1/2 rounded border border-border px-1.5 text-xs text-muted">
-        /
-      </kbd>
+      {!q && (
+        <kbd className="absolute top-1/2 right-3 -translate-y-1/2 rounded border border-border px-1.5 text-xs text-muted">
+          /
+        </kbd>
+      )}
       {open && key.length >= 2 && (
         <ul className="absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-2xl shadow-black/50">
           {hits.map((h) => (

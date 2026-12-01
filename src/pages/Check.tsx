@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
@@ -191,7 +192,7 @@ function TeachRow({
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {free ? (
           <>
-            <input
+            <TextInput
               aria-label={`FM word for ${item.value}`}
               list={listId}
               value={word}
@@ -274,7 +275,7 @@ function CompetitionRow({ item }: { item: UnknownCompetition }) {
         <span className="min-w-0 flex-1 text-sm">{item.examples.join(' · ')}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
+        <TextInput
           aria-label={`Name of competition ${item.databaseId}`}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -321,7 +322,7 @@ function RoundRow({ item }: { item: UnknownRound }) {
         <span className="min-w-0 flex-1 text-sm">{item.examples.join(' · ')}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
+        <TextInput
           aria-label="Round name"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -466,7 +467,7 @@ function TraitRow({ item }: { item: UnknownTrait }) {
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <input
+        <TextInput
           aria-label={`Name of trait ${item.bit}`}
           value={name}
           placeholder="Trait name as FM shows it"

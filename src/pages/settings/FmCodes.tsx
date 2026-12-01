@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FmAboutEditor } from '../../components/FmAboutEditor'
@@ -58,7 +59,7 @@ export function FmCodesSettings() {
         <SettingsSection id="fm-codes/game" title="Game">
           <label className="grid gap-1 text-sm">
             <span className="text-muted">Which FM these codes are for</span>
-            <input
+            <TextInput
               value={form.game}
               onChange={(e) => set({ game: e.target.value })}
               className={input}
@@ -80,7 +81,7 @@ export function FmCodesSettings() {
                 <span className="w-6 shrink-0 text-right text-xs text-muted tabular-nums">
                   {i + 1}
                 </span>
-                <input
+                <TextInput
                   aria-label={`Mentality ${i + 1}`}
                   value={m}
                   onChange={(e) =>
@@ -178,7 +179,7 @@ export function FmCodesSettings() {
               setNewTag('')
             }}
           >
-            <input
+            <TextInput
               aria-label="New tag"
               placeholder="Add a tag, e.g. Holds Position"
               value={newTag}
@@ -206,7 +207,7 @@ export function FmCodesSettings() {
           <ul className="grid gap-1">
             {form.positions.map((p, i) => (
               <li key={i} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] items-center gap-1">
-                <input
+                <TextInput
                   aria-label="Name"
                   value={p.id}
                   onChange={(e) => setPosition(i, { id: e.target.value.trim() })}
@@ -237,7 +238,7 @@ export function FmCodesSettings() {
                   <option value="C">Centre</option>
                   <option value="R">Right</option>
                 </select>
-                <input
+                <TextInput
                   aria-label={`Code of ${p.id}`}
                   type="number"
                   min={0}
@@ -275,7 +276,7 @@ export function FmCodesSettings() {
               Bits of a stored role number that name the role (the rest are FM&apos;s own flags).
               Each role&apos;s number is in Settings &gt; Roles.
             </span>
-            <input
+            <TextInput
               value={form.roleCodeMask}
               inputMode="numeric"
               onChange={(e) => set({ roleCodeMask: e.target.value.replace(/\D/g, '') })}
@@ -294,7 +295,7 @@ export function FmCodesSettings() {
               ([code, name], _, all) => (
                 <li key={code} className="flex items-center gap-1">
                   <span className="w-10 shrink-0 text-center text-sm tabular-nums">{code}</span>
-                  <input
+                  <TextInput
                     aria-label={`Name of code ${code}`}
                     value={name}
                     onChange={(e) =>
@@ -319,7 +320,7 @@ export function FmCodesSettings() {
               made them. Exported files carry these; FM ignores files with another game&apos;s
               version. FM27: f8186c05.
             </span>
-            <input
+            <TextInput
               value={form.fileVersion}
               maxLength={8}
               spellCheck={false}
@@ -338,7 +339,7 @@ export function FmCodesSettings() {
               the database&apos;s own players stay below it. World uses it for the Newgens filter.
               FM27: 2002000000 (the database&apos;s players end at 2001040995).
             </span>
-            <input
+            <TextInput
               inputMode="numeric"
               value={form.newgenMinId ?? ''}
               onChange={(e) => set({ newgenMinId: Number(e.target.value.replace(/\D/g, '')) || 0 })}

@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronUp, EyeOff, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -118,7 +119,7 @@ export function ColumnsSettings() {
             </div>
             <label className="grid gap-1 text-xs text-muted">
               Header
-              <input
+              <TextInput
                 value={c.short}
                 onChange={(e) => update(i, { short: e.target.value })}
                 className={input}
@@ -127,7 +128,7 @@ export function ColumnsSettings() {
             {tab === 'stats' && (
               <label className="grid gap-1 text-xs text-muted">
                 Box on player page
-                <input
+                <TextInput
                   value={c.group ?? ''}
                   placeholder={statGroup(c)}
                   onChange={(e) => update(i, { group: e.target.value })}
@@ -137,7 +138,7 @@ export function ColumnsSettings() {
             )}
             <label className="grid gap-1 text-xs text-muted">
               Tooltip title
-              <input
+              <TextInput
                 value={c.label ?? ''}
                 placeholder={c.key}
                 onChange={(e) => update(i, { label: e.target.value })}
@@ -217,7 +218,7 @@ export function ColumnsSettings() {
             setCustom('')
           }}
         >
-          <input
+          <TextInput
             value={custom}
             onChange={(e) => setCustom(e.target.value)}
             placeholder="Add by FM column header, e.g. Shots"

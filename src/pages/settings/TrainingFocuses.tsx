@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { HIDDEN_NAMES } from '../../data/attributeInfo'
 import { clsx } from 'clsx'
@@ -83,7 +84,7 @@ export function TrainingFocusesSettings() {
                 <div className="flex items-end gap-1">
                   <label className="grid min-w-0 flex-1 gap-1 text-xs text-muted">
                     Name
-                    <input
+                    <TextInput
                       value={f.name}
                       onChange={(e) => update(i, { name: e.target.value })}
                       className={input}

@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { ArrowDown, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
@@ -35,13 +36,13 @@ export function StatProfilesSettings() {
   const editor = (p: StatProfile) => (
     <li key={p.id} className="grid gap-2 rounded-xl border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input
+        <TextInput
           aria-label="Name"
           value={p.name}
           onChange={(e) => update(p.id, { name: e.target.value })}
           className={`${input} font-semibold sm:max-w-md`}
         />
-        <input
+        <TextInput
           aria-label={`Positions compared for ${p.name}`}
           title="FM positions of the players compared, separated by commas: GK, D (C), D (L), WB (R), DM, M (C), AM (L), ST (C)…"
           value={p.positions.join(', ')}

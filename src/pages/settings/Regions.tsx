@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -98,7 +99,7 @@ export function RegionsSettings() {
                   <div className="flex items-end gap-2">
                     <label className="grid flex-1 gap-1 text-xs text-muted">
                       Name
-                      <input
+                      <TextInput
                         value={r.name}
                         onChange={(e) => update(r.id, { name: e.target.value })}
                         className={input}
@@ -147,7 +148,7 @@ export function RegionsSettings() {
                         setNewCountry('')
                       }}
                     >
-                      <input
+                      <TextInput
                         value={newCountry}
                         onChange={(e) => setNewCountry(e.target.value)}
                         placeholder="Add country"

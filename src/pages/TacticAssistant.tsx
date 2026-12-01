@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { ArrowLeft, X } from 'lucide-react'
@@ -762,7 +763,7 @@ export function TacticAssistant() {
           <h2 className="font-semibold">Save the tactic</h2>
           <label className="grid gap-1 text-sm">
             <span className="text-muted">Name</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} className={field} />
           </label>
           <p className="text-sm text-muted">
             {idea?.name} · {mentality} · {formationOf(slots)} · team fit {grade.team ?? '–'} ·{' '}

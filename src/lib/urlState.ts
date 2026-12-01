@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 /**
@@ -74,29 +74,35 @@ export const SORT_LIST = {
 
 /**
  * Text typed into a box that is also kept in the address (search, filters). The box shows
- * what is typed straight away; the address (and whatever filters on it) follows once typing
- * pauses, so fast typing never loses letters.
+ * what is typed; the address (and whatever filters on it) follows only on Enter, when the box
+ * loses focus or when it is emptied, so nothing filters while typing. The fourth item is the
+ * props for a TextInput.
  */
-export function useUrlText(key: string, wait = 250): [string, (value: string) => void, string] {
+export function useUrlText(key: string): [
+  string,
+  (value: string) => void,
+  string,
+  {
+    value: string
+    onChange: (e: { target: { value: string } }) => void
+    onCommit: (value: string) => void
+  },
+] {
   const [stored, setStored] = useUrlState(key, '', TEXT)
   const [text, setText] = useState(stored)
   const [prev, setPrev] = useState(stored)
-  const [typing, setTyping] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
   // The address changed elsewhere (back button, a link, a reset): show that
   if (stored !== prev) {
     setPrev(stored)
-    if (!typing) setText(stored)
+    setText(stored)
   }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
-  const set = (value: string) => {
-    setText(value)
-    setTyping(true)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => {
-      setTyping(false)
-      setStored(value)
-    }, wait)
+  const commit = (value: string) => {
+    if (value.trim() !== stored) setStored(value.trim())
   }
-  return [text, set, stored]
+  return [
+    text,
+    setText,
+    stored,
+    { value: text, onChange: (e) => setText(e.target.value), onCommit: commit },
+  ]
 }

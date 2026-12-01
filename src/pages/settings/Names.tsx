@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -92,7 +93,7 @@ export function NamesSettings() {
             <PairRow
               key={i}
               left={
-                <input
+                <TextInput
                   aria-label="Value"
                   inputMode="numeric"
                   value={v}
@@ -106,7 +107,7 @@ export function NamesSettings() {
                 />
               }
               right={
-                <input
+                <TextInput
                   aria-label={`Word for ${v}`}
                   value={w}
                   onChange={(e) =>
@@ -129,7 +130,7 @@ export function NamesSettings() {
         >
           {form.comps.map(([id, name, kind], i) => (
             <li key={i} className="flex items-center gap-2">
-              <input
+              <TextInput
                 aria-label="FM ID"
                 inputMode="numeric"
                 value={id}
@@ -141,7 +142,7 @@ export function NamesSettings() {
                 }
                 className={num}
               />
-              <input
+              <TextInput
                 aria-label={`Name of ${id}`}
                 value={name}
                 onChange={(e) =>
@@ -189,7 +190,7 @@ export function NamesSettings() {
             <PairRow
               key={i}
               left={
-                <input
+                <TextInput
                   aria-label="Round code"
                   inputMode="numeric"
                   value={v}
@@ -203,7 +204,7 @@ export function NamesSettings() {
                 />
               }
               right={
-                <input
+                <TextInput
                   aria-label={`Name of round ${v}`}
                   value={w}
                   onChange={(e) =>
@@ -228,7 +229,7 @@ export function NamesSettings() {
             <PairRow
               key={i}
               left={
-                <input
+                <TextInput
                   aria-label="Job code"
                   inputMode="numeric"
                   value={v}

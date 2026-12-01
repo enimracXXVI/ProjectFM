@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -56,14 +57,14 @@ export function MatchDataSettings() {
       <div className="flex flex-wrap gap-1">
         {t[key].map(([from, mult], k) => (
           <span key={k} className="flex items-center gap-0.5">
-            <input
+            <TextInput
               aria-label={`${label} from`}
               inputMode="numeric"
               value={from}
               onChange={(e) => setBands(key, k, 0, Number(e.target.value) || 0)}
               className={`${box} w-14 text-center`}
             />
-            <input
+            <TextInput
               aria-label={`${label} multiplier`}
               inputMode="decimal"
               value={mult}
@@ -92,7 +93,7 @@ export function MatchDataSettings() {
           <div className="grid gap-2">
             <label className="grid gap-1 text-xs text-muted">
               Every player starts at (1000 = one rating point)
-              <input
+              <TextInput
                 inputMode="numeric"
                 value={form.ratings.start}
                 onChange={(e) =>
@@ -118,7 +119,7 @@ export function MatchDataSettings() {
               {(form.ratings.sets[set] ?? []).map(([name, value], k) => (
                 <li key={name} className="flex items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">{name}</span>
-                  <input
+                  <TextInput
                     aria-label={`${name} points`}
                     inputMode="numeric"
                     value={value}
@@ -144,7 +145,7 @@ export function MatchDataSettings() {
               ).map(([k, label]) => (
                 <label key={k} className="grid gap-1 text-muted">
                   {label}
-                  <input
+                  <TextInput
                     inputMode="numeric"
                     value={t.split[k]}
                     onChange={(e) =>

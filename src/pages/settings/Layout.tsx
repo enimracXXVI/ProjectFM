@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import {
   ArrowDown,
@@ -134,7 +135,7 @@ export function LayoutSettings({ tabs }: { tabs?: ReactNode }) {
             {column.map((section, sec) => (
               <section key={sec} className="rounded-xl border border-border bg-surface p-2">
                 <div className="flex flex-wrap items-center gap-1">
-                  <input
+                  <TextInput
                     aria-label="Section name"
                     value={section.label}
                     onChange={(e) => set(renameSection(columns, col, sec, e.target.value))}

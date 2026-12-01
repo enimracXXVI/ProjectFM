@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronRight, Crown, Globe } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -52,7 +53,7 @@ export function Scouting() {
         <div className="flex flex-wrap items-end gap-4">
           <label className="grid gap-1 text-sm">
             <span className="text-muted">Scouts allowed by the board</span>
-            <input
+            <TextInput
               type="number"
               min={0}
               inputMode="numeric"

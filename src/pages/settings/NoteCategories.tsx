@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -68,7 +69,7 @@ export function NoteCategoriesSettings() {
               onChange={(e) => set(i, { color: e.target.value })}
               className="size-11 shrink-0 cursor-pointer rounded-lg border border-border bg-surface-2 p-1"
             />
-            <input
+            <TextInput
               aria-label={`Category ${i + 1}`}
               value={c.name}
               onChange={(e) => set(i, { name: e.target.value })}

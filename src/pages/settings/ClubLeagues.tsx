@@ -1,3 +1,4 @@
+import { SearchInput, TextInput } from '../../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
@@ -136,7 +137,7 @@ export function ClubLeaguesSettings() {
                 <span className="text-muted">
                   {leagueName(u.id, u.info, {})} · {u.info.clubs} clubs: {u.clubs.join(', ')}
                 </span>
-                <input
+                <TextInput
                   aria-label={`Name of league ${u.id}`}
                   placeholder="League name, e.g. Ligue 1"
                   value={form.comps[u.id]?.name ?? ''}
@@ -154,7 +155,7 @@ export function ClubLeaguesSettings() {
         className="mb-4"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <TextInput
             aria-label="League name"
             placeholder="Name, e.g. France – Ligue 1"
             value={newName}
@@ -182,12 +183,11 @@ export function ClubLeaguesSettings() {
                 : ''}
               .
             </p>
-            <input
-              type="search"
+            <SearchInput
               aria-label="Find a club"
               placeholder="Find a club"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onSearch={setQ}
               className={`${field} w-full max-w-xs`}
             />
             <ul className="grid gap-1">

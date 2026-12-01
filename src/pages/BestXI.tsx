@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -220,7 +221,7 @@ function BaselineField() {
   return (
     <label className="mb-3 flex items-center gap-2 text-sm text-muted">
       Baseline rating
-      <input
+      <TextInput
         type="number"
         step="0.1"
         min="0"

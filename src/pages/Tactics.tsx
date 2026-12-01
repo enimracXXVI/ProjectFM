@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import {
@@ -760,7 +761,7 @@ function TacticEditor({ tactic }: { tactic: TacticRow }) {
               onToggle={() => setOpen({ ...open, tactic: !open.tactic })}
             >
               <div className="grid items-start gap-2 sm:grid-cols-2">
-                <input
+                <TextInput
                   aria-label="Name"
                   placeholder="Name"
                   value={form.name}

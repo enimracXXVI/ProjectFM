@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -101,7 +102,7 @@ export function StatusesSettings() {
           >
             <label className="grid gap-1 text-xs text-muted">
               Code
-              <input
+              <TextInput
                 value={r.code}
                 onChange={(e) => update(i, { code: e.target.value })}
                 className={input}
@@ -109,7 +110,7 @@ export function StatusesSettings() {
             </label>
             <label className="grid gap-1 text-xs text-muted">
               Meaning (tooltip title)
-              <input
+              <TextInput
                 value={r.label}
                 onChange={(e) => update(i, { label: e.target.value })}
                 className={input}
@@ -177,7 +178,7 @@ function ColorField({
           onChange={(e) => onChange(e.target.value)}
           className="size-11 shrink-0 cursor-pointer rounded-lg border border-border bg-surface-2 p-1"
         />
-        <input
+        <TextInput
           value={value}
           spellCheck={false}
           aria-invalid={!valid}

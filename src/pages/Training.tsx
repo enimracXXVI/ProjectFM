@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, Copy, Download, Plus, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
@@ -249,7 +250,7 @@ function TraitGuide() {
       </p>
       {open && (
         <>
-          <input
+          <TextInput
             aria-label="Search traits"
             value={q}
             placeholder="Search: a trait or a strength (dribbling, left foot…)"
@@ -413,7 +414,7 @@ function ScheduleEditor({
         <Card className="grid gap-3">
           <label className="grid gap-1 text-sm">
             <span className="text-muted">Name</span>
-            <input
+            <TextInput
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className={field}

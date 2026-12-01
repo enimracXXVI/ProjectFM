@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { Plus, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
@@ -56,7 +57,7 @@ export function GameIdeasSettings() {
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
             <label className="grid gap-1 text-sm">
               <span className="text-muted">Name</span>
-              <input
+              <TextInput
                 value={idea.name}
                 onChange={(e) => set({ name: e.target.value })}
                 className={input}
@@ -137,7 +138,7 @@ export function GameIdeasSettings() {
                       placeholder: 'Add an attribute',
                     }}
                   />
-                  <input
+                  <TextInput
                     aria-label="Why"
                     value={n.why}
                     onChange={(e) => setNeed({ why: e.target.value })}
@@ -198,7 +199,7 @@ export function GameIdeasSettings() {
                       />
                     </div>
                   ))}
-                  <input
+                  <TextInput
                     aria-label="Why"
                     value={r.why}
                     onChange={(e) => setRole({ why: e.target.value })}
@@ -250,7 +251,7 @@ export function GameIdeasSettings() {
                       ))}
                     </select>
                   </div>
-                  <input
+                  <TextInput
                     aria-label="Why"
                     value={t.why}
                     onChange={(e) => setT({ why: e.target.value })}
@@ -322,7 +323,7 @@ export function GameIdeasSettings() {
                       ))}
                     </select>
                   </div>
-                  <input
+                  <TextInput
                     aria-label="Why"
                     value={t.why}
                     onChange={(e) => setT({ why: e.target.value })}

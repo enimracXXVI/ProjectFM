@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronUp, FileText, Plus, Trash2 } from 'lucide-react'
 import { FmAboutEditor } from '../../components/FmAboutEditor'
@@ -147,7 +148,7 @@ function InstructionList({
                     {open === i && (
                       <div className="grid gap-3 border-t border-border p-2">
                         <div className="flex items-center gap-1">
-                          <input
+                          <TextInput
                             aria-label="Instruction name"
                             value={d.name}
                             onChange={(e) => update(i, { name: e.target.value })}
@@ -200,13 +201,13 @@ function InstructionList({
                                       className="size-5 shrink-0"
                                     />
                                   )}
-                                  <input
+                                  <TextInput
                                     aria-label="Option"
                                     value={o.label}
                                     onChange={(e) => setOption(i, k, { label: e.target.value })}
                                     className={`${box} flex-1`}
                                   />
-                                  <input
+                                  <TextInput
                                     aria-label={`Code of ${o.label}`}
                                     type="number"
                                     min={0}
@@ -218,7 +219,7 @@ function InstructionList({
                                     className={`${box} w-16 shrink-0 px-1 text-center tabular-nums`}
                                   />
                                   {o.code !== 0 && (
-                                    <input
+                                    <TextInput
                                       aria-label={`Complexity points of ${o.label}`}
                                       title="Complexity points (FM's match data)"
                                       inputMode="numeric"

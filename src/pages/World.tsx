@@ -19,7 +19,8 @@ import { ClubCrest, Face, Flag } from '../components/Pictures'
 import { ChevronDown, ChevronUp, Download, SlidersHorizontal } from 'lucide-react'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { loadSeasonStats } from '../world/storage'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { TextInput } from '../components/TextInput'
 import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { useAddClick } from '../lib/addClick'
 import { PositionChips } from '../components/PositionChips'
@@ -59,7 +60,7 @@ export function World() {
   const config = useConfig()
   const { data, isPending, error } = useWorld(career.id)
 
-  const [nameInput, setName, name] = useUrlText('q')
+  const [, , name, nameField] = useUrlText('q')
   // Phones: cards, or the table (scrolls both ways, header and names stay in place)
   const [layout, setLayout] = useUrlState<'cards' | 'table'>('layout', 'cards', TEXT as never)
   const [positions, setPositions] = useUrlState<string[]>('pos', [])
@@ -68,14 +69,14 @@ export function World() {
   const [origin, setOrigin] = useUrlState<'' | 'real' | 'newgen'>('origin', '', TEXT as never)
   // Players at women's clubs (their youth intakes): left out unless asked for
   const [women, setWomen] = useUrlState('women', false, BOOL)
-  const [ageMinInput, setAgeMin, ageMin] = useUrlText('ageMin')
-  const [ageMaxInput, setAgeMax, ageMax] = useUrlText('ageMax')
+  const [, , ageMin, ageMinField] = useUrlText('ageMin')
+  const [, , ageMax, ageMaxField] = useUrlText('ageMax')
   const [regionId, setRegionId] = useUrlState('region', '', TEXT)
-  const [nationInput, setNation, nation] = useUrlText('nation')
-  const [clubInput, setClub, club] = useUrlText('club')
+  const [, , nation, nationField] = useUrlText('nation')
+  const [, , club, clubField] = useUrlText('club')
   const [roleId, setRoleId] = useUrlState('roleId', '', TEXT)
-  const [caMinInput, setCaMin, caMin] = useUrlText('caMin')
-  const [paMinInput, setPaMin, paMin] = useUrlText('paMin')
+  const [, , caMin, caMinField] = useUrlText('caMin')
+  const [, , paMin, paMinField] = useUrlText('paMin')
   const [hideMine, setHideMine] = useUrlState('hideMine', true, BOOL)
   // Season stats of every player (latest season stored): rank by a figure, minimum minutes
   const [statKey, setStatKey] = useUrlState('stat', '', TEXT)
@@ -85,14 +86,14 @@ export function World() {
   const [leagues, setLeagues] = useUrlState<string[]>('leagues', [])
   // Extra table columns the user picks: attributes, hidden values, season stats
   const [cols, setCols] = useUrlState<string[]>('cols', [])
-  const [minLevelInput, setMinLevel, minLevel] = useUrlText('minLevel')
+  const [, , minLevel, minLevelField] = useUrlText('minLevel')
   const [weigh, setWeigh] = useUrlState('weigh', false, BOOL)
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
   // Ranking by role: only players who can play one of the role's positions
   const [roleNatural, setRoleNatural] = useUrlState('roleNatural', true, BOOL)
-  const [minMinutesInput, setMinMinutes, minMinutes] = useUrlText('minMin')
+  const [, , minMinutes, minMinutesField] = useUrlText('minMin')
   const [showFilters, setShowFilters] = useUrlState('filters', false, BOOL)
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
   const [sorts, setSorts] = useUrlState<SortKey[]>('sort', [], SORT_LIST as never)
@@ -493,12 +494,12 @@ export function World() {
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-2">
-          <input
+          <TextInput
             type="search"
-            placeholder="Search name"
+            placeholder="Search name, then Enter"
             aria-label="Search name"
-            value={nameInput}
-            onChange={(e) => (setName(e.target.value), setLimit(PAGE))}
+            {...nameField}
+            onCommit={(v) => (nameField.onCommit(v), setLimit(PAGE))}
             className={`${input} flex-1 sm:max-w-xs`}
           />
           <PickList
@@ -564,216 +565,167 @@ export function World() {
         </div>
 
         {showFilters && (
-          <div className="mt-3 grid gap-3">
+          <div className="mt-4 grid gap-5">
             <PositionChips codes={config.positionOrder} value={positions} onChange={setPositions} />
-            <select
-              aria-label="Database or game-made players"
-              value={origin}
-              onChange={(e) => setOrigin(e.target.value as typeof origin)}
-              className={`${input} max-w-xs`}
-            >
-              <option value="">All players</option>
-              <option value="real">Database players only</option>
-              <option value="newgen">Newgens only (made by the game)</option>
-            </select>
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={women}
-                onChange={(e) => setWomen(e.target.checked)}
-                className="size-4 accent-[var(--color-accent)]"
-              />
-              Include players at women&apos;s clubs
-            </label>
+            <FilterGroup title="Player">
+              <Field label="Players">
+                <select
+                  value={origin}
+                  onChange={(e) => setOrigin(e.target.value as typeof origin)}
+                  className={input}
+                >
+                  <option value="">All players</option>
+                  <option value="real">Database players only</option>
+                  <option value="newgen">Newgens only (made by the game)</option>
+                </select>
+              </Field>
+              <Field label="Age from">
+                <TextInput inputMode="numeric" {...ageMinField} className={input} />
+              </Field>
+              <Field label="Age to">
+                <TextInput inputMode="numeric" {...ageMaxField} className={input} />
+              </Field>
+              <Field label="Nationality">
+                <TextInput list="world-nations" {...nationField} className={input} />
+              </Field>
+              <Field label="Region">
+                <select
+                  value={regionId}
+                  onChange={(e) => setRegionId(e.target.value)}
+                  className={input}
+                >
+                  <option value="">Any region</option>
+                  {config.regions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Club or division">
+                <TextInput {...clubField} className={input} />
+              </Field>
+              {config.showHidden && (
+                <>
+                  <Field label="CA from">
+                    <TextInput inputMode="numeric" {...caMinField} className={input} />
+                  </Field>
+                  <Field label="PA from">
+                    <TextInput inputMode="numeric" {...paMinField} className={input} />
+                  </Field>
+                </>
+              )}
+              {traitOptions.length > 0 && (
+                <Field label="Has trait" className="sm:col-span-2">
+                  <select
+                    value=""
+                    onChange={(e) =>
+                      e.target.value &&
+                      !traits.includes(e.target.value) &&
+                      setTraits([...traits, e.target.value])
+                    }
+                    className={input}
+                  >
+                    <option value="">Add a trait…</option>
+                    {traitOptions
+                      .filter((t) => !traits.includes(t.bit))
+                      .map((t) => (
+                        <option key={t.bit} value={t.bit}>
+                          {t.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              )}
+              {traits.length > 0 && (
+                <div className="col-span-full flex flex-wrap gap-1.5">
+                  {traits.map((b) => (
+                    <button
+                      key={b}
+                      type="button"
+                      aria-label={`Remove ${traitNames(b, config.traitNames)[0]}`}
+                      onClick={() => setTraits(traits.filter((x) => x !== b))}
+                      className="min-h-9 rounded-lg border border-accent bg-accent/15 px-3 text-sm text-accent"
+                    >
+                      {traitNames(b, config.traitNames)[0]} ✕
+                    </button>
+                  ))}
+                </div>
+              )}
+            </FilterGroup>
+            <FilterGroup title="Stats and level">
+              <Field label="Stats from">
+                <select
+                  value={statKind}
+                  onChange={(e) => setStatKind(e.target.value as StatKind)}
+                  className={input}
+                >
+                  {STAT_KINDS.map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Minutes from">
+                <TextInput inputMode="numeric" {...minMinutesField} className={input} />
+              </Field>
+              <Field
+                label="Level from (0–100)"
+                title="The league's strength (average reputation of its clubs), or the club's reputation where the save has no table for its league"
+              >
+                <TextInput inputMode="numeric" {...minLevelField} className={input} />
+              </Field>
+              <Field label="Leagues">
+                <CheckList
+                  value={leagues}
+                  placeholder="Any league"
+                  onChange={setLeagues}
+                  options={leagueOptions}
+                />
+              </Field>
+            </FilterGroup>
+            <FilterGroup title="Show">
+              <Toggle checked={hideMine} onChange={setHideMine}>
+                Hide my club
+              </Toggle>
+              <Toggle checked={women} onChange={setWomen}>
+                Players at women&apos;s clubs
+              </Toggle>
+              <Toggle
+                checked={youth}
+                onChange={setYouth}
+                title="Their stats are from youth and reserve games and their level is their club's first team's, so stat, profile and level rankings leave them out unless switched on"
+              >
+                Youth and reserve team players
+              </Toggle>
+              <Toggle
+                checked={weigh}
+                onChange={setWeigh}
+                title="Role scores and stats are multiplied by the player's level against the strongest league's, so the same numbers count for less in a weaker league"
+              >
+                Weigh by level
+              </Toggle>
+            </FilterGroup>
             {!women && (data?.file.meta.reader ?? 0) < 26 && (
               <p className="text-xs text-amber-300">
                 This World data was imported before the app could tell women&apos;s clubs apart:
                 import your save again to leave their players out.
               </p>
             )}
-            {traitOptions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <select
-                  aria-label="Add a trait the players must have"
-                  value=""
-                  onChange={(e) =>
-                    e.target.value &&
-                    !traits.includes(e.target.value) &&
-                    setTraits([...traits, e.target.value])
-                  }
-                  className={`${input} max-w-xs`}
-                >
-                  <option value="">Has trait…</option>
-                  {traitOptions
-                    .filter((t) => !traits.includes(t.bit))
-                    .map((t) => (
-                      <option key={t.bit} value={t.bit}>
-                        {t.name}
-                      </option>
-                    ))}
-                </select>
-                {traits.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    aria-label={`Remove ${traitNames(b, config.traitNames)[0]}`}
-                    onClick={() => setTraits(traits.filter((x) => x !== b))}
-                    className="min-h-9 rounded-full border border-accent bg-accent/15 px-3 text-sm text-accent"
-                  >
-                    {traitNames(b, config.traitNames)[0]} ✕
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              <select
-                aria-label="Stats from"
-                value={statKind}
-                onChange={(e) => setStatKind(e.target.value as StatKind)}
-                className={input}
-              >
-                {STAT_KINDS.map(([k, label]) => (
-                  <option key={k} value={k}>
-                    Stats: {label}
-                  </option>
-                ))}
-              </select>
-              <input
-                aria-label="Minimum minutes played"
-                placeholder="Minutes from"
-                inputMode="numeric"
-                value={minMinutesInput}
-                onChange={(e) => setMinMinutes(e.target.value)}
-                className={input}
-              />
-              <CheckList
-                value={leagues}
-                placeholder="Any league"
-                onChange={setLeagues}
-                options={leagueOptions}
-                className="col-span-2"
-              />
-              <input
-                aria-label="Minimum level"
-                title="Level 0–100: the league's strength (average reputation of its clubs), or the club's reputation where the save has no table for its league"
-                placeholder="Level from"
-                inputMode="numeric"
-                value={minLevelInput}
-                onChange={(e) => setMinLevel(e.target.value)}
-                className={input}
-              />
-              <label
-                className="flex min-h-11 items-center gap-2 text-sm"
-                title="Role scores and stats are multiplied by the player's level against the strongest league's, so the same numbers count for less in a weaker league"
-              >
-                <input
-                  type="checkbox"
-                  checked={weigh}
-                  onChange={(e) => setWeigh(e.target.checked)}
-                />
-                Weigh by level
-              </label>
-              <label
-                className="flex min-h-11 items-center gap-2 text-sm"
-                title="Their stats are from youth and reserve games and their level is their club's first team's, so stat, profile and level rankings leave them out unless ticked"
-              >
-                <input
-                  type="checkbox"
-                  checked={youth}
-                  onChange={(e) => setYouth(e.target.checked)}
-                />
-                Include youth and reserve team players
-              </label>
-              {(statKey || profileId || weigh) &&
-                !youth &&
-                (data?.file.rows[0]?.length ?? 0) < 32 && (
-                  <p className="col-span-full text-xs text-amber-300">
-                    This World data was imported before youth and reserve team players could be told
-                    apart: import your save again to leave them out of the rankings.
-                  </p>
-                )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              <input
-                aria-label="Minimum age"
-                placeholder="Age from"
-                inputMode="numeric"
-                value={ageMinInput}
-                onChange={(e) => setAgeMin(e.target.value)}
-                className={input}
-              />
-              <input
-                aria-label="Maximum age"
-                placeholder="Age to"
-                inputMode="numeric"
-                value={ageMaxInput}
-                onChange={(e) => setAgeMax(e.target.value)}
-                className={input}
-              />
-              <select
-                aria-label="Region"
-                value={regionId}
-                onChange={(e) => setRegionId(e.target.value)}
-                className={input}
-              >
-                <option value="">Any region</option>
-                {config.regions.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                aria-label="Nationality"
-                placeholder="Nationality"
-                list="world-nations"
-                value={nationInput}
-                onChange={(e) => setNation(e.target.value)}
-                className={input}
-              />
-              <input
-                aria-label="Club or division"
-                placeholder="Club or division"
-                value={clubInput}
-                onChange={(e) => setClub(e.target.value)}
-                className={input}
-              />
-              {config.showHidden && (
-                <div className="flex gap-2">
-                  <input
-                    aria-label="Minimum CA"
-                    placeholder="CA ≥"
-                    inputMode="numeric"
-                    value={caMinInput}
-                    onChange={(e) => setCaMin(e.target.value)}
-                    className={input}
-                  />
-                  <input
-                    aria-label="Minimum PA"
-                    placeholder="PA ≥"
-                    inputMode="numeric"
-                    value={paMinInput}
-                    onChange={(e) => setPaMin(e.target.value)}
-                    className={input}
-                  />
-                </div>
+            {(statKey || profileId || weigh) &&
+              !youth &&
+              (data?.file.rows[0]?.length ?? 0) < 32 && (
+                <p className="text-xs text-amber-300">
+                  This World data was imported before youth and reserve team players could be told
+                  apart: import your save again to leave them out of the rankings.
+                </p>
               )}
-            </div>
             <datalist id="world-nations">
               {nations.map((n) => (
                 <option key={n} value={n} />
               ))}
             </datalist>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={hideMine}
-                  onChange={(e) => setHideMine(e.target.checked)}
-                />
-                Hide my club
-              </label>
-            </div>
           </div>
         )}
         <p className="mt-2 text-xs text-muted">
@@ -1094,3 +1046,55 @@ function defaultSort(profile: unknown, metric: unknown, role: unknown): SortKey 
 }
 
 const nameParts = (r: WorldRow): NameParts => ({ name: r[1], lastName: r[18], commonName: r[19] })
+
+/** A titled group of filters: one grid, the same columns in every group. */
+function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-2">
+      <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3>
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/** A filter with its name above it. */
+function Field({
+  label,
+  title,
+  className,
+  children,
+}: {
+  label: string
+  title?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <label className={clsx('grid min-w-0 gap-1 text-xs text-muted', className)} title={title}>
+      {label}
+      {children}
+    </label>
+  )
+}
+
+/** An on/off filter: switch and its name, the same height as the boxes. */
+function Toggle({
+  checked,
+  onChange,
+  title,
+  children,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  title?: string
+  children: ReactNode
+}) {
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm" title={title}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
+  )
+}

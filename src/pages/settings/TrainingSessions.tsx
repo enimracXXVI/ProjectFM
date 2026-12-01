@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { clsx } from 'clsx'
 import { useState } from 'react'
@@ -86,7 +87,7 @@ export function TrainingSessionsSettings() {
                         <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-1">
                           <label className="grid gap-1 text-xs text-muted">
                             Name
-                            <input
+                            <TextInput
                               value={s.name}
                               onChange={(e) => update(i, { name: e.target.value })}
                               className={input}
@@ -94,7 +95,7 @@ export function TrainingSessionsSettings() {
                           </label>
                           <label className="grid gap-1 text-xs text-muted">
                             Code
-                            <input
+                            <TextInput
                               type="number"
                               min={0}
                               value={s.code}
@@ -118,7 +119,7 @@ export function TrainingSessionsSettings() {
                         </div>
                         <label className="grid gap-1 text-xs text-muted">
                           Category
-                          <input
+                          <TextInput
                             value={s.category}
                             onChange={(e) => update(i, { category: e.target.value })}
                             className={input}

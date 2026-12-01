@@ -1,3 +1,4 @@
+import { SearchInput } from './TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { Check, Link2, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
@@ -191,12 +192,11 @@ export function NotesPanel({ limit, scope }: { limit?: number; scope?: NoteLink 
             </button>
           ))}
         </div>
-        <input
-          type="search"
+        <SearchInput
           aria-label="Search notes"
           placeholder="Search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onSearch={setQuery}
           className={`${field} w-full sm:ml-auto sm:w-48`}
         />
       </div>

@@ -1,3 +1,4 @@
+import { TextInput } from './TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -106,7 +107,7 @@ function Editor({
       <h2 className="font-semibold">Match log</h2>
       <label className="grid gap-1 text-sm">
         <span className="text-muted">Opponent formation</span>
-        <input
+        <TextInput
           list="formations"
           value={form.opponent_formation ?? ''}
           onChange={(e) => set('opponent_formation', e.target.value)}

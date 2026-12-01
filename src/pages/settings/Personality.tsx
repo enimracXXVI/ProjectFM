@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -123,7 +124,7 @@ export function PersonalitySettings() {
         <ul className="grid max-w-xl gap-1">
           {form.feet.map((r, i) => (
             <li key={i} className="flex items-center gap-1">
-              <input
+              <TextInput
                 aria-label={`Foot word ${i + 1}`}
                 value={r.w}
                 onChange={(e) =>
@@ -136,7 +137,7 @@ export function PersonalitySettings() {
               />
               <label className="flex shrink-0 items-center gap-1 text-xs text-muted">
                 from
-                <input
+                <TextInput
                   aria-label={`${r.w} starts at`}
                   inputMode="numeric"
                   value={r.min}
@@ -208,7 +209,7 @@ export function PersonalitySettings() {
               {openRule === i && (
                 <div className="border-t border-border p-2">
                   <div className="mb-2 flex items-center gap-1">
-                    <input
+                    <TextInput
                       aria-label={`Personality ${i + 1}`}
                       value={r.name}
                       onChange={(e) => setRule(i, { name: e.target.value })}
@@ -229,7 +230,7 @@ export function PersonalitySettings() {
                     {PERSONALITY_COLUMNS.map((c, k) => (
                       <label key={c} className="grid gap-0.5 text-[11px] text-muted">
                         <span className="truncate">{COLUMN_LABELS[c]}</span>
-                        <input
+                        <TextInput
                           aria-label={`${r.name} ${COLUMN_LABELS[c]}`}
                           value={r.ranges[k] ?? ''}
                           placeholder="any"
@@ -255,7 +256,7 @@ export function PersonalitySettings() {
                       <option value="allExcept">Beats all except</option>
                       <option value="only">Beats only</option>
                     </select>
-                    <input
+                    <TextInput
                       aria-label={`${r.name} overlap names`}
                       value={r.list}
                       placeholder={r.mode === 'allExcept' ? 'none (beats every other)' : 'none'}

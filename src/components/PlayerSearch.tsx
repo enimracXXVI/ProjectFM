@@ -1,3 +1,4 @@
+import { TextInput } from './TextInput'
 import { clsx } from 'clsx'
 import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -42,7 +43,7 @@ export function PlayerSearch<T extends SearchItem>({
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
         aria-hidden
       />
-      <input
+      <TextInput
         type="search"
         role="combobox"
         aria-expanded={matches.length > 0}

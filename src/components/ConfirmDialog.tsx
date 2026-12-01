@@ -1,3 +1,4 @@
+import { TextInput } from './TextInput'
 import { AlertTriangle } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ConfirmContext, type Ask, type ConfirmOptions } from './confirm'
@@ -66,7 +67,7 @@ function Dialog({ options, onClose }: { options: ConfirmOptions; onClose: (ok: b
             <span>
               Type <strong className="break-all">{options.typeToConfirm}</strong> to confirm
             </span>
-            <input
+            <TextInput
               autoFocus
               value={typed}
               onChange={(e) => setTyped(e.target.value)}

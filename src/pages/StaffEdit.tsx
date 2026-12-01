@@ -1,3 +1,4 @@
+import { TextInput } from '../components/TextInput'
 import { NotesPanel } from '../components/NotesPanel'
 import { CopyName } from '../components/CopyName'
 import { TEXT, useUrlState } from '../lib/urlState'
@@ -266,7 +267,7 @@ function StaffForm({ existing }: { existing: StaffRow | null }) {
             <ul className="grid gap-2">
               {form.knowledge.map((k, i) => (
                 <li key={i} className="flex items-center gap-2">
-                  <input
+                  <TextInput
                     aria-label="Nation"
                     list="countries"
                     placeholder="Nation"

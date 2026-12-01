@@ -1,3 +1,4 @@
+import { SearchInput, TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -177,13 +178,11 @@ export function WorldStaff() {
             ]}
           />
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <input
-              type="search"
+            <SearchInput
               placeholder="Search name or club"
               aria-label="Search name or club"
               value={qInput}
-              onChange={(e) => (setQInput(e.target.value), setLimit(PAGE))}
-              onBlur={() => setParam({ q: qInput.trim() || null })}
+              onSearch={(v) => (setQInput(v), setLimit(PAGE), setParam({ q: v.trim() || null }))}
               className={`${input} flex-1 sm:max-w-xs`}
             />
             <select
@@ -214,7 +213,7 @@ export function WorldStaff() {
               <option value="free">Free agents only</option>
               <option value="employed">Employed only</option>
             </select>
-            <input
+            <TextInput
               type="number"
               inputMode="numeric"
               min={16}

@@ -1,3 +1,4 @@
+import { TextInput } from './TextInput'
 import { clsx } from 'clsx'
 import type { ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
 
@@ -9,7 +10,7 @@ export function Field({
   return (
     <label className={clsx('grid gap-1 text-sm', className)}>
       <span className="text-muted">{label}</span>
-      <input
+      <TextInput
         {...props}
         className="min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-3 text-base text-text placeholder:text-muted/60 md:text-sm"
       />

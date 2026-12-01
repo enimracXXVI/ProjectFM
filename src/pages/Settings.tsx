@@ -1,3 +1,4 @@
+import { SearchInput } from '../components/TextInput'
 import { ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -37,12 +38,11 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
+        <SearchInput
           placeholder="Find a setting"
           aria-label="Find a setting"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onSearch={setQuery}
           className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base sm:max-w-xs md:text-sm"
         />
         <Link to="/settings/guide" className="text-sm font-semibold text-accent">

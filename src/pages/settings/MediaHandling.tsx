@@ -1,3 +1,4 @@
+import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { SettingsShell } from '../../components/SettingsShell'
@@ -139,7 +140,7 @@ export function MediaHandlingSettings() {
           {keys.map((k) => (
             <li key={k} className="flex items-center justify-between gap-3">
               <span className="min-w-0 text-sm">{MEDIA_THRESHOLD_TEXT[k]}</span>
-              <input
+              <TextInput
                 aria-label={MEDIA_THRESHOLD_TEXT[k]}
                 inputMode="numeric"
                 value={form[k]}
