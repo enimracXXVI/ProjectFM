@@ -118,6 +118,7 @@ export function Import() {
           summary={save.summary}
           world={save.world}
           stats={save.stats}
+          history={save.history}
           reader={save.reader}
           statsPlayers={save.statsPlayers}
           staffWorld={save.staffWorld}

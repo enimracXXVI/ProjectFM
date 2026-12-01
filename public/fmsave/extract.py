@@ -129,7 +129,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 28
+READER_VERSION = 29
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -994,7 +994,11 @@ _WORLD_STAT_KINDS = ("overall", "league", "cup", "continental")
 _WORLD_STAT_SKIP = {
     "player_uid", "player_name", "kind", "team_id", "club_uid", "club_name",
     "club_short_name", "team_slot", "minutes_since_last_goal",
+    # Archived seasons (fmsave's player season history)
+    "season_year", "competition_reference",
 }
+# Archived seasons read from the save's history: the most recent ones only
+_HISTORY_YEARS = 3
 
 
 def _world_stats(save, rows):
@@ -1029,10 +1033,42 @@ def _world_stats(save, rows):
             acc[key][i] = rating
         else:
             acc[key] = vals
+    # Archived seasons may hold only the competition kinds: all competitions is their sum
+    overall = _WORLD_STAT_KINDS.index("overall")
+    if not any(k == overall for _, k in acc):
+        ri, ai = names.index("rated_appearances"), names.index("average_rating")
+        for (uid, k), vals in list(acc.items()):
+            cur = acc.get((uid, overall))
+            if cur is None:
+                acc[(uid, overall)] = list(vals)
+                continue
+            ra, rb = cur[ri], vals[ri]
+            rating = (cur[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
+            acc[(uid, overall)] = [a + b for a, b in zip(cur, vals)]
+            acc[(uid, overall)][ai] = rating
     out = []
     for (uid, k), vals in acc.items():
         out.append([uid, k, *[round(v, 2) if isinstance(v, float) else v for v in vals]])
     return {"kinds": list(_WORLD_STAT_KINDS), "fields": names, "rows": out}
+
+
+def _world_history(save, club_uid):
+    """Archived season stats (the save's player history), one World stats table per year, for
+    the most recent years. The year's meaning (start or end of the season) is not confirmed,
+    so the most recent year of the user's own players is given too: the app lines it up with
+    the season just finished."""
+    rows = list(save.player_season_history())
+    if not rows:
+        return None
+    years = sorted({r.season_year for r in rows if r.season_year}, reverse=True)[:_HISTORY_YEARS]
+    mine = [r.season_year for r in rows
+            if getattr(r, "club_uid", None) == club_uid and r.minutes and r.season_year]
+    out = {}
+    for y in years:
+        table = _world_stats(save, [r for r in rows if r.season_year == y])
+        if table:
+            out[str(y)] = table
+    return {"years": out, "latestMine": max(mine) if mine else None}
 
 
 def _loan_info(c, club_uid):
@@ -1165,6 +1201,11 @@ def extract(path):
         except Exception as e:  # a bonus: never lose the import over it
             out["worldStats"] = None
             out["worldStatsError"] = str(e)
+        try:
+            out["worldHistory"] = _world_history(save, club_uid)
+        except Exception as e:  # FM27's history layout is not confirmed: never lose the import
+            out["worldHistory"] = None
+            out["worldHistoryError"] = str(e)
         for st in season_stats:
             uid = uid_to_unique.get(st.player_uid)
             # This season's rows for your players at your club (not earlier clubs)

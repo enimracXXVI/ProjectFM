@@ -10,11 +10,19 @@ export interface ReadSaveResult {
   /** Gzipped season stats of every player, and how many players have stats. */
   stats: Blob | null
   statsPlayers: number
+  /** Archived seasons from the save's history (year as the save keeps it), gzipped. */
+  history: SaveHistory | null
   /** Gzipped world staff file (every staff profile), and how many people are in it. */
   staffWorld: Blob | null
   staffCount: number
   /** The fmsave version that read the save, and why the newest was not used (if so). */
   reader: { version: string; latestError?: string; latestVersion?: string }
+}
+
+export interface SaveHistory {
+  /** The most recent year the user's own players have archived stats in. */
+  latestMine: number | null
+  years: { year: number; blob: Blob; players: number }[]
 }
 
 type ReaderCopy = 'latest' | 'known-good'
@@ -46,6 +54,7 @@ function runReader(
           world: e.data.world!,
           stats: e.data.stats ?? null,
           statsPlayers: e.data.statsPlayers ?? 0,
+          history: e.data.history ?? null,
           staffWorld: e.data.staffWorld ?? null,
           staffCount: e.data.staffCount ?? 0,
           readerVersion: e.data.readerVersion ?? '?',

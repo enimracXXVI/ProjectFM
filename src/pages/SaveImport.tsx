@@ -20,6 +20,7 @@ import { useCareer, useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { uploadSeasonStats, uploadWorld, uploadWorldStaff } from '../world/storage'
 import type { ReadSaveResult } from '../import/readSave'
+import { storeHistory } from '../world/history'
 
 const sameClub = (a: string, b: string) =>
   a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase())
@@ -34,6 +35,7 @@ export function SaveImport({
   world,
   stats,
   statsPlayers,
+  history,
   staffWorld,
   staffCount,
   reader,
@@ -47,6 +49,8 @@ export function SaveImport({
   /** Every player's season stats (gzipped), stored per season. */
   stats: Blob | null
   statsPlayers: number
+  /** Archived seasons from the save's history, to fill past seasons' stats. */
+  history?: ReadSaveResult['history']
   /** Every staff profile in the save (gzipped), for World Staff. */
   staffWorld: Blob | null
   staffCount: number
@@ -83,6 +87,8 @@ export function SaveImport({
         await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
         await qc.invalidateQueries({ queryKey: ['seasonStats', target.id, season] })
       }
+      const past = await storeHistory(target, season, history ?? null, data.worldHistoryError)
+      if (past.stored.length) await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
       let competitions = 0
       if (data.competitions) {
         await uploadCompetitions(target.id, { version: 1, ...data.competitions })
@@ -101,7 +107,7 @@ export function SaveImport({
               : String(e)
         }
       }
-      return { ...result, competitions, tactics }
+      return { ...result, competitions, tactics, past }
     },
     onSuccess: () => qc.invalidateQueries(),
   })
@@ -205,6 +211,11 @@ export function SaveImport({
                 : `Save reader: fmsave ${reader.version} · ProjectFM reader ${data.reader ?? '?'}`}
             </li>
           )}
+          <li className={r.past.note ? 'text-amber-300' : 'text-muted'}>
+            {r.past.stored.length
+              ? `Past seasons from the save's history: ${r.past.stored.map((x) => `${seasonText(x.season)} (${x.players.toLocaleString()} players)`).join(', ')}`
+              : `Past seasons from the save's history: none stored${r.past.note ? ` (${r.past.note})` : ''}`}
+          </li>
           <li className={statsPlayers ? '' : 'text-amber-300'}>
             {statsPlayers
               ? `Season stats: ${statsPlayers.toLocaleString()} players`

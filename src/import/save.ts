@@ -26,7 +26,7 @@ import {
 export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 28
+export const READER_VERSION = 29
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */
@@ -40,6 +40,9 @@ export interface SaveData {
   /** Every player's season stats (reader 19; removed once read). */
   worldStats?: SeasonStatsFile | null
   worldStatsError?: string
+  /** Archived seasons from the save's player history (reader 29; removed once read). */
+  worldHistory?: { years: Record<string, SeasonStatsFile>; latestMine: number | null } | null
+  worldHistoryError?: string
   /** Every staff profile in the save (reader 28; removed once read, stored as its own file). */
   worldStaff?: WorldStaffFile | null
   worldStaffError?: string

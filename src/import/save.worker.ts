@@ -113,6 +113,20 @@ self.onmessage = async (
     const stats = data.worldStats ? await gzip(data.worldStats) : null
     const statsPlayers = data.worldStats ? new Set(data.worldStats.rows.map((r) => r[0])).size : 0
     delete data.worldStats
+    // Archived seasons from the save's history: one stats file each
+    const history = data.worldHistory
+      ? {
+          latestMine: data.worldHistory.latestMine,
+          years: await Promise.all(
+            Object.entries(data.worldHistory.years).map(async ([year, table]) => ({
+              year: Number(year),
+              blob: await gzip(table),
+              players: new Set(table.rows.map((r) => r[0])).size,
+            })),
+          ),
+        }
+      : null
+    delete data.worldHistory
     // Every staff profile: its own file too
     const staffWorld = data.worldStaff ? await gzip(data.worldStaff) : null
     const staffCount = data.worldStaff?.rows.length ?? 0
@@ -125,6 +139,7 @@ self.onmessage = async (
       world,
       stats,
       statsPlayers,
+      history,
       staffWorld,
       staffCount,
       readerVersion,
