@@ -26,7 +26,7 @@ import {
 export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 31
+export const READER_VERSION = 32
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */
@@ -47,6 +47,10 @@ export interface SaveData {
     /** Per FM history year: players with minutes, and how many of them are the user's. */
     about?: Record<string, { players: number; mine: number }>
   } | null
+  /** Stats lines of leagues not in their new season yet, filed under the season just
+   * finished (reader 32). */
+  statsSplit?: { lastSeasonYear: number; lastSeasonRows: number; thisSeasonRows: number }
+  statsSplitError?: string
   /** Seconds each part of the reading took (reader 30). */
   timings?: Record<string, number>
   worldHistoryError?: string

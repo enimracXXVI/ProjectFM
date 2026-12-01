@@ -1,6 +1,7 @@
 /**
  * Pizza charts: a player's percentile in each figure of a stat profile, against the players
- * who play the profile's positions with enough minutes (optionally only his league).
+ * who play the profile's positions with enough minutes (optionally only his league), not
+ * counting players whose minutes were mostly for a reserve or youth team.
  * Players outside that pool (another position, few minutes) are still measured against it.
  */
 import { fitsProfile, type StatProfile } from './profiles'
@@ -93,6 +94,7 @@ export function pizzaParts(
     (p) =>
       fitsProfile(profile, p.positions) &&
       (stats.get(p.id)?.minutes ?? 0) >= minMinutes &&
+      !mostlyReserve(stats.get(p.id)) &&
       (league === null || p.league === league),
   )
   const sorted = profile.metrics.map((mt) =>
@@ -115,6 +117,11 @@ export function pizzaParts(
     )
   }
   return { parts, poolSize: pool.length }
+}
+
+/** Most of his minutes were for a reserve or youth team (reader 32 counts them). */
+export function mostlyReserve(s: PlayerStats | undefined): boolean {
+  return !!s?.minutes && (s.reserve_minutes ?? 0) > s.minutes / 2
 }
 
 /** Average of the known percentiles (0–100), null when none. */

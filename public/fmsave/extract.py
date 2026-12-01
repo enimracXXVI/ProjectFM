@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 31
+READER_VERSION = 32
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -462,7 +462,7 @@ def _leagues_from_history(save, groups, nation):
     return out
 
 
-def _dump(save, club_uid, club_name, extras, loaned_out=frozenset()):
+def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=None):
     """Every player in the same shape as a ProjectFM Reader dump.json (players only).
 
     Nations are FM database ids (`natDb`); the app turns them into names.
@@ -519,7 +519,10 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset()):
             "pa": p.ability.potential if p.ability else None,
             "height": p.height_cm or None,
             "posArr": [_POSITION.get(x, x) for x in (*p.natural_positions, *p.accomplished_positions)],
-            "teamType": p.team_slot or 0,
+            # The team he plays for: as FM registers him, or (another club's player FM gives
+            # no team) the reserve or youth team most of his minutes were for
+            "teamType": p.team_slot or (
+                (reserve_of or {}).get(p.uid, 0) if p.club_uid != club_uid else 0),
             "footLeft": p.left_foot,
             "footRight": p.right_foot,
             "condition": p.raw_condition,
@@ -1102,6 +1105,9 @@ def _world_stats(save, rows):
         return None
     names = [f.name for f in fields(rows[0]) if f.name not in _WORLD_STAT_SKIP
              and f.name not in set(getattr(type(rows[0]), "COMPUTED_FIELDS", ()) or ())]
+    # Minutes for a club's reserve or youth team (team slot 1+), so the app can tell
+    # stats from youth games apart from first-team ones
+    names = [n for n in names if n != "reserve_minutes"] + ["reserve_minutes"]
     unique = {p.uid: _pid(p) for p in save.players()}
     acc = {}
     for r in rows:
@@ -1112,7 +1118,8 @@ def _world_stats(save, rows):
         if uid is None or not r.minutes:
             continue
         key = (uid, _WORLD_STAT_KINDS.index(kind))
-        vals = [getattr(r, n, None) for n in names]
+        vals = [getattr(r, n, None) for n in names[:-1]]
+        vals.append(r.minutes if (getattr(r, "team_slot", 0) or 0) > 0 else 0)
         vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
         if key in acc:
             old = acc[key]
@@ -1142,7 +1149,7 @@ def _world_stats(save, rows):
     return {"kinds": list(_WORLD_STAT_KINDS), "fields": names, "rows": out}
 
 
-def _world_history(save, club_uid):
+def _world_history(save, club_uid, last_season_rows=()):
     """Archived season stats (the save's player history), one World stats table per year, for
     the most recent years. The year's meaning (start or end of the season) is not confirmed,
     so the most recent year of the user's own players is given too: the app lines it up with
@@ -1154,8 +1161,17 @@ def _world_history(save, club_uid):
     mine = [r.season_year for r in rows
             if getattr(r, "club_uid", None) == club_uid and r.minutes and r.season_year]
     out, about = {}, {}
+    counts = {}
+    for r in rows:
+        if r.season_year:
+            counts[r.season_year] = counts.get(r.season_year, 0) + 1
+    last = max(counts, key=counts.get) if counts else None
     for y in years:
         year_rows = [r for r in rows if r.season_year == y]
+        # The season just finished also holds the "this season" stats of teams whose league
+        # has not moved them into the history yet
+        if y == last:
+            year_rows += list(last_season_rows)
         table = _world_stats(save, year_rows)
         if table:
             out[str(y)] = table
@@ -1303,14 +1319,45 @@ def extract(path):
             season_stats = []
             out["statsError"] = str(e)
         mark("season stats")
+        # FM moves a league's stats into the players' history when that league's new season
+        # starts, league by league. Until then a team's "this season" stats are still the
+        # season just finished. A team with no history line for the season just finished has
+        # not moved on yet: its current stats belong to that season, not the new one
+        last_season_rows = []
         try:
-            out["worldStats"] = _world_stats(save, season_stats)
+            history = list(save.player_season_history())
+            counts = {}
+            for r in history:
+                if r.season_year:
+                    counts[r.season_year] = counts.get(r.season_year, 0) + 1
+            if counts:
+                last = max(counts, key=counts.get)
+                moved_on = {r.team_id for r in history
+                            if r.season_year == last and r.team_id is not None}
+                if moved_on:
+                    last_season_rows = [r for r in season_stats
+                                        if r.team_id is not None and r.team_id not in moved_on]
+                    keep = set(map(id, last_season_rows))
+                    season_stats_now = [r for r in season_stats if id(r) not in keep]
+                    out["statsSplit"] = {"lastSeasonYear": last,
+                                         "lastSeasonRows": len(last_season_rows),
+                                         "thisSeasonRows": len(season_stats_now)}
+                    season_stats_world = season_stats_now
+                else:
+                    season_stats_world = season_stats
+            else:
+                season_stats_world = season_stats
+        except Exception as e:
+            season_stats_world = season_stats
+            out["statsSplitError"] = str(e)
+        try:
+            out["worldStats"] = _world_stats(save, season_stats_world)
         except Exception as e:  # a bonus: never lose the import over it
             out["worldStats"] = None
             out["worldStatsError"] = str(e)
         mark("world stats")
         try:
-            out["worldHistory"] = _world_history(save, club_uid)
+            out["worldHistory"] = _world_history(save, club_uid, last_season_rows)
         except Exception as e:  # FM27's history layout is not confirmed: never lose the import
             out["worldHistory"] = None
             out["worldHistoryError"] = str(e)
@@ -1323,7 +1370,32 @@ def extract(path):
             row["uniqueId"] = uid
             out["stats"].append(row)
         mark("past seasons")
-        out["dump"] = _dump(save, club_uid, clubs[0].club_name, extras, frozenset(loaned_out))
+        # Players who played most of their minutes (this season, else the season just
+        # finished) for a reserve or youth team: that team's slot
+        reserve_of = {}
+        try:
+            for rows in (season_stats_world, last_season_rows):
+                mins, res = {}, {}
+                # All competitions where the save has that line, else the league's
+                kinds = {_plain(r.kind) for r in rows}
+                kind = "overall" if "overall" in kinds else "league"
+                for r in rows:
+                    if _plain(r.kind) != kind or not r.minutes:
+                        continue
+                    mins[r.player_uid] = mins.get(r.player_uid, 0) + r.minutes
+                    slot = getattr(r, "team_slot", 0) or 0
+                    if slot > 0:
+                        best = res.get(r.player_uid, (0, slot))
+                        res[r.player_uid] = (best[0] + r.minutes, slot)
+                for uid, total in mins.items():
+                    if uid in reserve_of:
+                        continue
+                    got = res.get(uid)
+                    reserve_of[uid] = got[1] if got and got[0] > total / 2 else 0
+        except Exception:
+            reserve_of = {}
+        out["dump"] = _dump(save, club_uid, clubs[0].club_name, extras, frozenset(loaned_out),
+                            reserve_of)
         mark("world players and leagues")
         try:
             out["tactics"] = _tactics(save, club_uid)

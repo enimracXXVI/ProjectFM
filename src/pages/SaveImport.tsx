@@ -261,6 +261,13 @@ export function SaveImport({
               `Past seasons from the save's history: none stored${r.past.note ? ` (${r.past.note})` : ''}`
             )}
           </li>
+          {data.statsSplit && data.statsSplit.lastSeasonRows > 0 && (
+            <li className="text-muted">
+              Leagues not in their new season yet: {data.statsSplit.lastSeasonRows.toLocaleString()}{' '}
+              stats lines still from the season just finished, stored with{' '}
+              {seasonText(data.statsSplit.lastSeasonYear)} (not with this season)
+            </li>
+          )}
           <li className="text-muted">
             Time: reading{' '}
             {Object.entries(data.timings ?? {})

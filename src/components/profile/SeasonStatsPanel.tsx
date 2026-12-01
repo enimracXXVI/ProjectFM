@@ -5,7 +5,13 @@ import { scoreTextColor } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import { scoreColor } from '../../lib/roleFit'
 import { fitsProfile, profileScores } from '../../world/profiles'
-import { pizzaParts, pizzaScore, pizzaSlices, type PoolPlayer } from '../../world/pizza'
+import {
+  mostlyReserve,
+  pizzaParts,
+  pizzaScore,
+  pizzaSlices,
+  type PoolPlayer,
+} from '../../world/pizza'
 import { PizzaChart } from '../PizzaChart'
 import { ProfileSelect } from '../ProfileSelect'
 import { useCurrentCareer } from '../../lib/career'
@@ -155,6 +161,13 @@ export function SeasonStatsPanel({
         <p className="text-sm text-muted">No minutes in these competitions this season.</p>
       ) : (
         <>
+          {mostlyReserve(s) && (
+            <p className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
+              Most of these minutes ({Math.round(((s.reserve_minutes ?? 0) / s.minutes) * 100)}%)
+              were for a reserve or youth team, so they are not compared with first-team players in
+              the pizzas.
+            </p>
+          )}
           {/* Jump to a box */}
           <nav className="flex flex-wrap gap-1.5" aria-label="Stat boxes">
             {groups.map((g) => (
