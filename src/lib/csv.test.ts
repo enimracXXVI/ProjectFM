@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { toCsv } from './csv'
 
 describe('toCsv', () => {
+  it('quotes text with commas, whatever the separator', () => {
+    expect(toCsv(['Positions'], [['AM (RL), ST (C)']], { separator: ',', decimal: '.' })).toBe(
+      'Positions\r\n"AM (RL), ST (C)"',
+    )
+    expect(toCsv(['Positions'], [['AM (RL), ST (C)']], { separator: ';', decimal: ',' })).toBe(
+      'Positions\r\n"AM (RL), ST (C)"',
+    )
+  })
   it('uses the separator and decimal mark, quoting where needed', () => {
     expect(
       toCsv(

@@ -361,7 +361,7 @@ export function CsvSettingsPage() {
   return (
     <SettingsShell
       title="CSV export"
-      subtitle="How exported CSV files are written, so Excel opens them in columns. Excel set to Italian, German, French… uses ; and a decimal comma; set to English, a comma and a decimal point."
+      subtitle="How exported CSV files are written, so Excel opens them in columns. Excel uses the list separator of Windows' region settings: with English settings a comma and a decimal point (the default); with Italian, German, French… settings ; and a decimal comma. If Excel shows everything in one column, switch."
       dirty={JSON.stringify(form) !== prev}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
@@ -378,8 +378,8 @@ export function CsvSettingsPage() {
               onChange={(e) => setForm({ ...form, separator: e.target.value })}
               className={select}
             >
-              <option value=";">; (semicolon)</option>
               <option value=",">, (comma)</option>
+              <option value=";">; (semicolon)</option>
               <option value={'\t'}>Tab</option>
             </select>
           </label>
@@ -390,8 +390,8 @@ export function CsvSettingsPage() {
               onChange={(e) => setForm({ ...form, decimal: e.target.value })}
               className={select}
             >
-              <option value=",">, (1,25)</option>
               <option value=".">. (1.25)</option>
+              <option value=",">, (1,25)</option>
             </select>
           </label>
         </div>

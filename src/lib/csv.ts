@@ -1,23 +1,26 @@
 /** CSV for Excel: separator and decimal mark from Settings > CSV export, UTF-8 with a BOM. */
 export interface CsvSettings {
-  /** Between fields: ";" for Excel set to Italian, German…; "," for English. */
+  /** Between fields: "," for Excel with English list settings, ";" for Italian, German…. */
   separator: string
   /** Decimal mark in numbers: "," or ".". */
   decimal: string
 }
 
-export const DEFAULT_CSV: CsvSettings = { separator: ';', decimal: ',' }
+export const DEFAULT_CSV: CsvSettings = { separator: ',', decimal: '.' }
 
 type Cell = string | number | null | undefined
 
 export function toCsv(header: string[], rows: Cell[][], opts: CsvSettings): string {
   const cell = (v: Cell): string => {
     if (v === null || v === undefined) return ''
-    const text =
-      typeof v === 'number'
-        ? (Number.isInteger(v) ? String(v) : v.toFixed(2)).replace('.', opts.decimal)
-        : v
-    return /["\n\r]/.test(text) || text.includes(opts.separator)
+    if (typeof v === 'number') {
+      const n = (Number.isInteger(v) ? String(v) : v.toFixed(2)).replace('.', opts.decimal)
+      return n.includes(opts.separator) ? `"${n}"` : n
+    }
+    const text = v
+    // Quoted whenever it holds any separator Excel might use ("AM (RL), ST (C)"), so it stays
+    // one field whatever Excel's list setting is
+    return /[",;\t\n\r]/.test(text) || text.includes(opts.separator)
       ? `"${text.replace(/"/g, '""')}"`
       : text
   }

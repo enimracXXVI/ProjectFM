@@ -146,7 +146,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'CSV export',
         hint: 'Separator and decimal mark for Excel',
         about:
-          'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (Italian Excel: ; and a decimal comma).',
+          'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (default: comma and decimal point).',
       },
       {
         to: '/settings/pizza',
