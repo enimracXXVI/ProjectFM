@@ -1237,12 +1237,12 @@ def _future_moves(c, today):
 
 def extract(path):
     # Seconds each part of the reading took (shown in the import result)
-    timings, last = {}, [time.perf_counter()]
+    timings, clock = {}, [time.perf_counter()]
 
     def mark(name):
         now = time.perf_counter()
-        timings[name] = round(now - last[0], 1)
-        last[0] = now
+        timings[name] = round(now - clock[0], 1)
+        clock[0] = now
 
     with fmsave.open(path) as save:
         # First, so the contract records are noted the one time fmsave reads them
@@ -1340,15 +1340,15 @@ def extract(path):
                 if r.season_year:
                     counts[r.season_year] = counts.get(r.season_year, 0) + 1
             if counts:
-                last = max(counts, key=counts.get)
+                finished = max(counts, key=counts.get)
                 moved_on = {r.team_id for r in history
-                            if r.season_year == last and r.team_id is not None}
+                            if r.season_year == finished and r.team_id is not None}
                 if moved_on:
                     last_season_rows = [r for r in season_stats
                                         if r.team_id is not None and r.team_id not in moved_on]
                     keep = set(map(id, last_season_rows))
                     season_stats_now = [r for r in season_stats if id(r) not in keep]
-                    out["statsSplit"] = {"lastSeasonYear": last,
+                    out["statsSplit"] = {"lastSeasonYear": finished,
                                          "lastSeasonRows": len(last_season_rows),
                                          "thisSeasonRows": len(season_stats_now)}
                     season_stats_world = season_stats_now
