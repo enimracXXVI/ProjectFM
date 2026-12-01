@@ -196,31 +196,47 @@ export function SeasonSettings() {
 
 /** Squad's Position sort: the order of FM's positions. */
 export function PositionOrderSettings() {
-  const { positionOrder } = useConfig()
-  const { save, reset } = useSaveConfig('positionOrder')
+  const { positionOrder, playingTimeOrder } = useConfig()
+  const posSave = useSaveConfig('positionOrder')
+  const ptSave = useSaveConfig('playingTimeOrder')
   const stored = positionOrder.join(', ')
+  const storedPt = playingTimeOrder.join('\n')
   const [value, setValue] = useState(stored)
-  const [prev, setPrev] = useState(stored)
-  if (prev !== stored) {
-    setPrev(stored)
+  const [pt, setPt] = useState(storedPt)
+  const [prev, setPrev] = useState(`${stored}|${storedPt}`)
+  if (prev !== `${stored}|${storedPt}`) {
+    setPrev(`${stored}|${storedPt}`)
     setValue(stored)
+    setPt(storedPt)
   }
   const list = value
     .split(/[,\s]+/)
     .map((v) => v.trim().toUpperCase())
     .filter(Boolean)
+  const ptList = pt
+    .split('\n')
+    .map((v) => v.trim())
+    .filter(Boolean)
+  const posDirty = list.length > 0 && list.join(', ') !== stored
+  const ptDirty = ptList.length > 0 && ptList.join('\n') !== storedPt
   return (
     <SettingsShell
-      title="Position order"
-      subtitle="How Squad sorts by Position."
-      dirty={list.length > 0 && list.join(', ') !== stored}
-      saving={save.isPending || reset.isPending}
-      saved={save.isSuccess}
-      error={save.error ?? reset.error}
-      onSave={() => list.length && save.mutate(list)}
-      onReset={() => reset.mutate()}
+      title="Sort orders"
+      subtitle="How Squad sorts by Position and by Playing Time."
+      dirty={posDirty || ptDirty}
+      saving={posSave.save.isPending || ptSave.save.isPending || posSave.reset.isPending}
+      saved={posSave.save.isSuccess || ptSave.save.isSuccess}
+      error={posSave.save.error ?? ptSave.save.error ?? posSave.reset.error ?? ptSave.reset.error}
+      onSave={() => {
+        if (posDirty) posSave.save.mutate(list)
+        if (ptDirty) ptSave.save.mutate(ptList)
+      }}
+      onReset={() => {
+        posSave.reset.mutate()
+        ptSave.reset.mutate()
+      }}
     >
-      <SettingsSection id="squad/position-order" title="Order">
+      <SettingsSection id="squad/position-order" title="Positions" className="mb-4">
         <label className="grid gap-1 text-sm">
           <span className="text-muted">
             FM positions, first to last, separated by commas (GK, SW, DR, DC, DL, WBR, DM, WBL, MR,
@@ -232,6 +248,20 @@ export function PositionOrderSettings() {
             value={value}
             rows={3}
             onChange={(e) => setValue(e.target.value)}
+            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base md:text-sm"
+          />
+        </label>
+      </SettingsSection>
+      <SettingsSection id="squad/playing-time-order" title="Playing Time">
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted">
+            FM&apos;s squad statuses, highest first, one per line, written as the Contract view
+            shows them. Statuses not in the list sort last.
+          </span>
+          <textarea
+            value={pt}
+            rows={10}
+            onChange={(e) => setPt(e.target.value)}
             className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base md:text-sm"
           />
         </label>

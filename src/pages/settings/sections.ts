@@ -194,8 +194,8 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
       {
         to: '/settings/position-order',
-        label: 'Position order',
-        hint: 'How Squad sorts by Position (GK, DR, DC, DL…)',
+        label: 'Sort orders',
+        hint: 'How Squad sorts by Position (GK, DR, DC, DL…) and Playing Time',
         about:
           'The order of FM’s positions when Squad sorts by Position. Each player sorts under his best-rated position; on a tie, the one earlier in the list.',
       },

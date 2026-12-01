@@ -158,6 +158,8 @@ export interface AppConfig {
   bestXiBaseline: number
   /** Squad's Position sort: FM position codes, first to last. */
   positionOrder: string[]
+  /** Squad's Playing Time sort: FM's squad statuses, highest first. */
+  playingTimeOrder: string[]
   /** Month (1–12) a new season starts: a save dated on or after it is the next season. */
   seasonStartMonth: number
   /** Tactic briefing: a player's fit for his roles below this is flagged (0–100). */
@@ -248,6 +250,27 @@ export const DEFAULT_CONFIG: AppConfig = {
   // Confirmed by the user: a save dated 1 July 2027 is the start of 2027/28
   seasonStartMonth: 7,
   positionOrder: DEFAULT_POSITION_ORDER,
+  // fmsave's squad status codes, the goalkeeper statuses beside their outfield level (?)
+  playingTimeOrder: [
+    'Star Player',
+    'Important Player',
+    'First Choice Goalkeeper',
+    'Regular Starter',
+    'Cup Goalkeeper',
+    'Domestic Cup Goalkeeper',
+    'Continental Cup Goalkeeper',
+    'Squad Player',
+    'Impact Sub',
+    'Backup',
+    'Fringe Player',
+    'Emergency Backup',
+    'Goalkeeper Emergency Backup',
+    'B Team Regular',
+    'Breakthrough Prospect',
+    'Future Prospect',
+    'Youngster',
+    'Surplus To Requirements',
+  ],
   positionMin: 15,
   roleColors: DEFAULT_ROLE_COLORS,
   loanColors: DEFAULT_LOAN_COLORS,
@@ -363,6 +386,9 @@ export function mergeConfig(stored: Stored): AppConfig {
     positionOrder: stored.positionOrder?.length
       ? stored.positionOrder
       : DEFAULT_CONFIG.positionOrder,
+    playingTimeOrder: stored.playingTimeOrder?.length
+      ? stored.playingTimeOrder
+      : DEFAULT_CONFIG.playingTimeOrder,
     positionMin: stored.positionMin ?? DEFAULT_CONFIG.positionMin,
     roleColors: { ...DEFAULT_CONFIG.roleColors, ...stored.roleColors },
     loanColors: { ...DEFAULT_CONFIG.loanColors, ...stored.loanColors },

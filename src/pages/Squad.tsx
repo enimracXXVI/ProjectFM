@@ -41,6 +41,8 @@ import { focusesForPlayer, focusesForRole, type TrainingFocus } from '../trainin
 import { KEY_TEXT, PREFERRED_TEXT } from '../lib/roleMarks'
 import { setPlayerExtra } from '../data/api'
 import { positionRank } from '../lib/positionOrder'
+import { footLevel } from '../lib/profile'
+import { valueOf } from '../lib/valueWord'
 import { useAddClick } from '../lib/addClick'
 import { canPlay } from '../tactics/analysis'
 import type { PositionCode } from '../tactics/types'
@@ -84,6 +86,8 @@ const HIDDEN_COLS: typeof PROFILE_COLS = [
 
 // Shown as stored text, sorted highest first
 const STAR_KEYS = new Set(['ca', 'pa'])
+// Profile columns sorted highest first on the first click
+const HIGH_FIRST = new Set([...STAR_KEYS, 'left_foot', 'right_foot', 'height_cm'])
 
 const PROFILE_KEYS = new Set([...PROFILE_COLS, ...HIDDEN_COLS].map((c) => c.key))
 
@@ -181,7 +185,20 @@ export function Squad() {
     )
     const value = (p: PlayerRow, col: string): string | number | null => {
       if (col === 'name') return p.name
-      if (col.startsWith('x:')) return sortValue(p.extra[col.slice(2)])
+      if (col.startsWith('x:')) {
+        const text = p.extra[col.slice(2)]
+        // Playing Time in FM's order (Settings > Position order), highest first
+        if (col === 'x:Playing Time' && text) {
+          const i = config.playingTimeOrder.findIndex((w) => w.toLowerCase() === text.toLowerCase())
+          return i < 0 ? 0 : config.playingTimeOrder.length - i
+        }
+        return sortValue(text) ?? (text?.trim() || null)
+      }
+      if (col === 'left_foot' || col === 'right_foot') {
+        const f = footLevel(p[col], config.footWords, config.footMins)
+        const n = valueOf(p[col] ?? '')
+        return n !== null && n > 0 ? n : f ? (config.footMins[f.level - 1] ?? f.level) : null
+      }
       if (col === 'r:sel') return fits.get(p.id)?.sel ?? null
       if (col === 'r:ip') return fits.get(p.id)?.ip?.score ?? null
       if (col === 'r:oop') return fits.get(p.id)?.oop?.score ?? null
@@ -216,6 +233,9 @@ export function Squad() {
     sorts,
     pos,
     config.positionMin,
+    config.playingTimeOrder,
+    config.footWords,
+    config.footMins,
     view,
     role,
     fits,
@@ -250,7 +270,8 @@ export function Squad() {
   )
 
   // Attributes read best highest-first; text/profile columns lowest-first
-  const firstAsc = (col: string) => col === 'name' || (PROFILE_KEYS.has(col) && !STAR_KEYS.has(col))
+  const firstAsc = (col: string) =>
+    col === 'name' || (PROFILE_KEYS.has(col) && !HIGH_FIRST.has(col))
   const toggleSort = (col: string, shift = false) =>
     setSorts(
       pick(
@@ -353,6 +374,22 @@ export function Squad() {
                 </button>
               )
             })}
+            {!isPast && (
+              <button
+                type="button"
+                aria-pressed={showLeft}
+                onClick={() => setShowLeft(!showLeft)}
+                title="Players who left the club, dimmed after the squad"
+                className={clsx(
+                  'ml-auto min-h-9 touch-manipulation rounded-lg border px-3 text-xs font-semibold select-none',
+                  showLeft
+                    ? 'border-accent bg-accent text-bg'
+                    : 'border-border bg-surface text-muted hover:bg-surface-2',
+                )}
+              >
+                Players who left ({(live ?? []).filter((p) => !p.in_squad).length})
+              </button>
+            )}
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <input
@@ -466,16 +503,6 @@ export function Squad() {
               </select>
             )}
           </div>
-          {!isPast && (
-            <label className="mb-3 flex min-h-9 items-center gap-2 text-sm text-muted">
-              <input
-                type="checkbox"
-                checked={showLeft}
-                onChange={(e) => setShowLeft(e.target.checked)}
-              />
-              Show players who left ({(live ?? []).filter((p) => !p.in_squad).length}), dimmed
-            </label>
-          )}
           {isPast && (
             <p className="mb-3 text-sm text-muted">
               The squad at the end of {seasonText(season)}. Players who left during the season are
