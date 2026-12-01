@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 /**
@@ -73,36 +72,14 @@ export const SORT_LIST = {
 }
 
 /**
- * Text typed into a box that is also kept in the address (search, filters). The box shows
- * what is typed; the address (and whatever filters on it) follows only on Enter, when the box
- * loses focus or when it is emptied, so nothing filters while typing. The fourth item is the
- * props for a TextInput.
+ * Text kept in the address for a search or filter box. The box (SearchInput) keeps what is
+ * typed to itself, so the page does not redraw at every key; the address (and whatever
+ * filters on it) follows on Enter, when the box loses focus, or when it is emptied.
+ * Returns the value and the props for a SearchInput.
  */
-export function useUrlText(key: string): [
-  string,
-  (value: string) => void,
-  string,
-  {
-    value: string
-    onChange: (e: { target: { value: string } }) => void
-    onCommit: (value: string) => void
-  },
-] {
+export function useUrlText(
+  key: string,
+): [string, { value: string; onSearch: (value: string) => void }] {
   const [stored, setStored] = useUrlState(key, '', TEXT)
-  const [text, setText] = useState(stored)
-  const [prev, setPrev] = useState(stored)
-  // The address changed elsewhere (back button, a link, a reset): show that
-  if (stored !== prev) {
-    setPrev(stored)
-    setText(stored)
-  }
-  const commit = (value: string) => {
-    if (value.trim() !== stored) setStored(value.trim())
-  }
-  return [
-    text,
-    setText,
-    stored,
-    { value: text, onChange: (e) => setText(e.target.value), onCommit: commit },
-  ]
+  return [stored, { value: stored, onSearch: (v) => setStored(v.trim()) }]
 }

@@ -20,7 +20,7 @@ import { ChevronDown, ChevronUp, Download, SlidersHorizontal } from 'lucide-reac
 import { downloadCsv, toCsv } from '../lib/csv'
 import { loadSeasonStats } from '../world/storage'
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
-import { TextInput } from '../components/TextInput'
+import { SearchInput } from '../components/TextInput'
 import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { useAddClick } from '../lib/addClick'
 import { PositionChips } from '../components/PositionChips'
@@ -60,7 +60,7 @@ export function World() {
   const config = useConfig()
   const { data, isPending, error } = useWorld(career.id)
 
-  const [, , name, nameField] = useUrlText('q')
+  const [name, nameField] = useUrlText('q')
   // Phones: cards, or the table (scrolls both ways, header and names stay in place)
   const [layout, setLayout] = useUrlState<'cards' | 'table'>('layout', 'cards', TEXT as never)
   const [positions, setPositions] = useUrlState<string[]>('pos', [])
@@ -69,14 +69,14 @@ export function World() {
   const [origin, setOrigin] = useUrlState<'' | 'real' | 'newgen'>('origin', '', TEXT as never)
   // Players at women's clubs (their youth intakes): left out unless asked for
   const [women, setWomen] = useUrlState('women', false, BOOL)
-  const [, , ageMin, ageMinField] = useUrlText('ageMin')
-  const [, , ageMax, ageMaxField] = useUrlText('ageMax')
+  const [ageMin, ageMinField] = useUrlText('ageMin')
+  const [ageMax, ageMaxField] = useUrlText('ageMax')
   const [regionId, setRegionId] = useUrlState('region', '', TEXT)
-  const [, , nation, nationField] = useUrlText('nation')
-  const [, , club, clubField] = useUrlText('club')
+  const [nation, nationField] = useUrlText('nation')
+  const [club, clubField] = useUrlText('club')
   const [roleId, setRoleId] = useUrlState('roleId', '', TEXT)
-  const [, , caMin, caMinField] = useUrlText('caMin')
-  const [, , paMin, paMinField] = useUrlText('paMin')
+  const [caMin, caMinField] = useUrlText('caMin')
+  const [paMin, paMinField] = useUrlText('paMin')
   const [hideMine, setHideMine] = useUrlState('hideMine', true, BOOL)
   // Season stats of every player (latest season stored): rank by a figure, minimum minutes
   const [statKey, setStatKey] = useUrlState('stat', '', TEXT)
@@ -86,14 +86,14 @@ export function World() {
   const [leagues, setLeagues] = useUrlState<string[]>('leagues', [])
   // Extra table columns the user picks: attributes, hidden values, season stats
   const [cols, setCols] = useUrlState<string[]>('cols', [])
-  const [, , minLevel, minLevelField] = useUrlText('minLevel')
+  const [minLevel, minLevelField] = useUrlText('minLevel')
   const [weigh, setWeigh] = useUrlState('weigh', false, BOOL)
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
   // Ranking by role: only players who can play one of the role's positions
   const [roleNatural, setRoleNatural] = useUrlState('roleNatural', true, BOOL)
-  const [, , minMinutes, minMinutesField] = useUrlText('minMin')
+  const [minMinutes, minMinutesField] = useUrlText('minMin')
   const [showFilters, setShowFilters] = useUrlState('filters', false, BOOL)
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
   const [sorts, setSorts] = useUrlState<SortKey[]>('sort', [], SORT_LIST as never)
@@ -494,12 +494,11 @@ export function World() {
 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end gap-2">
-          <TextInput
-            type="search"
+          <SearchInput
             placeholder="Search name, then Enter"
             aria-label="Search name"
             {...nameField}
-            onCommit={(v) => (nameField.onCommit(v), setLimit(PAGE))}
+            onSearch={(v) => (nameField.onSearch(v), setLimit(PAGE))}
             className={`${input} flex-1 sm:max-w-xs`}
           />
           <PickList
@@ -580,13 +579,13 @@ export function World() {
                 </select>
               </Field>
               <Field label="Age from">
-                <TextInput inputMode="numeric" {...ageMinField} className={input} />
+                <SearchInput inputMode="numeric" {...ageMinField} className={input} />
               </Field>
               <Field label="Age to">
-                <TextInput inputMode="numeric" {...ageMaxField} className={input} />
+                <SearchInput inputMode="numeric" {...ageMaxField} className={input} />
               </Field>
               <Field label="Nationality">
-                <TextInput list="world-nations" {...nationField} className={input} />
+                <SearchInput list="world-nations" {...nationField} className={input} />
               </Field>
               <Field label="Region">
                 <select
@@ -603,15 +602,15 @@ export function World() {
                 </select>
               </Field>
               <Field label="Club or division">
-                <TextInput {...clubField} className={input} />
+                <SearchInput {...clubField} className={input} />
               </Field>
               {config.showHidden && (
                 <>
                   <Field label="CA from">
-                    <TextInput inputMode="numeric" {...caMinField} className={input} />
+                    <SearchInput inputMode="numeric" {...caMinField} className={input} />
                   </Field>
                   <Field label="PA from">
-                    <TextInput inputMode="numeric" {...paMinField} className={input} />
+                    <SearchInput inputMode="numeric" {...paMinField} className={input} />
                   </Field>
                 </>
               )}
@@ -668,13 +667,13 @@ export function World() {
                 </select>
               </Field>
               <Field label="Minutes from">
-                <TextInput inputMode="numeric" {...minMinutesField} className={input} />
+                <SearchInput inputMode="numeric" {...minMinutesField} className={input} />
               </Field>
               <Field
                 label="Level from (0–100)"
                 title="The league's strength (average reputation of its clubs), or the club's reputation where the save has no table for its league"
               >
-                <TextInput inputMode="numeric" {...minLevelField} className={input} />
+                <SearchInput inputMode="numeric" {...minLevelField} className={input} />
               </Field>
               <Field label="Leagues">
                 <CheckList

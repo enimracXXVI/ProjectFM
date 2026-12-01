@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 33
+READER_VERSION = 34
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -528,10 +528,12 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
             "posArr": [_POSITION.get(x, x) for x in (*p.natural_positions, *p.accomplished_positions)],
             # The team he plays for: as FM registers him, or (another club's player FM gives
             # no team) the reserve or youth team most of his minutes were for
-            # (A team at another club, such as a women's team, is that club's first team)
-            "teamType": p.team_slot or (
-                (reserve_of or {}).get(p.uid, 0) if p.club_uid != club_uid else 0)
-            if team_club is None or p.club_uid == club_uid else 0,
+            # A team another club stores for the club controlling it is a B team (Espanyol B)
+            # or a women's team: a B team is a reserve team, a women's team is not
+            "teamType": (p.team_slot or (
+                (reserve_of or {}).get(p.uid, 0) if p.club_uid != club_uid else 0))
+            if team_club is None or p.club_uid == club_uid
+            else (0 if (at in women_clubs or p.club_uid in women_clubs) else (p.team_slot or 1)),
             "footLeft": p.left_foot,
             "footRight": p.right_foot,
             "condition": p.raw_condition,

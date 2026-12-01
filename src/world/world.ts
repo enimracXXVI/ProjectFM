@@ -118,7 +118,14 @@ const ratingOf = (r: Record<string, number>, k: string) =>
 
 /** Builds the world file from a parsed dump. */
 export function buildWorld(dump: Dump): WorldFile {
-  const rows: WorldRow[] = dump.players.filter(isActivePlayer).map((p) => {
+  // One row per player: the save can list a player twice (World showed Bremer twice)
+  const seen = new Set<number>()
+  const unique = dump.players.filter(isActivePlayer).filter((p) => {
+    if (seen.has(p.id)) return false
+    seen.add(p.id)
+    return true
+  })
+  const rows: WorldRow[] = unique.map((p) => {
     const ip = playerFromDump(p)
     const num = (v: AttributeValue | undefined) => (typeof v === 'number' ? v : 0)
     const raw = p as unknown as Record<string, unknown>
