@@ -16,6 +16,7 @@ import { searchItems } from '../lib/search'
 import { rowToPlayer, type WorldFile } from '../world/world'
 import { useWorld } from '../world/hooks'
 import { Radar } from '../components/Radar'
+import { AttributeGrid } from '../components/AttributeGrid'
 import { PageHeader, Placeholder } from '../components/ui'
 import { isGoalkeeper } from '../data/attributeInfo'
 import { attributeLabel, tableSections, type AppConfig } from '../data/config'
@@ -27,7 +28,6 @@ import {
   HIGH_IS_BAD,
   attrColor,
   attrNumber,
-  formatAttr,
   parsePositionRatings,
   scoreTextColor,
   valueColor,
@@ -120,7 +120,7 @@ export function Compare() {
   }, [world, data])
   const pickable = [...squad, ...others].filter((p) => !ids.includes(p.id))
 
-  const rows = buildRows(players, sections, role, config)
+  const rows = buildRows(players, role, config)
 
   return (
     <>
@@ -223,7 +223,22 @@ export function Compare() {
               <span>▲ best · = all the same</span>
             </p>
           )}
-          <CompareRows rows={rows} series={series} />
+          <CompareRows rows={rows.top} series={series} />
+          <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
+            Attributes
+          </h3>
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <AttributeGrid
+              players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
+              goalkeepers={kind === 'goalkeepers'}
+              role={role}
+            />
+          </div>
+          {rows.bottom.length > 0 && (
+            <div className="mt-6">
+              <CompareRows rows={rows.bottom} series={series} />
+            </div>
+          )}
         </>
       )}
     </>
@@ -272,10 +287,9 @@ function numCells(
 
 function buildRows(
   players: PlayerRow[],
-  sections: { label: string; attributes: string[] }[],
   role: RoleDef | undefined,
   config: AppConfig,
-): Row[] {
+): { top: Row[]; bottom: Row[] } {
   const rows: Row[] = []
   const group = (label: string) => rows.push({ type: 'group', label })
   const row = (label: string, cells: Cell[], mark?: 'key' | 'preferred') =>
@@ -336,18 +350,8 @@ function buildRows(
     )
   }
 
-  for (const sec of sections) {
-    group(sec.label)
-    for (const a of sec.attributes)
-      row(
-        attributeLabel(config, a),
-        numCells(
-          players.map((p) => attrNumber(p.attributes[a])),
-          { color: (v) => attrColor(v), format: (v) => String(v) },
-        ).map((c, i) => ({ ...c, text: formatAttr(players[i].attributes[a]) })),
-        role?.key.includes(a) ? 'key' : role?.preferred.includes(a) ? 'preferred' : undefined,
-      )
-  }
+  // Attributes come between these rows and the rest, in FM's layout (AttributeGrid)
+  const split = rows.length
 
   const ratings = players.map((p) => parsePositionRatings(p.extra['Reader positions']))
   const positions = POSITION_ORDER.filter((pos) => ratings.some((r) => (r[pos] ?? 0) >= 10))
@@ -381,7 +385,7 @@ function buildRows(
       }
     }
   }
-  return rows
+  return { top: rows.slice(0, split), bottom: rows.slice(split) }
 }
 
 const POSITION_ORDER = [
