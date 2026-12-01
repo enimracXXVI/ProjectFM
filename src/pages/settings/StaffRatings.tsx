@@ -72,7 +72,7 @@ export function StaffRatingsSettings() {
         kMinsSave.reset.mutate()
       }}
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6">
         <SettingsSection id="staff-ratings/attribute-ratings-1-20" title="Attribute ratings (1–20)">
           <p className="mb-2 text-xs text-muted">
             Worst at the top. Each word starts at the value on its right; colours follow this order.

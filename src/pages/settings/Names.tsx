@@ -83,7 +83,7 @@ export function NamesSettings() {
       onSave={() => save.mutate()}
       onReset={() => reset.mutate()}
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6">
         <Block
           title="Morale (value 1–20 → word)"
           onAdd={() => setForm({ ...form, morale: [...form.morale, ['', '']] })}

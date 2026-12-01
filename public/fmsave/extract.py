@@ -129,7 +129,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 29
+READER_VERSION = 30
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -354,18 +354,54 @@ def _leagues(save, clubs):
         for u in uids:
             if u not in best or len(uids) > best[u][1]:
                 best[u] = (t, len(uids))
+    # Clubs in no table (a league whose new season's table is not made yet, as on 1 July):
+    # their league from the season's fixtures. A league plays round robin, so each club meets
+    # most others; a cup does not
+    try:
+        fixtures = list(save.fixtures())
+    except Exception:
+        fixtures = []
+    games = {}
+    for f in fixtures:
+        if f.competition_id is None or f.home_club_uid is None or f.away_club_uid is None:
+            continue
+        if f.home_team_slot or f.away_team_slot:
+            continue
+        g = games.setdefault(f.competition_id, {})
+        g.setdefault(f.home_club_uid, set()).add(f.away_club_uid)
+        g.setdefault(f.away_club_uid, set()).add(f.home_club_uid)
+    from_fixtures = {}
+    for cid, g in games.items():
+        uids = list(g)
+        if len(uids) < 4:
+            continue
+        counts = {}
+        for u in uids:
+            counts[nation.get(u)] = counts.get(nation.get(u), 0) + 1
+        if max(counts.values()) < 0.8 * len(uids):
+            continue
+        met = sum(len(v) for v in g.values()) / len(uids)
+        if met < 0.8 * (len(uids) - 1):
+            continue
+        for u in uids:
+            if u not in best and (u not in from_fixtures or len(uids) > from_fixtures[u][1]):
+                from_fixtures[u] = (cid, len(uids))
     league_of, leagues = {}, {}
-    for u, (t, _) in best.items():
-        lid = comp_db.get(t.competition_id) or t.competition_id
+    groups = {u: (t.competition_id, [r.club_uid for r in t.rows if r.club_uid is not None
+                                     and not r.team_slot], t.competition_name)
+              for u, (t, _) in best.items()}
+    for u, (cid, _) in from_fixtures.items():
+        groups[u] = (cid, list(games[cid]), None)
+    for u, (cid, members, tname) in groups.items():
+        lid = comp_db.get(cid) or cid
         league_of[u] = lid
         if lid not in leagues:
-            members = [r.club_uid for r in t.rows if r.club_uid is not None and not r.team_slot]
             reps = [rep.get(m) for m in members if rep.get(m)]
             nats = [nation.get(m) for m in members]
             main = max(set(nats), key=nats.count) if nats else None
             leagues[lid] = {
                 "nation": nation_db.get(main),
-                "name": t.competition_name or comp_name.get(t.competition_id),
+                "name": tname or comp_name.get(cid),
                 "clubs": len(members),
                 "rep": round(sum(reps) / len(reps)) if reps else None,
             }

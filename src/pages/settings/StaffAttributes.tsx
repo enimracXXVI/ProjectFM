@@ -112,7 +112,7 @@ export function StaffAttributesSettings() {
         <p className="mb-2 text-xs text-muted">
           Where each job is listed on the Staff page and in job pickers.
         </p>
-        <ul className="grid gap-x-6 gap-y-2 lg:grid-cols-2">
+        <ul className="grid gap-y-2">
           {JOB_TITLES.map(([t]) => (
             <li key={t} className="grid gap-1 sm:flex sm:items-center sm:gap-2">
               <span className="min-w-0 text-sm sm:flex-1 sm:truncate">{t}</span>
@@ -138,7 +138,7 @@ export function StaffAttributesSettings() {
         </ul>
       </SettingsSection>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6">
         <SettingsSection id="staff-attributes/tabs" title="Tabs">
           <div className="my-2 flex flex-wrap gap-1" role="tablist">
             {STAFF_TABS.map(([t, label]) => (
