@@ -186,6 +186,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about: 'The warnings FM gives for role combinations (two playmakers…), with their limits.',
       },
       {
+        to: '/settings/position-order',
+        label: 'Position order',
+        hint: 'How Squad sorts by Position (GK, DR, DC, DL…)',
+        about:
+          'The order of FM’s positions when Squad sorts by Position. Each player sorts under his best-rated position; on a tie, the one earlier in the list.',
+      },
+      {
         to: '/settings/tactics',
         label: 'Tactics page',
         hint: 'What the tactic briefing flags; rating needed to play a position',

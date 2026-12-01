@@ -51,6 +51,7 @@ import { TacticAssistant } from './pages/TacticAssistant'
 import { TraitsSettings } from './pages/settings/TraitNames'
 import { Training } from './pages/Training'
 import {
+  PositionOrderSettings,
   RoleWarningsSettings,
   SeasonSettings,
   TacticsSettings,
@@ -134,6 +135,7 @@ function SignedIn() {
         <Route path="settings/fm-codes" element={<FmCodesSettings />} />
         <Route path="settings/tactics" element={<TacticsSettings />} />
         <Route path="settings/seasons" element={<SeasonSettings />} />
+        <Route path="settings/position-order" element={<PositionOrderSettings />} />
         <Route path="settings/training-sessions" element={<TrainingSessionsSettings />} />
         <Route path="settings/training-focuses" element={<TrainingFocusesSettings />} />
         <Route path="settings/tactical-styles" element={<TacticalStylesSettings />} />

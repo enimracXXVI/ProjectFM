@@ -193,3 +193,49 @@ export function SeasonSettings() {
     </SettingsShell>
   )
 }
+
+/** Squad's Position sort: the order of FM's positions. */
+export function PositionOrderSettings() {
+  const { positionOrder } = useConfig()
+  const { save, reset } = useSaveConfig('positionOrder')
+  const stored = positionOrder.join(', ')
+  const [value, setValue] = useState(stored)
+  const [prev, setPrev] = useState(stored)
+  if (prev !== stored) {
+    setPrev(stored)
+    setValue(stored)
+  }
+  const list = value
+    .split(/[,\s]+/)
+    .map((v) => v.trim().toUpperCase())
+    .filter(Boolean)
+  return (
+    <SettingsShell
+      title="Position order"
+      subtitle="How Squad sorts by Position."
+      dirty={list.length > 0 && list.join(', ') !== stored}
+      saving={save.isPending || reset.isPending}
+      saved={save.isSuccess}
+      error={save.error ?? reset.error}
+      onSave={() => list.length && save.mutate(list)}
+      onReset={() => reset.mutate()}
+    >
+      <SettingsSection id="squad/position-order" title="Order">
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted">
+            FM positions, first to last, separated by commas (GK, SW, DR, DC, DL, WBR, DM, WBL, MR,
+            MC, ML, AMR, AMC, AML, ST). Each player sorts under the position with his best FM
+            rating; on a tie, the one earlier in this list. Players without ratings sort under the
+            earliest position FM lists for them.
+          </span>
+          <textarea
+            value={value}
+            rows={3}
+            onChange={(e) => setValue(e.target.value)}
+            className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-base md:text-sm"
+          />
+        </label>
+      </SettingsSection>
+    </SettingsShell>
+  )
+}

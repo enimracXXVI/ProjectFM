@@ -40,6 +40,7 @@ import {
 import { focusesForPlayer, focusesForRole, type TrainingFocus } from '../training/focus'
 import { KEY_TEXT, PREFERRED_TEXT } from '../lib/roleMarks'
 import { setPlayerExtra } from '../data/api'
+import { positionRank } from '../lib/positionOrder'
 import { parsePositions } from '../lib/roleFit'
 import type { RoleDef } from '../data/roles'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -169,6 +170,7 @@ export function Squad() {
       if (sort.col === 'tr:count') return traitsOf.get(p.id)?.length ?? 0
       if (sort.col.startsWith('t:'))
         return training.get(p.id)?.[sort.col.slice(2) as keyof TrainingCells]?.sort ?? null
+      if (sort.col === 'positions') return positionRank(p, config.positionOrder)
       const profile = profileCols.find((c) => c.key === sort.col)
       return profile ? profile.get(p) : attrNumber(p.attributes[sort.col])
     }
@@ -183,7 +185,20 @@ export function Squad() {
         typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
       return sort.asc ? r : -r
     })
-  }, [data, filter, sort, view, role, fits, training, traitsOf, trait, profileCols, team])
+  }, [
+    data,
+    filter,
+    sort,
+    view,
+    role,
+    fits,
+    training,
+    traitsOf,
+    trait,
+    profileCols,
+    team,
+    config.positionOrder,
+  ])
 
   // Only sections/columns that have data for the players shown
   const sections = useMemo(
