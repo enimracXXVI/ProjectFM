@@ -10,6 +10,7 @@ import { nextReader, readSave, type ReadSaveResult } from '../import/readSave'
 import { READER_VERSION } from '../import/save'
 import { useCurrentCareer } from '../lib/career'
 import { SaveImport } from './SaveImport'
+import { TextInput } from '../components/TextInput'
 
 /** Import: your FM save (.fm). */
 export function Import() {
@@ -22,6 +23,8 @@ export function Import() {
   const [stage, setStage] = useState<Stage | null>(null)
   const [fileName, setFileName] = useState('')
   const [save, setSave] = useState<({ name: string } & ReadSaveResult) | null>(null)
+  // Optional: a player whose every stats line in the save the result lists
+  const [check, setCheck] = useState('')
   const { data: knownPlayers } = usePlayers(career.id)
   const qc = useQueryClient()
   // Older imports were logged twice: fold each pair into one line, once
@@ -61,8 +64,11 @@ export function Import() {
     setStage('loading')
     try {
       const uids = (knownPlayers ?? []).map((p) => p.fm_uid).filter((u): u is number => u != null)
-      const result = await readSave(f, uids, (s) =>
-        setStage(s === 'reading' ? 'reading' : 'loading'),
+      const result = await readSave(
+        f,
+        uids,
+        (s) => setStage(s === 'reading' ? 'reading' : 'loading'),
+        check.trim() || undefined,
       )
       // The save is read: SaveImport now writes it into the app (and reports when done)
       setStage('saving')
@@ -109,6 +115,17 @@ export function Import() {
         </label>
       )}
       {!stage && <ReaderLine />}
+      {!stage && (
+        <label className="mt-3 grid max-w-sm gap-1 text-xs text-muted">
+          Check a player (optional): the result lists everything the save holds for him
+          <TextInput
+            value={check}
+            onChange={(e) => setCheck(e.target.value)}
+            placeholder="Name, e.g. Hugo Caroz"
+            className="min-h-11 rounded-lg border border-border bg-surface-2 px-3 text-base text-text md:text-sm"
+          />
+        </label>
+      )}
       <div className="mt-3">
         <ErrorText error={error} />
       </div>

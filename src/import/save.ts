@@ -26,7 +26,7 @@ import {
 export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 35
+export const READER_VERSION = 36
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */
@@ -51,6 +51,8 @@ export interface SaveData {
    * finished (reader 32). */
   statsSplit?: { lastSeasonYear: number; lastSeasonRows: number; thisSeasonRows: number }
   statsSplitError?: string
+  /** All the save holds for the player named at import (Import > Check a player). */
+  check?: unknown
   /** Seconds each part of the reading took (reader 30). */
   timings?: Record<string, number>
   worldHistoryError?: string

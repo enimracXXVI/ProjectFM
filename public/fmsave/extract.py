@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 35
+READER_VERSION = 36
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -415,6 +415,38 @@ def _leagues(save, clubs):
                 "rep": round(sum(reps) / len(reps)) if reps else None,
             }
     return league_of, {str(k): v for k, v in leagues.items()}
+
+
+def _check_player(save, name, season_stats, last_season_rows):
+    """Everything the save holds for players whose name contains `name`: the player record
+    and every stats line, this season's and archived (Import > Check a player)."""
+    want = name.strip().lower()
+    people = [p for p in save.players() if p.name and want in p.name.lower()][:5]
+    uids = {p.uid for p in people}
+    moved = {id(r) for r in last_season_rows}
+
+    def line(r, archived):
+        d = {k: _plain(getattr(r, k, None)) for k in (
+            "kind", "team_id", "club_uid", "club_name", "team_slot", "minutes", "starts",
+            "substitute_appearances", "goals", "assists", "rated_appearances", "average_rating")}
+        if archived:
+            d["season_year"] = getattr(r, "season_year", None)
+            d["competition_reference"] = getattr(r, "competition_reference", None)
+        else:
+            d["filed_as"] = "season just finished" if id(r) in moved else "this season"
+        return d
+
+    history = list(save.player_season_history())
+    return {
+        "players": [{
+            "uid": p.uid, "id": _pid(p), "name": p.name, "club_uid": p.club_uid,
+            "club_name": p.club_name, "team_id": getattr(p, "team_id", None),
+            "team_slot": p.team_slot, "team_club_uid": getattr(p, "team_club_uid", None),
+            "team_club_name": getattr(p, "team_club_name", None),
+        } for p in people],
+        "thisSeason": [line(r, False) for r in season_stats if r.player_uid in uids],
+        "archived": [line(r, True) for r in history if r.player_uid in uids],
+    }
 
 
 # League ids made up for a history competition no club with a known league shares (no FM id)
@@ -1246,7 +1278,7 @@ def _future_moves(c, today):
     return out
 
 
-def extract(path):
+def extract(path, check=None):
     # Seconds each part of the reading took (shown in the import result)
     timings, clock = {}, [time.perf_counter()]
 
@@ -1381,6 +1413,20 @@ def extract(path):
         except Exception as e:  # FM27's history layout is not confirmed: never lose the import
             out["worldHistory"] = None
             out["worldHistoryError"] = str(e)
+        if check:
+            try:
+                out["check"] = _check_player(save, check, season_stats, last_season_rows)
+                # And what the app's stats files got for them
+                ids = {p["id"] for p in out["check"]["players"]}
+                ws = out.get("worldStats") or {}
+                out["check"]["thisSeasonFile"] = {
+                    "fields": ws.get("fields"),
+                    "rows": [r for r in ws.get("rows", []) if r[0] in ids]}
+                wh = (out.get("worldHistory") or {}).get("years", {})
+                out["check"]["pastSeasonFiles"] = {
+                    y: [r for r in t["rows"] if r[0] in ids] for y, t in wh.items()}
+            except Exception as e:
+                out["check"] = {"error": str(e)}
         for st in season_stats:
             uid = uid_to_unique.get(st.player_uid)
             # This season's rows for your players at your club (not earlier clubs)

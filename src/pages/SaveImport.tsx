@@ -272,6 +272,25 @@ export function SaveImport({
               {seasonText(data.statsSplit.lastSeasonYear)} (not with this season)
             </li>
           )}
+          {data.check != null && (
+            <li>
+              <details open className="mt-1 rounded-lg border border-border bg-surface-2 p-2">
+                <summary className="cursor-pointer text-sm font-semibold">
+                  Check: what the save holds for this player{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(JSON.stringify(data.check))}
+                    className="ml-2 rounded border border-border px-2 text-xs font-normal text-muted hover:text-text"
+                  >
+                    Copy
+                  </button>
+                </summary>
+                <pre className="mt-2 max-h-96 overflow-auto text-xs whitespace-pre-wrap">
+                  {JSON.stringify(data.check, null, 1)}
+                </pre>
+              </details>
+            </li>
+          )}
           <li className="text-muted">
             Time: reading{' '}
             {Object.entries(data.timings ?? {})

@@ -19,7 +19,7 @@ interface PyodideLike {
   }
   unpackArchive(buffer: ArrayBuffer, format: string): void
   runPython(code: string): unknown
-  pyimport(name: string): { extract: (path: string) => string }
+  pyimport(name: string): { extract: (path: string, check?: string | null) => string }
 }
 
 let ready: Promise<PyodideLike> | null = null
@@ -69,6 +69,8 @@ self.onmessage = async (
     knownUids: number[]
     zstd?: Uint8Array
     copy?: ReaderCopy
+    /** A player's name: the import result lists all the save holds for him. */
+    check?: string
   }>,
 ) => {
   try {
@@ -100,7 +102,7 @@ self.onmessage = async (
     py.FS.mkdirTree('/save')
     py.FS.mount(py.FS.filesystems.WORKERFS, { files: [e.data.file] }, '/save')
     const data = JSON.parse(
-      py.pyimport('extract').extract('/save/' + e.data.file.name) as string,
+      py.pyimport('extract').extract('/save/' + e.data.file.name, e.data.check || null) as string,
     ) as SaveData
     const read = performance.now()
     // Every player, in the same shape as a Reader dump: squad import and world database
