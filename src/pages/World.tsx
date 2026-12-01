@@ -16,9 +16,14 @@ import {
   type StatKind,
 } from '../world/stats'
 import { ClubCrest, Face, Flag } from '../components/Pictures'
-import { ChevronDown, ChevronUp, SlidersHorizontal } from 'lucide-react'
-import { useDeferredValue, useMemo } from 'react'
-import { BOOL, NUM, TEXT, useUrlState, useUrlText } from '../lib/urlState'
+import { ChevronDown, ChevronUp, Download, SlidersHorizontal } from 'lucide-react'
+import { downloadCsv, toCsv } from '../lib/csv'
+import { loadSeasonStats } from '../world/storage'
+import { useDeferredValue, useMemo, useState } from 'react'
+import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
+import { useAddClick } from '../lib/addClick'
+import { PositionChips } from '../components/PositionChips'
+import { positionText } from '../lib/positionOrder'
 import { Link } from 'react-router-dom'
 import { Card, PageHeader, Placeholder } from '../components/ui'
 import { useCurrentCareer } from '../lib/career'
@@ -28,26 +33,10 @@ import { attributeLabel } from '../data/config'
 import { attrColor, scoreTextColor } from '../lib/attributes'
 import { parsePositions, roleScore, scoreColor } from '../lib/roleFit'
 import { useWorld } from '../world/hooks'
-import { eur } from '../lib/money'
+import { EUR_PER_GBP, eur } from '../lib/money'
 import { regionLookup, rowToPlayer, searchKey, type WorldRow } from '../world/world'
 import { byLastNameParts, type NameParts } from '../lib/names'
 
-const POSITIONS = [
-  'GK',
-  'D (C)',
-  'D (L)',
-  'D (R)',
-  'WB (L)',
-  'WB (R)',
-  'DM',
-  'M (C)',
-  'M (L)',
-  'M (R)',
-  'AM (C)',
-  'AM (L)',
-  'AM (R)',
-  'ST (C)',
-]
 const PAGE = 100
 
 const input = 'min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base md:text-sm'
@@ -105,7 +94,10 @@ export function World() {
   const [roleNatural, setRoleNatural] = useUrlState('roleNatural', true, BOOL)
   const [minMinutesInput, setMinMinutes, minMinutes] = useUrlText('minMin')
   const [showFilters, setShowFilters] = useUrlState('filters', false, BOOL)
-  const [sort, setSort] = useUrlState<{ col: SortCol; asc: boolean } | null>('sort', null)
+  // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
+  const [sorts, setSorts] = useUrlState<SortKey[]>('sort', [], SORT_LIST as never)
+  const pick = useAddClick()
+  const [exporting, setExporting] = useState(false)
   const [limit, setLimit] = useUrlState('shown', PAGE, NUM)
 
   const filters = useDeferredValue({
@@ -236,7 +228,7 @@ export function World() {
     const amax = f.ageMax ? Number(f.ageMax) : null
     const cmin = config.showHidden && f.caMin ? Number(f.caMin) : null
     const pmin = config.showHidden && f.paMin ? Number(f.paMin) : null
-    const wanted = new Set(f.positions)
+    const wanted = new Set(f.positions.map(positionText))
     const wantedTraits = f.traits.map(Number)
     const newgenMin = config.fmCodes.newgenMinId || 2002000000
     const myClub = file.meta.myClub
@@ -296,10 +288,8 @@ export function World() {
             : score
       }
     }
-    const col: SortCol =
-      sort?.col ?? (profile ? 'profile' : metric ? 'stat' : role ? 'role' : 'value')
-    const asc = sort?.asc ?? col === 'name'
-    const val = (o: (typeof out)[number]): number | string | null =>
+    const keys = sorts.length ? sorts : [defaultSort(profile, metric, role)]
+    const val = (o: (typeof out)[number], col: SortCol): number | string | null =>
       col.includes(':')
         ? extraValue(o.row, col)
         : col === 'name'
@@ -319,18 +309,25 @@ export function World() {
                       : col === 'pa'
                         ? o.row[10]
                         : o.row[11]
-    return out.sort((a, b) => {
+    const compare = (a: (typeof out)[number], b: (typeof out)[number], { col, asc }: SortKey) => {
       if (col === 'name')
         return asc
           ? byLastNameParts(nameParts(a.row), nameParts(b.row))
           : byLastNameParts(nameParts(b.row), nameParts(a.row))
-      const [x, y] = [val(a), val(b)]
+      const [x, y] = [val(a, col), val(b, col)]
       if (x === y) return 0
       if (x === null) return 1
       if (y === null) return -1
       const d =
         typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
       return asc ? d : -d
+    }
+    return out.sort((a, b) => {
+      for (const k of keys) {
+        const d = compare(a, b, k)
+        if (d) return d
+      }
+      return 0
     })
   }, [
     data,
@@ -340,7 +337,7 @@ export function World() {
     config.showHidden,
     config.fmCodes.newgenMinId,
     regionOf,
-    sort,
+    sorts,
     stats,
     metric,
     profileScoreMap,
@@ -370,14 +367,80 @@ export function World() {
       </>
     )
 
-  const toggleSort = (col: SortCol) =>
-    setSort((s) => (s?.col === col ? { col, asc: !s.asc } : { col, asc: col === 'name' }))
-  const sortIcon = (col: SortCol): typeof ChevronUp | null =>
-    (sort?.col ?? (profile ? 'profile' : metric ? 'stat' : role ? 'role' : 'value')) === col
-      ? (sort?.asc ?? col === 'name')
-        ? ChevronUp
-        : ChevronDown
-      : null
+  const keys = sorts.length ? sorts : [defaultSort(profile, metric, role)]
+  const toggleSort = (col: SortCol, shift = false) =>
+    setSorts(
+      pick(
+        `sort:${col}`,
+        shift,
+        keys,
+        (base) =>
+          base.length === 1 && base[0].col === col
+            ? [{ col, asc: !base[0].asc }]
+            : [{ col, asc: col === 'name' }],
+        (base) =>
+          base.some((k) => k.col === col)
+            ? base.map((k) => (k.col === col ? { col, asc: !k.asc } : k))
+            : [...base, { col, asc: col === 'name' }],
+      ),
+    )
+  const sortIcon = (col: SortCol) => {
+    const i = keys.findIndex((k) => k.col === col)
+    return i < 0
+      ? null
+      : { Icon: keys[i].asc ? ChevronUp : ChevronDown, order: keys.length > 1 ? i + 1 : null }
+  }
+
+  // Every matching player (not only the ones shown) with all season stats, for Excel
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      const file =
+        statsFile ?? (statsSeason !== null ? await loadSeasonStats(career.id, statsSeason) : null)
+      const index = file ? statsIndex(file, filters.statKind) : null
+      const header = [
+        'Name',
+        'Age',
+        'Nation',
+        'Club',
+        'League',
+        'Positions',
+        ...(config.showHidden ? ['CA', 'PA'] : []),
+        'Value (€)',
+        'Wage (€ p/a)',
+        'Expires',
+        ...(role ? [role.name] : []),
+        ...(profile ? [profile.name] : []),
+        ...(metric ? [`${metric.label} (ranked)`] : []),
+        ...(index ? METRICS.map((m) => m.label) : []),
+      ]
+      const rows = results.map((o) => {
+        const r = o.row
+        const s = index?.get(r[0])
+        return [
+          r[1],
+          r[2],
+          r[3],
+          r[5],
+          leagueText(r),
+          r[7],
+          ...(config.showHidden ? [r[9], r[10]] : []),
+          r[11] != null ? Math.round(r[11] * EUR_PER_GBP) : null,
+          r[12] != null ? Math.round(r[12] * 52 * EUR_PER_GBP) : null,
+          r[13],
+          ...(role ? [o.score] : []),
+          ...(profile ? [o.prof] : []),
+          ...(metric ? [o.stat] : []),
+          ...(index ? METRICS.map((m) => (s ? metricValue(s, m.key) : null)) : []),
+        ]
+      })
+      const season =
+        file && statsSeason !== null ? `-${seasonText(statsSeason).replace('/', '-')}` : ''
+      downloadCsv(`world${season}.csv`, toCsv(header, rows, config.csv))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const shown = results.slice(0, limit)
   const leagueText = (row: WorldRow) =>
@@ -430,7 +493,7 @@ export function World() {
           <PickList
             value={roleId}
             placeholder="Rank by role"
-            onChange={(v) => (setRoleId(v), setSort(null))}
+            onChange={(v) => (setRoleId(v), setSorts([]))}
             options={config.roles.map((r) => ({
               value: r.id,
               label: r.name,
@@ -455,7 +518,7 @@ export function World() {
           <PickList
             value={profileId}
             placeholder="Rank by stat profile"
-            onChange={(v) => (setProfileId(v), setSort(null))}
+            onChange={(v) => (setProfileId(v), setSorts([]))}
             options={config.statProfiles.map((p) => ({
               value: p.id,
               label: p.name,
@@ -466,7 +529,7 @@ export function World() {
           <PickList
             value={statKey}
             placeholder="Rank by stat"
-            onChange={(v) => (setStatKey(v), setSort(null))}
+            onChange={(v) => (setStatKey(v), setSorts([]))}
             options={METRICS.map((m) => ({ value: m.key, label: m.label, group: m.group }))}
             className="w-full sm:w-64"
           />
@@ -478,31 +541,20 @@ export function World() {
           >
             <SlidersHorizontal className="size-4" aria-hidden /> Filters
           </button>
+          <button
+            type="button"
+            onClick={() => void exportCsv()}
+            disabled={exporting || !results.length}
+            title="All players matching the filters, in this order, with every season stat (totals, per 90, shares) of the latest season and the competitions picked"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 disabled:opacity-50"
+          >
+            <Download className="size-4" aria-hidden /> {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
         </div>
 
         {showFilters && (
           <div className="mt-3 grid gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {POSITIONS.map((p) => {
-                const on = positions.includes(p)
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setPositions(on ? positions.filter((x) => x !== p) : [...positions, p])
-                    }
-                    className={clsx(
-                      'min-h-9 rounded-full border px-3 text-sm',
-                      on ? 'border-accent bg-accent/15 text-accent' : 'border-border text-muted',
-                    )}
-                  >
-                    {p}
-                  </button>
-                )
-              })}
-            </div>
+            <PositionChips codes={config.positionOrder} value={positions} onChange={setPositions} />
             <select
               aria-label="Database or game-made players"
               value={origin}
@@ -818,56 +870,68 @@ export function World() {
               <SortTh
                 label={'Player'}
                 icon={sortIcon('name')}
-                onClick={() => toggleSort('name')}
+                onClick={(shift) => toggleSort('name', shift)}
                 className="sticky left-0 z-[1] bg-surface-2 px-4 shadow-[inset_-1px_0_0_var(--color-border)]"
               />
               {profile && (
                 <SortTh
                   label={profile.name}
                   icon={sortIcon('profile')}
-                  onClick={() => toggleSort('profile')}
+                  onClick={(shift) => toggleSort('profile', shift)}
                 />
               )}
               {metric && (
                 <SortTh
                   label={metric.label}
                   icon={sortIcon('stat')}
-                  onClick={() => toggleSort('stat')}
+                  onClick={(shift) => toggleSort('stat', shift)}
                 />
               )}
               {role && (
                 <SortTh
                   label={role.name}
                   icon={sortIcon('role')}
-                  onClick={() => toggleSort('role')}
+                  onClick={(shift) => toggleSort('role', shift)}
                 />
               )}
-              <SortTh label={'Age'} icon={sortIcon('age')} onClick={() => toggleSort('age')} />
+              <SortTh
+                label={'Age'}
+                icon={sortIcon('age')}
+                onClick={(shift) => toggleSort('age', shift)}
+              />
               <th className="px-3 uppercase">Position</th>
               <th className="px-3 uppercase">Nation</th>
               <th className="px-3 uppercase">Club</th>
               <SortTh
                 label={'League'}
                 icon={sortIcon('level')}
-                onClick={() => toggleSort('level')}
+                onClick={(shift) => toggleSort('level', shift)}
               />
               {config.showHidden && (
-                <SortTh label={'CA'} icon={sortIcon('ca')} onClick={() => toggleSort('ca')} />
+                <SortTh
+                  label={'CA'}
+                  icon={sortIcon('ca')}
+                  onClick={(shift) => toggleSort('ca', shift)}
+                />
               )}
               {config.showHidden && (
-                <SortTh label={'PA'} icon={sortIcon('pa')} onClick={() => toggleSort('pa')} />
+                <SortTh
+                  label={'PA'}
+                  icon={sortIcon('pa')}
+                  onClick={(shift) => toggleSort('pa', shift)}
+                />
               )}
               <SortTh
                 label={'Value'}
                 icon={sortIcon('value')}
-                onClick={() => toggleSort('value')}
+                onClick={(shift) => toggleSort('value', shift)}
               />
               {cols.map((c) => (
                 <SortTh
                   key={c}
                   label={colLabel(c)}
                   icon={sortIcon(c as SortCol)}
-                  onClick={() => toggleSort(c as SortCol)}
+                  onClick={(shift) => toggleSort(c as SortCol, shift)}
                 />
               ))}
             </tr>
@@ -981,27 +1045,41 @@ export function World() {
 
 function SortTh({
   label,
-  icon: Icon,
+  icon,
   onClick,
   className,
 }: {
   label: string
-  icon: typeof ChevronUp | null
-  onClick: () => void
+  icon: { Icon: typeof ChevronUp; order: number | null } | null
+  /** Shift held (Shift+click adds the column as the next sort). */
+  onClick: (shift: boolean) => void
   className?: string
 }) {
   return (
     <th className={clsx('px-3', className)}>
       <button
         type="button"
-        onClick={onClick}
-        className={clsx('inline-flex min-h-10 items-center gap-0.5 uppercase', Icon && 'text-text')}
+        onClick={(e) => onClick(e.shiftKey)}
+        title="Click to sort; Shift+click or double tap to sort by it next"
+        className={clsx(
+          'inline-flex min-h-10 touch-manipulation items-center gap-0.5 uppercase select-none',
+          icon && 'text-text',
+        )}
       >
         {label}
-        {Icon && <Icon className="size-3.5" aria-hidden />}
+        {icon && <icon.Icon className="size-3.5" aria-hidden />}
+        {icon?.order && <span className="text-[10px] tabular-nums">{icon.order}</span>}
       </button>
     </th>
   )
+}
+
+type SortKey = { col: SortCol; asc: boolean }
+
+/** Without a sort picked: the profile, stat or role ranked, else value. */
+function defaultSort(profile: unknown, metric: unknown, role: unknown): SortKey {
+  const col: SortCol = profile ? 'profile' : metric ? 'stat' : role ? 'role' : 'value'
+  return { col, asc: false }
 }
 
 const nameParts = (r: WorldRow): NameParts => ({ name: r[1], lastName: r[18], commonName: r[19] })

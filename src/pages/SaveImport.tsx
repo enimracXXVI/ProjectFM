@@ -74,8 +74,10 @@ export function SaveImport({
         await uploadWorldStaff(target.id, staffWorld)
         await qc.invalidateQueries({ queryKey: ['worldStaff', target.id] })
       }
-      // This season's stats of every player, replacing the season's earlier copy
-      const season = data.competitions?.season ?? null
+      // This season's stats of every player, replacing the season's earlier copy. The season
+      // follows the game date too: a save from the new season's first day must not replace
+      // last season's stats with the new season's empty ones
+      const season = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
       if (stats && season !== null) {
         await uploadSeasonStats(target.id, season, stats)
         await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })

@@ -65,6 +65,13 @@ export const SORT = {
   format: (v: { col: string; asc: boolean }) => `${v.col}-${v.asc ? 'asc' : 'desc'}`,
 }
 
+/** Several sort columns in order, e.g. "positions-asc,ca-desc"; anything else reads as none. */
+export const SORT_LIST = {
+  parse: (s: string) =>
+    s.startsWith('{') || s.startsWith('[') ? [] : s.split(',').filter(Boolean).map(SORT.parse),
+  format: (v: { col: string; asc: boolean }[]) => v.map(SORT.format).join(','),
+}
+
 /**
  * Text typed into a box that is also kept in the address (search, filters). The box shows
  * what is typed straight away; the address (and whatever filters on it) follows once typing

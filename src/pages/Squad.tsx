@@ -44,6 +44,7 @@ import { positionRank } from '../lib/positionOrder'
 import { footLevel } from '../lib/profile'
 import { valueOf } from '../lib/valueWord'
 import { useAddClick } from '../lib/addClick'
+import { Chip, PositionChips } from '../components/PositionChips'
 import { canPlay } from '../tactics/analysis'
 import type { PositionCode } from '../tactics/types'
 import { parsePositions } from '../lib/roleFit'
@@ -290,17 +291,6 @@ export function Squad() {
             : [...base, { col, asc: firstAsc(col) }],
       ),
     )
-  const togglePos = (code: string, shift = false) =>
-    setPos(
-      pick(
-        `pos:${code}`,
-        shift,
-        pos,
-        // Only this position (clicking the only one picked goes back to all)
-        (base) => (base.length === 1 && base[0] === code ? [] : [code]),
-        (base) => (base.includes(code) ? base.filter((x) => x !== code) : [...base, code]),
-      ),
-    )
 
   if (isPending) return <PageHeader title="Squad" subtitle="Loading…" />
   if (error) return <Placeholder>{error.message}</Placeholder>
@@ -346,51 +336,23 @@ export function Squad() {
         </Placeholder>
       ) : (
         <>
-          <div
-            role="group"
-            aria-label="Positions"
-            title="Click: only this position. Shift+click or double tap: add or remove it."
-            className="mb-2 flex flex-wrap gap-1"
+          <PositionChips
+            codes={config.positionOrder}
+            value={pos}
+            onChange={setPos}
+            className="mb-2"
           >
-            {[
-              { code: '', label: 'All' },
-              ...config.positionOrder.map((c) => ({ code: c, label: c })),
-            ].map(({ code, label }) => {
-              const on = code ? pos.includes(code) : !pos.length
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={(e) => (code ? togglePos(code, e.shiftKey) : setPos([]))}
-                  className={clsx(
-                    'min-h-9 min-w-10 touch-manipulation rounded-lg border px-2 text-xs font-semibold select-none',
-                    on
-                      ? 'border-accent bg-accent text-bg'
-                      : 'border-border bg-surface text-muted hover:bg-surface-2',
-                  )}
-                >
-                  {label}
-                </button>
-              )
-            })}
             {!isPast && (
-              <button
-                type="button"
-                aria-pressed={showLeft}
+              <Chip
+                on={showLeft}
                 onClick={() => setShowLeft(!showLeft)}
                 title="Players who left the club, dimmed after the squad"
-                className={clsx(
-                  'ml-auto min-h-9 touch-manipulation rounded-lg border px-3 text-xs font-semibold select-none',
-                  showLeft
-                    ? 'border-accent bg-accent text-bg'
-                    : 'border-border bg-surface text-muted hover:bg-surface-2',
-                )}
+                className="ml-auto px-3"
               >
                 Players who left ({(live ?? []).filter((p) => !p.in_squad).length})
-              </button>
+              </Chip>
             )}
-          </div>
+          </PositionChips>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <input
               type="search"

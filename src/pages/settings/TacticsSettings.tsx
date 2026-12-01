@@ -346,3 +346,56 @@ export function PizzaSettingsPage() {
     </SettingsShell>
   )
 }
+
+/** CSV exports: field separator and decimal mark, to match the user's Excel. */
+export function CsvSettingsPage() {
+  const { csv } = useConfig()
+  const { save, reset } = useSaveConfig('csv')
+  const [form, setForm] = useState(csv)
+  const [prev, setPrev] = useState(JSON.stringify(csv))
+  if (prev !== JSON.stringify(csv)) {
+    setPrev(JSON.stringify(csv))
+    setForm(csv)
+  }
+  const select = 'min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm'
+  return (
+    <SettingsShell
+      title="CSV export"
+      subtitle="How exported CSV files are written, so Excel opens them in columns. Excel set to Italian, German, French… uses ; and a decimal comma; set to English, a comma and a decimal point."
+      dirty={JSON.stringify(form) !== prev}
+      saving={save.isPending || reset.isPending}
+      saved={save.isSuccess}
+      error={save.error ?? reset.error}
+      onSave={() => save.mutate(form)}
+      onReset={() => reset.mutate()}
+    >
+      <SettingsSection id="csv/format" title="Format">
+        <div className="grid gap-3">
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted">Between fields</span>
+            <select
+              value={form.separator}
+              onChange={(e) => setForm({ ...form, separator: e.target.value })}
+              className={select}
+            >
+              <option value=";">; (semicolon)</option>
+              <option value=",">, (comma)</option>
+              <option value={'\t'}>Tab</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted">Decimal mark</span>
+            <select
+              value={form.decimal}
+              onChange={(e) => setForm({ ...form, decimal: e.target.value })}
+              className={select}
+            >
+              <option value=",">, (1,25)</option>
+              <option value=".">. (1.25)</option>
+            </select>
+          </label>
+        </div>
+      </SettingsSection>
+    </SettingsShell>
+  )
+}

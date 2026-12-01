@@ -142,6 +142,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'For each role and each position, the season stats that matter (xG, progressive passes, tackles won…). World ranks players by a profile: 0–100, the average of their percentiles against the players who play that position.',
       },
       {
+        to: '/settings/csv',
+        label: 'CSV export',
+        hint: 'Separator and decimal mark for Excel',
+        about:
+          'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (Italian Excel: ; and a decimal comma).',
+      },
+      {
         to: '/settings/pizza',
         label: 'Pizza charts',
         hint: 'Who players are measured against; slice colours',

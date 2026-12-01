@@ -1,3 +1,4 @@
+import { DEFAULT_CSV, type CsvSettings } from '../lib/csv'
 import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
 import { DEFAULT_POSITION_ORDER } from '../lib/positionOrder'
 import { supabase } from '../lib/supabase'
@@ -132,6 +133,8 @@ export interface AppConfig {
   statProfiles: StatProfile[]
   /** Pizza charts: pool minutes, who is compared, colours of the stat boxes. */
   pizza: PizzaSettings
+  /** CSV exports: field separator and decimal mark. */
+  csv: CsvSettings
   /** Tactic assistant: rules of thumb switched on (true) or off (false), by id. */
   tacticRules: Record<string, boolean>
   /** Tactic assistant: game ideas (needs, roles, team instructions). */
@@ -229,6 +232,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   mediaHandling: DEFAULT_MEDIA_THRESHOLDS,
   statProfiles: DEFAULT_STAT_PROFILES,
   pizza: DEFAULT_PIZZA,
+  csv: DEFAULT_CSV,
   tacticRules: {},
   gameIdeas: DEFAULT_GAME_IDEAS,
   learned: { morale: {}, knowledge: {}, rounds: {} },
@@ -356,6 +360,7 @@ export function mergeConfig(stored: Stored): AppConfig {
       ? { ...DEFAULT_CONFIG.mediaHandling, ...stored.mediaHandling }
       : DEFAULT_CONFIG.mediaHandling,
     statProfiles: stored.statProfiles ?? DEFAULT_CONFIG.statProfiles,
+    csv: { ...DEFAULT_CONFIG.csv, ...stored.csv },
     pizza: {
       ...DEFAULT_CONFIG.pizza,
       ...stored.pizza,

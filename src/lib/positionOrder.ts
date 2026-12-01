@@ -44,3 +44,11 @@ export function positionRank(p: PlayerRow, order: string[]): number {
   const known = listed.filter((i) => i >= 0)
   return known.length ? Math.min(...known) : order.length
 }
+
+/** "DR" → "D (R)", "ST" → "ST (C)", "AMC" → "AM (C)", "GK" → "GK"; FM text stays as it is. */
+export function positionText(code: string): string {
+  if (code.includes('(')) return code
+  if (code === 'ST') return 'ST (C)'
+  const m = code.match(/^(WB|AM|D|M)([RLC])$/)
+  return m ? `${m[1]} (${m[2]})` : code
+}

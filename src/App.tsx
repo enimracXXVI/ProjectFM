@@ -51,6 +51,7 @@ import { TacticAssistant } from './pages/TacticAssistant'
 import { TraitsSettings } from './pages/settings/TraitNames'
 import { Training } from './pages/Training'
 import {
+  CsvSettingsPage,
   PizzaSettingsPage,
   PositionOrderSettings,
   RoleWarningsSettings,
@@ -148,6 +149,7 @@ function SignedIn() {
         <Route path="settings/training-roles" element={<TrainingRolesSettings />} />
         <Route path="settings/stat-profiles" element={<StatProfilesSettings />} />
         <Route path="settings/pizza" element={<PizzaSettingsPage />} />
+        <Route path="settings/csv" element={<CsvSettingsPage />} />
         <Route path="settings/tactic-rules" element={<TacticRulesSettings />} />
         <Route path="settings/game-ideas" element={<GameIdeasSettings />} />
         <Route path="settings/traits" element={<TraitsSettings />} />
