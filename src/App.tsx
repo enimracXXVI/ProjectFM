@@ -61,6 +61,7 @@ import {
 } from './pages/settings/TacticsSettings'
 import { InstructionsSettings, PlayerInstructionsSettings } from './pages/settings/Instructions'
 import { DatabaseSettings } from './pages/settings/Database'
+import { ClubLeaguesSettings } from './pages/settings/ClubLeagues'
 import { ColoursSettings } from './pages/settings/Colours'
 import { NoteCategoriesSettings } from './pages/settings/NoteCategories'
 import { Notes } from './pages/Notes'
@@ -152,6 +153,7 @@ function SignedIn() {
         <Route path="settings/pizza" element={<PizzaSettingsPage />} />
         <Route path="settings/csv" element={<CsvSettingsPage />} />
         <Route path="settings/plans" element={<PlansSettingsPage />} />
+        <Route path="settings/club-leagues" element={<ClubLeaguesSettings />} />
         <Route path="settings/tactic-rules" element={<TacticRulesSettings />} />
         <Route path="settings/game-ideas" element={<GameIdeasSettings />} />
         <Route path="settings/traits" element={<TraitsSettings />} />

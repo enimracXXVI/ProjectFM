@@ -215,8 +215,10 @@ export function SeasonSettings() {
             onChange={(e) => setYear(e.target.value as typeof year)}
             className="min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm"
           >
+            <option value="start">
+              The year the season starts (2026 = 2026/27): checked in FM27, the default
+            </option>
             <option value="auto">Auto</option>
-            <option value="start">The year the season starts (2026 = 2026/27)</option>
             <option value="end">The year the season ends (2027 = 2026/27)</option>
           </select>
         </label>

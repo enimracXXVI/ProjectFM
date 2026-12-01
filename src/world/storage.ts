@@ -114,6 +114,15 @@ export async function uploadSeasonStats(
   if (error) throw new Error(error.message)
 }
 
+/** Removes the stats files of these seasons. */
+export async function deleteSeasonStats(careerId: string, seasons: number[]): Promise<void> {
+  const dir = await folder(careerId)
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .remove(seasons.map((s) => `${dir}/${statsName(s)}`))
+  if (error) throw new Error(error.message)
+}
+
 /** Stored season stats files: start year and size in bytes. */
 export async function listStatsFiles(
   careerId: string,

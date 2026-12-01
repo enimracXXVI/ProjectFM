@@ -13,7 +13,7 @@ import {
 } from '../data/api'
 import type { Career } from '../data/db'
 import { usePlayers, useStaff } from '../data/hooks'
-import { saveSeasonOf, seasonText } from '../data/seasons'
+import { saveSeasonOf, seasonText, seasonYear } from '../data/seasons'
 import type { DumpSummary } from '../import/dump'
 import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
@@ -105,6 +105,7 @@ export function SaveImport({
         history ?? null,
         historyYear,
         data.worldHistoryError,
+        seasonYear(target.start_season) ?? seasonYear(target.current_season),
       )
       if (past.lines.some((l) => l.done === 'stored')) {
         await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
@@ -249,6 +250,12 @@ export function SaveImport({
                     </li>
                   ))}
                 </ul>
+                {r.past.removed?.length ? (
+                  <>
+                    Removed (stored earlier under the wrong year):{' '}
+                    {r.past.removed.map(seasonText).join(', ')}
+                  </>
+                ) : null}
               </>
             ) : (
               `Past seasons from the save's history: none stored${r.past.note ? ` (${r.past.note})` : ''}`

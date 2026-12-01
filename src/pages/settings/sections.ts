@@ -326,6 +326,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'Two things from FM’s match engine data: how many rating points each event gives each role, and how tactical familiarity grows from training (the share each tactic gets, and the boost from coaches, players and time at the club). The Training page uses the second.',
       },
       {
+        to: '/settings/club-leagues',
+        label: 'Club leagues',
+        hint: 'Pick the league of clubs the save gives none',
+        about:
+          'Around the start of a season FM may not have made a league’s new table and fixtures yet, so its clubs have no league in World, the CSV and the pizzas. Pick their league here (or add one the save does not have); it applies while the save gives none.',
+      },
+      {
         to: '/settings/names',
         label: 'FM names and words',
         hint: 'Morale words, competitions, cup rounds, staff jobs',

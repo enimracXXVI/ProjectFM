@@ -35,3 +35,44 @@ export function leagueName(
   const named = competitions[String(id)]?.name || info?.name || `#${id}`
   return info?.nation != null ? `${fmNation(info.nation)} – ${named}` : named
 }
+
+/**
+ * Leagues the user set for clubs the save gives none (Settings > Club leagues): their players
+ * get that league, and a league the save has no table for gets an entry (named from
+ * Settings > FM names and words, level from its clubs' reputation).
+ */
+export function withClubLeagues(
+  file: WorldFile,
+  clubLeagues: Record<string, number>,
+  competitions: Record<string, CompetitionInfo>,
+): WorldFile {
+  const set = Object.entries(clubLeagues)
+  if (!set.length) return file
+  const reps = new Map<number, Map<number, number>>()
+  let changed = false
+  const rows = file.rows.map((r) => {
+    const want = r[23] != null ? clubLeagues[String(r[23])] : undefined
+    if (want === undefined || r[28] != null) return r
+    changed = true
+    if (r[27]) {
+      const m = reps.get(want) ?? new Map<number, number>()
+      m.set(r[23]!, r[27])
+      reps.set(want, m)
+    }
+    const copy = [...r] as WorldRow
+    copy[28] = want
+    return copy
+  })
+  if (!changed) return file
+  const leagues = { ...file.leagues }
+  for (const [id, clubs] of reps) {
+    if (leagues[String(id)]) continue
+    const values = [...clubs.values()]
+    leagues[String(id)] = {
+      name: competitions[String(id)]?.name ?? null,
+      clubs: values.length,
+      rep: Math.round(values.reduce((a, b) => a + b, 0) / values.length),
+    }
+  }
+  return { ...file, rows, leagues }
+}

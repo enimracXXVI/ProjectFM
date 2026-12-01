@@ -167,6 +167,8 @@ export interface AppConfig {
   positionOrder: string[]
   /** Squad's Playing Time sort: FM's squad statuses, highest first. */
   playingTimeOrder: string[]
+  /** Leagues set by hand for clubs the save gives none (club Unique ID → league id). */
+  clubLeagues: Record<string, number>
   /** What the year of an archived season in the save's history is: auto, start or end year. */
   historyYear: HistoryYear
   /** Month (1–12) a new season starts: a save dated on or after it is the next season. */
@@ -260,7 +262,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   briefingLowFit: 55,
   // Confirmed by the user: a save dated 1 July 2027 is the start of 2027/28
   seasonStartMonth: 7,
-  historyYear: 'auto',
+  // FM27's history year is the season's start year (Brescianini: FM's 2026/27 = year 2026)
+  historyYear: 'start',
+  clubLeagues: {},
   positionOrder: DEFAULT_POSITION_ORDER,
   // fmsave's squad status codes, the goalkeeper statuses beside their outfield level (?)
   playingTimeOrder: [
@@ -401,6 +405,7 @@ export function mergeConfig(stored: Stored): AppConfig {
     briefingLowFit: stored.briefingLowFit ?? DEFAULT_CONFIG.briefingLowFit,
     seasonStartMonth: stored.seasonStartMonth ?? DEFAULT_CONFIG.seasonStartMonth,
     historyYear: stored.historyYear ?? DEFAULT_CONFIG.historyYear,
+    clubLeagues: stored.clubLeagues ?? DEFAULT_CONFIG.clubLeagues,
     positionOrder: stored.positionOrder?.length
       ? stored.positionOrder
       : DEFAULT_CONFIG.positionOrder,

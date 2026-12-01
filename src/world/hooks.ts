@@ -1,7 +1,34 @@
 import { useQuery } from '@tanstack/react-query'
-import { listStatsSeasons, loadSeasonStats, loadWorld, loadWorldStaff } from './storage'
+import { useCallback } from 'react'
+import { useConfig } from '../lib/config'
+import { withClubLeagues } from './leagues'
+import {
+  listStatsSeasons,
+  loadSeasonStats,
+  loadWorld,
+  loadWorldStaff,
+  type LoadedWorld,
+} from './storage'
 
+/** The world database, with the leagues set by hand in Settings > Club leagues. */
 export function useWorld(careerId: string) {
+  const { clubLeagues, competitions } = useConfig()
+  const select = useCallback(
+    (w: LoadedWorld | null) =>
+      w && { ...w, file: withClubLeagues(w.file, clubLeagues, competitions) },
+    [clubLeagues, competitions],
+  )
+  return useQuery({
+    queryKey: ['world', careerId],
+    queryFn: () => loadWorld(careerId),
+    staleTime: Infinity,
+    retry: 1,
+    select,
+  })
+}
+
+/** The world database as the save gave it (Settings > Club leagues lists what it lacks). */
+export function useRawWorld(careerId: string) {
   return useQuery({
     queryKey: ['world', careerId],
     queryFn: () => loadWorld(careerId),

@@ -1,12 +1,13 @@
 /**
  * Past seasons' stats from the save's own player history (FM keeps each finished season).
  * The save reader gives a year per archived season without saying whether it is the year the
- * season starts or ends. Settings > Seasons says which; "auto" lines the most recent year the
- * user's own players have archived stats in up with the season just finished.
+ * season starts or ends. FM27 keeps the start year (Brescianini's 2026/27 in FM is the save's
+ * year 2026), so that is the default; Settings > Seasons can say otherwise, and "auto" lines
+ * the year holding most of the user's players up with the season just finished.
  */
 import type { Career } from '../data/db'
 import type { SaveHistory } from '../import/readSave'
-import { listStatsFiles, uploadSeasonStats } from './storage'
+import { deleteSeasonStats, listStatsFiles, uploadSeasonStats } from './storage'
 
 export type HistoryYear = 'auto' | 'start' | 'end'
 
@@ -26,13 +27,24 @@ export interface HistoryResult {
   /** How the years were read: "start", "end" (or why none were stored). */
   note: string | null
   mapping: 'start' | 'end' | null
+  /** Seasons removed: before the career and not in the history (stored under a wrong year). */
+  removed?: number[]
 }
 
-/** How many years to add to a history year to get the season's start year (null: unclear). */
-export function historyOffset(latestMine: number | null, season: number): number | null {
-  if (latestMine === null) return null
-  if (latestMine === season - 1) return 0
-  if (latestMine === season) return -1
+/**
+ * How many years to add to a history year to get the season's start year (null: unclear):
+ * the year holding most of the user's players is the season just finished. (A single player
+ * of theirs can already have a line for the new season.)
+ */
+export function historyOffset(
+  about: Record<string, { mine: number }>,
+  season: number,
+): number | null {
+  const best = Object.entries(about).sort(([, a], [, b]) => b.mine - a.mine)[0]
+  if (!best || !best[1].mine) return null
+  const year = Number(best[0])
+  if (year === season - 1) return 0
+  if (year === season) return -1
   return null
 }
 
@@ -46,17 +58,18 @@ export async function storeHistory(
   history: SaveHistory | null,
   mode: HistoryYear,
   error?: string,
+  /** The career's first season (start year): older seasons can only come from the history. */
+  firstSeason: number | null = null,
 ): Promise<HistoryResult> {
   const none = (note: string): HistoryResult => ({ lines: [], note, mapping: null })
   if (!history) return none(error ?? 'the save reader gave no history')
   if (season === null) return none('the save’s season is not known')
-  const offset =
-    mode === 'start' ? 0 : mode === 'end' ? -1 : historyOffset(history.latestMine, season)
+  const offset = mode === 'start' ? 0 : mode === 'end' ? -1 : historyOffset(history.about, season)
   if (offset === null)
     return none(
       history.latestMine === null
         ? 'no archived stats for your players'
-        : `its latest year (${history.latestMine}) does not line up with this season`,
+        : 'its years do not line up with this season: pick the year in Settings > Seasons',
     )
   const have = new Map((await listStatsFiles(career.id)).map((f) => [f.season, f.size]))
   const lines: HistoryLine[] = []
@@ -76,5 +89,12 @@ export async function storeHistory(
     await uploadSeasonStats(career.id, start, y.blob)
     lines.push({ ...base, season: start, done: 'stored' })
   }
-  return { lines, note: null, mapping: offset === 0 ? 'start' : 'end' }
+  // Seasons before the career that this reading did not give: stored earlier under a wrong
+  // year, so they go
+  const given = new Set(lines.map((l) => l.season))
+  const stale = [...have.keys()].filter(
+    (s) => firstSeason !== null && s < firstSeason && !given.has(s),
+  )
+  if (stale.length) await deleteSeasonStats(career.id, stale)
+  return { lines, note: null, mapping: offset === 0 ? 'start' : 'end', removed: stale }
 }
