@@ -223,10 +223,6 @@ export function Compare() {
               <span>▲ best · = all the same</span>
             </p>
           )}
-          <CompareRows rows={rows.top} series={series} />
-          <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-            Attributes
-          </h3>
           <div className="rounded-xl border border-border bg-surface p-3">
             <AttributeGrid
               players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
@@ -234,11 +230,9 @@ export function Compare() {
               role={role}
             />
           </div>
-          {rows.bottom.length > 0 && (
-            <div className="mt-6">
-              <CompareRows rows={rows.bottom} series={series} />
-            </div>
-          )}
+          <div className="mt-4">
+            <CompareRows rows={rows} series={series} />
+          </div>
         </>
       )}
     </>
@@ -285,11 +279,7 @@ function numCells(
   )
 }
 
-function buildRows(
-  players: PlayerRow[],
-  role: RoleDef | undefined,
-  config: AppConfig,
-): { top: Row[]; bottom: Row[] } {
+function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppConfig): Row[] {
   const rows: Row[] = []
   const group = (label: string) => rows.push({ type: 'group', label })
   const row = (label: string, cells: Cell[], mark?: 'key' | 'preferred') =>
@@ -324,6 +314,20 @@ function buildRows(
   ])
     if (players.some((p) => p.extra[key])) row(label, textCells(players.map((p) => p.extra[key])))
 
+  const ratings = players.map((p) => parsePositionRatings(p.extra['Reader positions']))
+  const positions = POSITION_ORDER.filter((pos) => ratings.some((r) => (r[pos] ?? 0) >= 10))
+  if (positions.length) {
+    group('Positions')
+    for (const pos of positions)
+      row(
+        pos,
+        numCells(
+          ratings.map((r) => r[pos] ?? null),
+          { color: (v) => attrColor(v) },
+        ),
+      )
+  }
+
   group('Roles')
   if (role)
     row(
@@ -350,28 +354,11 @@ function buildRows(
     )
   }
 
-  // Attributes come between these rows and the rest, in FM's layout (AttributeGrid)
-  const split = rows.length
-
-  const ratings = players.map((p) => parsePositionRatings(p.extra['Reader positions']))
-  const positions = POSITION_ORDER.filter((pos) => ratings.some((r) => (r[pos] ?? 0) >= 10))
-  if (positions.length) {
-    group('Position ratings')
-    for (const pos of positions)
-      row(
-        pos,
-        numCells(
-          ratings.map((r) => r[pos] ?? null),
-          { color: (v) => attrColor(v) },
-        ),
-      )
-  }
-
   if (config.showHidden) {
     const hidden = ['CA', 'PA', ...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, l]) => l)]
     const shown = hidden.filter((k) => players.some((p) => p.extra[k]))
     if (shown.length) {
-      group('Hidden values')
+      group('Hidden')
       for (const k of shown) {
         const nums = players.map((p) => (p.extra[k] ? Number(p.extra[k]) : null))
         const scale20 = k !== 'CA' && k !== 'PA'
@@ -385,7 +372,7 @@ function buildRows(
       }
     }
   }
-  return { top: rows.slice(0, split), bottom: rows.slice(split) }
+  return rows
 }
 
 const POSITION_ORDER = [
@@ -456,14 +443,14 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
           r.type === 'group' ? (
             <h3
               key={i}
-              className="mt-4 mb-1 text-xs font-semibold tracking-wide text-muted uppercase"
+              className="mt-3 mb-0.5 text-xs font-semibold tracking-wide text-muted uppercase"
             >
               {r.label}
             </h3>
           ) : (
             <div
               key={i}
-              className={clsx('border-b border-border/60 px-1 py-1.5', r.mark && MARK[r.mark])}
+              className={clsx('border-b border-border/60 px-1 py-0.5', r.mark && MARK[r.mark])}
             >
               <div className="text-xs text-muted">{r.label}</div>
               <div className="grid gap-1 text-center text-sm tabular-nums" style={cols}>
@@ -482,12 +469,12 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
 
       {/* Tablet and desktop */}
       <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm leading-tight">
           <thead className="bg-surface-2 text-left text-xs text-muted">
             <tr>
-              <th className="sticky left-0 z-[1] bg-surface-2 px-4 py-3 shadow-[inset_-1px_0_0_var(--color-border)]" />
+              <th className="sticky left-0 z-[1] bg-surface-2 px-3 py-1.5 shadow-[inset_-1px_0_0_var(--color-border)]" />
               {series.map((s) => (
-                <th key={s.player.id} className="min-w-32 px-3 py-3 font-semibold text-text">
+                <th key={s.player.id} className="min-w-32 px-3 py-1.5 font-semibold text-text">
                   <span className="inline-flex items-center gap-2">
                     <span
                       className="size-2.5 shrink-0 rounded-full"
@@ -505,10 +492,10 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
                 <tr key={i} className="border-t border-border bg-surface-2/50">
                   <th
                     colSpan={series.length + 1}
-                    className="px-4 py-2 text-left text-xs font-semibold tracking-wide text-muted uppercase"
+                    className="px-3 py-1 text-left text-xs font-semibold tracking-wide text-muted uppercase"
                   >
                     {/* Only the text sticks, so the heading stays put when scrolling sideways */}
-                    <span className="sticky left-4">{r.label}</span>
+                    <span className="sticky left-3">{r.label}</span>
                   </th>
                 </tr>
               ) : (
@@ -527,7 +514,7 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
                   <th
                     scope="row"
                     className={clsx(
-                      'sticky left-0 z-[1] bg-surface px-4 py-2 text-left font-normal whitespace-nowrap text-muted shadow-[inset_-1px_0_0_var(--color-border)]',
+                      'sticky left-0 z-[1] bg-surface px-3 py-0.5 text-left font-normal whitespace-nowrap text-muted shadow-[inset_-1px_0_0_var(--color-border)]',
                       r.mark && MARK_LABEL[r.mark],
                     )}
                   >
@@ -537,7 +524,7 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
                     <td
                       key={j}
                       className={clsx(
-                        'px-3 py-2 whitespace-nowrap',
+                        'px-3 py-0.5 whitespace-nowrap',
                         c.className,
                         c.best && 'font-semibold',
                       )}
