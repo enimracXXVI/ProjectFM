@@ -1,3 +1,4 @@
+import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
 import { DEFAULT_POSITION_ORDER } from '../lib/positionOrder'
 import { supabase } from '../lib/supabase'
 import {
@@ -129,6 +130,8 @@ export interface AppConfig {
   mediaHandling: MediaThresholds
   /** Figures that matter for each role and position (World stat profiles). */
   statProfiles: StatProfile[]
+  /** Pizza charts: pool minutes, who is compared, colours of the stat boxes. */
+  pizza: PizzaSettings
   /** Tactic assistant: rules of thumb switched on (true) or off (false), by id. */
   tacticRules: Record<string, boolean>
   /** Tactic assistant: game ideas (needs, roles, team instructions). */
@@ -223,6 +226,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   pictures: DEFAULT_PICTURES,
   mediaHandling: DEFAULT_MEDIA_THRESHOLDS,
   statProfiles: DEFAULT_STAT_PROFILES,
+  pizza: DEFAULT_PIZZA,
   tacticRules: {},
   gameIdeas: DEFAULT_GAME_IDEAS,
   learned: { morale: {}, knowledge: {}, rounds: {} },
@@ -329,6 +333,11 @@ export function mergeConfig(stored: Stored): AppConfig {
       ? { ...DEFAULT_CONFIG.mediaHandling, ...stored.mediaHandling }
       : DEFAULT_CONFIG.mediaHandling,
     statProfiles: stored.statProfiles ?? DEFAULT_CONFIG.statProfiles,
+    pizza: {
+      ...DEFAULT_CONFIG.pizza,
+      ...stored.pizza,
+      colors: { ...DEFAULT_CONFIG.pizza.colors, ...stored.pizza?.colors },
+    },
     tacticRules: { ...DEFAULT_CONFIG.tacticRules, ...stored.tacticRules },
     gameIdeas: stored.gameIdeas ?? DEFAULT_CONFIG.gameIdeas,
     learned: { ...DEFAULT_CONFIG.learned, ...stored.learned },

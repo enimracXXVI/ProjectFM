@@ -142,6 +142,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'For each role and each position, the season stats that matter (xG, progressive passes, tackles won…). World ranks players by a profile: 0–100, the average of their percentiles against the players who play that position.',
       },
       {
+        to: '/settings/pizza',
+        label: 'Pizza charts',
+        hint: 'Who players are measured against; slice colours',
+        about:
+          'Pizza charts (player Season stats tab, Compare) show a player’s percentile in each figure of a stat profile. Set the minutes a player needs to be in the comparison pool, whether the pool is everyone or only the player’s league, and the colour of each stat box.',
+      },
+      {
         to: '/settings/statuses',
         label: 'Statuses',
         hint: 'Meaning, description and colours of FM status codes',

@@ -4,7 +4,10 @@ import { useMemo } from 'react'
 import { scoreTextColor } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import { scoreColor } from '../../lib/roleFit'
-import { DEFAULT_PROFILE_MINUTES, fitsProfile, profileScores } from '../../world/profiles'
+import { fitsProfile, profileScores } from '../../world/profiles'
+import { pizzaParts, pizzaScore, pizzaSlices, type PoolPlayer } from '../../world/pizza'
+import { PizzaChart } from '../PizzaChart'
+import { ProfileSelect } from '../ProfileSelect'
 import { useCurrentCareer } from '../../lib/career'
 import { seasonText } from '../../data/seasons'
 import { useSeasonStats, useStatsSeasons } from '../../world/hooks'
@@ -28,12 +31,18 @@ export function SeasonStatsPanel({
   uid,
   positions,
   pool,
+  league = null,
+  name = 'Player',
 }: {
   uid: number
   /** The player's FM positions, for the stat profiles that compare him. */
   positions?: string | null
-  /** Every player (id and positions) the profiles compare against. */
-  pool?: { id: number; positions: string | null }[]
+  /** Every player (id, positions, league) the profiles compare against. */
+  pool?: PoolPlayer[]
+  /** His league (FM database id), for pizzas measured within his league. */
+  league?: number | null
+  /** His name, beside his values. */
+  name?: string
 }) {
   const config = useConfig()
   const career = useCurrentCareer()
@@ -42,6 +51,7 @@ export function SeasonStatsPanel({
   const season = picked ?? seasons?.[0] ?? null
   const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
   const { data: file, isPending, error } = useSeasonStats(career.id, season)
+  const minMinutes = config.pizza.minMinutes
   const s = useMemo(() => (file ? statsIndex(file, kind).get(uid) : undefined), [file, kind, uid])
   // His stat profiles (roles and positions he plays): percentiles against that pool
   const profiles = useMemo(() => {
@@ -49,8 +59,28 @@ export function SeasonStatsPanel({
     const index = statsIndex(file, kind)
     return config.statProfiles
       .filter((p) => fitsProfile(p, positions ?? null))
-      .map((p) => ({ p, score: profileScores(p, pool, index, DEFAULT_PROFILE_MINUTES).get(uid) }))
-  }, [file, pool, s, kind, config.statProfiles, positions, uid])
+      .map((p) => ({ p, score: profileScores(p, pool, index, minMinutes).get(uid) }))
+  }, [file, pool, s, kind, config.statProfiles, positions, uid, minMinutes])
+  // Pizza: one profile (his first by default), percentiles against its pool
+  const [pizzaId, setPizzaId] = useUrlState<string | null>('pizza', null)
+  const pizzaProfile =
+    config.statProfiles.find((p) => p.id === pizzaId) ??
+    profiles[0]?.p ??
+    config.statProfiles[0] ??
+    null
+  const pizza = useMemo(() => {
+    if (!file || !pool || !s || !pizzaProfile) return null
+    const { parts, poolSize } = pizzaParts(
+      pizzaProfile,
+      [uid],
+      pool,
+      statsIndex(file, kind),
+      minMinutes,
+      config.pizza.pool === 'league' ? league : null,
+    )
+    const mine = parts.get(uid) ?? []
+    return { parts: mine, poolSize, score: pizzaScore(mine) }
+  }, [file, pool, s, pizzaProfile, uid, kind, minMinutes, config.pizza.pool, league])
   // Boxes of rows: totals (with per 90 where it means something), then shares
   const groups = useMemo(() => {
     if (!s) return []
@@ -143,6 +173,18 @@ export function SeasonStatsPanel({
               </a>
             ))}
           </nav>
+          {pizza && pizzaProfile && (
+            <div className="max-w-xl">
+              <PizzaChart
+                title="Pizza"
+                action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
+                slices={pizzaSlices(pizzaProfile)}
+                series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
+                colors={config.pizza.colors}
+                note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
+              />
+            </div>
+          )}
           {profiles.length > 0 && (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {profiles.map(({ p, score }) => (
@@ -162,7 +204,7 @@ export function SeasonStatsPanel({
                   </h2>
                   {!score ? (
                     <p className="text-sm text-muted">
-                      Fewer than {DEFAULT_PROFILE_MINUTES} minutes: not compared yet.
+                      Fewer than {minMinutes} minutes: not compared yet.
                     </p>
                   ) : (
                     <table className="w-full text-sm tabular-nums">

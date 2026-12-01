@@ -9,7 +9,14 @@ import {
 } from '../lib/roleMarks'
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
-import { useUrlState } from '../lib/urlState'
+import { TEXT, useUrlState } from '../lib/urlState'
+import { PizzaChart } from '../components/PizzaChart'
+import { ProfileSelect } from '../components/ProfileSelect'
+import { pizzaParts, pizzaScore, pizzaSlices } from '../world/pizza'
+import { fitsProfile } from '../world/profiles'
+import { useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { STAT_KINDS, statsIndex, type StatKind } from '../world/stats'
+import { seasonText } from '../data/seasons'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PlayerSearch } from '../components/PlayerSearch'
 import { searchItems } from '../lib/search'
@@ -229,6 +236,9 @@ export function Compare() {
               goalkeepers={kind === 'goalkeepers'}
               role={role}
             />
+          </div>
+          <div className="mt-4 max-w-2xl">
+            <ComparePizza series={series} />
           </div>
           <div className="mt-4">
             <CompareRows rows={rows} series={series} />
@@ -572,4 +582,103 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number]): PlayerRow {
     in_squad: false,
     updated_at: '',
   }
+}
+
+/**
+ * Everyone on one pizza for one stat profile: the first player filled, the others as lines.
+ * Season stats from the save imports, percentiles against the profile's pool.
+ */
+function ComparePizza({ series }: { series: Series[] }) {
+  const config = useConfig()
+  const career = useCurrentCareer()
+  const world = useWorld(career.id).data?.file
+  const { data: seasons } = useStatsSeasons(career.id)
+  const [picked, setPicked] = useUrlState<number | null>('stats-season', null)
+  const season = picked ?? seasons?.[0] ?? null
+  const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
+  const { data: file, isPending } = useSeasonStats(career.id, season)
+  const [pizzaId, setPizzaId] = useUrlState<string | null>('pizza', null)
+  const first = series[0]?.player
+  const profile =
+    config.statProfiles.find((p) => p.id === pizzaId) ??
+    config.statProfiles.find((p) => fitsProfile(p, first?.positions ?? null)) ??
+    config.statProfiles[0] ??
+    null
+  const pool = useMemo(
+    () => world?.rows.map((r) => ({ id: r[0], positions: r[7], league: r[28] ?? null })) ?? [],
+    [world],
+  )
+  const ids = series.map((s) => s.player.fm_uid)
+  const league =
+    config.pizza.pool === 'league' && first?.fm_uid != null
+      ? (world?.rows.find((r) => r[0] === first.fm_uid)?.[28] ?? null)
+      : null
+  const result = useMemo(() => {
+    if (!file || !profile) return null
+    return pizzaParts(
+      profile,
+      ids.filter((x): x is number => x != null),
+      pool,
+      statsIndex(file, kind),
+      config.pizza.minMinutes,
+      league,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, profile, ids.join(','), pool, kind, config.pizza.minMinutes, league])
+  const select = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal'
+  if (!seasons?.length)
+    return (
+      <p className="text-sm text-muted">
+        Pizza: no season stats yet. They are stored for every player from the next save import on.
+      </p>
+    )
+  if (!profile) return null
+  const pizzaSeries = series.map((s) => {
+    const parts =
+      (s.player.fm_uid != null ? result?.parts.get(s.player.fm_uid) : undefined) ??
+      profile.metrics.map(() => ({ value: null, pct: null }))
+    return { name: s.name, color: s.color, parts, score: pizzaScore(parts) }
+  })
+  return (
+    <PizzaChart
+      title="Pizza"
+      action={
+        <span className="flex flex-wrap gap-1.5">
+          <ProfileSelect value={profile.id} onChange={setPizzaId} />
+          <select
+            aria-label="Season"
+            value={season ?? ''}
+            onChange={(e) => setPicked(Number(e.target.value))}
+            className={select}
+          >
+            {seasons.map((y) => (
+              <option key={y} value={y}>
+                {seasonText(y)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Competitions"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as StatKind)}
+            className={select}
+          >
+            {STAT_KINDS.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </span>
+      }
+      slices={pizzaSlices(profile)}
+      series={pizzaSeries}
+      colors={config.pizza.colors}
+      note={
+        isPending
+          ? 'Opening the season stats…'
+          : `Percentiles against ${result?.poolSize ?? 0} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${league ? ` in ${first?.name ?? 'the first player'}'s league` : ''}. Players without minutes have no slice.`
+      }
+    />
+  )
 }

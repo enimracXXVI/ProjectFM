@@ -44,7 +44,7 @@ export function WorldPlayer() {
   }, [data, id])
   // Everyone the stat profiles compare him with
   const pool = useMemo(
-    () => data?.file.rows.map((r) => ({ id: r[0], positions: r[7] })) ?? [],
+    () => data?.file.rows.map((r) => ({ id: r[0], positions: r[7], league: r[28] ?? null })) ?? [],
     [data],
   )
 
@@ -248,7 +248,15 @@ export function WorldPlayer() {
         </div>
       )}
 
-      {tab === 'stats' && <SeasonStatsPanel uid={p.id} positions={p.positions} pool={pool} />}
+      {tab === 'stats' && (
+        <SeasonStatsPanel
+          uid={p.id}
+          positions={p.positions}
+          pool={pool}
+          league={p.league}
+          name={p.name}
+        />
+      )}
 
       {tab === 'notes' && <NotesPanel scope={{ kind: 'world', id: String(p.id), name: p.name }} />}
     </>

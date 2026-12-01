@@ -239,3 +239,80 @@ export function PositionOrderSettings() {
     </SettingsShell>
   )
 }
+
+/** Pizza charts: pool minutes, who players are measured against, stat box colours. */
+export function PizzaSettingsPage() {
+  const { pizza } = useConfig()
+  const { save, reset } = useSaveConfig('pizza')
+  const stored = JSON.stringify(pizza)
+  const [form, setForm] = useState(pizza)
+  const [minutes, setMinutes] = useState(String(pizza.minMinutes))
+  const [prev, setPrev] = useState(stored)
+  if (prev !== stored) {
+    setPrev(stored)
+    setForm(pizza)
+    setMinutes(String(pizza.minMinutes))
+  }
+  const m = Number(minutes)
+  const valid = minutes.trim() !== '' && Number.isInteger(m) && m >= 0
+  const next = { ...form, minMinutes: valid ? m : form.minMinutes }
+  return (
+    <SettingsShell
+      title="Pizza charts"
+      subtitle="Who a player's percentiles are measured against, and the slice colours. The figures of each pizza are the stat profile's (Settings > Stat profiles)."
+      dirty={valid && JSON.stringify(next) !== stored}
+      saving={save.isPending || reset.isPending}
+      saved={save.isSuccess}
+      error={save.error ?? reset.error}
+      onSave={() => valid && save.mutate(next)}
+      onReset={() => reset.mutate()}
+    >
+      <SettingsSection id="pizza/pool" title="Compared with" className="mb-4">
+        <div className="grid gap-3">
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted">
+              Minutes a player needs (in the season and competitions shown) to be in the pool
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+              className={input}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted">Players in the pool</span>
+            <select
+              value={form.pool}
+              onChange={(e) => setForm({ ...form, pool: e.target.value as 'all' | 'league' })}
+              className="min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm"
+            >
+              <option value="all">Everyone in the world database who plays the positions</option>
+              <option value="league">
+                Only the player&apos;s league (Compare: the first player&apos;s)
+              </option>
+            </select>
+          </label>
+        </div>
+      </SettingsSection>
+      <SettingsSection id="pizza/colours" title="Slice colours">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {Object.entries(form.colors).map(([group, colour]) => (
+            <label key={group} className="flex items-center gap-2 text-sm">
+              <input
+                type="color"
+                value={colour}
+                onChange={(e) =>
+                  setForm({ ...form, colors: { ...form.colors, [group]: e.target.value } })
+                }
+                className="h-9 w-12 rounded border border-border bg-surface-2"
+              />
+              {group}
+            </label>
+          ))}
+        </div>
+      </SettingsSection>
+    </SettingsShell>
+  )
+}

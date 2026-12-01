@@ -4,6 +4,9 @@ import { ConesIcon } from '../components/ConesIcon'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FocusSelect } from '../components/FocusSelect'
 import { NotesPanel } from '../components/NotesPanel'
+import { SeasonStatsPanel } from '../components/profile/SeasonStatsPanel'
+import { useWorld } from '../world/hooks'
+import { useMemo } from 'react'
 import { DevChart } from '../components/profile/DevChart'
 import {
   ProfileStrip,
@@ -37,7 +40,7 @@ import { FOCUS_KEY } from '../training/focus'
 
 const HIDDEN_LIST = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
 
-type Tab = 'profile' | 'development' | 'contract' | 'notes'
+type Tab = 'profile' | 'development' | 'contract' | 'stats' | 'notes'
 
 export function PlayerDetail() {
   const { id = '' } = useParams()
@@ -116,6 +119,7 @@ export function PlayerDetail() {
     ['profile', 'Profile'],
     ['development', 'Development'],
     ['contract', 'Contract & Stats'],
+    ['stats', 'Season stats'],
     ['notes', 'Notes'],
   ]
 
@@ -189,6 +193,8 @@ export function PlayerDetail() {
       {tab === 'contract' && (
         <ContractAndStats player={p} club={career.club} season={career.current_season ?? null} />
       )}
+
+      {tab === 'stats' && <SquadSeasonStats player={p} />}
 
       {tab === 'notes' && <NotesPanel scope={{ kind: 'player', id: p.id }} />}
     </>
@@ -357,5 +363,28 @@ export function ReachLines({
         </Tooltip>
       ))}
     </>
+  )
+}
+
+/** Season stats and pizza of a squad player, measured against the world database. */
+function SquadSeasonStats({ player }: { player: PlayerRow }) {
+  const career = useCurrentCareer()
+  const { data, isPending } = useWorld(career.id)
+  const pool = useMemo(
+    () => data?.file.rows.map((r) => ({ id: r[0], positions: r[7], league: r[28] ?? null })) ?? [],
+    [data],
+  )
+  if (player.fm_uid == null)
+    return <p className="text-sm text-muted">No FM Unique ID yet: import your save first.</p>
+  if (isPending) return <p className="text-sm text-muted">Opening the world database…</p>
+  const league = data?.file.rows.find((r) => r[0] === player.fm_uid)?.[28] ?? null
+  return (
+    <SeasonStatsPanel
+      uid={player.fm_uid}
+      positions={player.positions}
+      pool={pool}
+      league={league}
+      name={player.name}
+    />
   )
 }
