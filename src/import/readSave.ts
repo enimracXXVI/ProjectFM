@@ -23,7 +23,7 @@ export interface SaveHistory {
   /** The most recent year the user's own players have archived stats in. */
   latestMine: number | null
   /** Per FM history year: players with minutes, and how many are the user's. */
-  about: Record<string, { players: number; mine: number }>
+  about: Record<string, { players: number; mine: number; noMinutes?: number }>
   years: { year: number; blob: Blob; players: number }[]
 }
 

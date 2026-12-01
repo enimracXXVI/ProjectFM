@@ -243,7 +243,11 @@ export function SaveImport({
                 <ul className="ml-4 list-disc">
                   {r.past.lines.map((l) => (
                     <li key={l.year}>
-                      year {l.year}: {l.players.toLocaleString()} players, {l.mine} of yours →{' '}
+                      year {l.year}: {l.players.toLocaleString()} players
+                      {l.noMinutes
+                        ? ` (${l.noMinutes.toLocaleString()} with appearances but no minutes)`
+                        : ''}
+                      , {l.mine} of yours →{' '}
                       {l.season === null
                         ? 'this season, not stored'
                         : `${seasonText(l.season)} ${l.done === 'stored' ? 'stored' : 'kept as it was (the app has as much)'}`}

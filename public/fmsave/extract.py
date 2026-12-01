@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 34
+READER_VERSION = 35
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -425,7 +425,7 @@ def _leagues_from_history(save, groups, nation):
     """{club uid: (league competition id, member clubs)} for clubs not in `groups`, from the
     league lines of last season's player history (the year with most lines)."""
     rows = [r for r in save.player_season_history()
-            if r.minutes and _plain(r.kind) == "league" and getattr(r, "club_uid", None) is not None]
+            if _played(r) and _plain(r.kind) == "league" and getattr(r, "club_uid", None) is not None]
     if not rows:
         return {}
     years = {}
@@ -1105,6 +1105,13 @@ _WORLD_STAT_SKIP = {
 _HISTORY_YEARS = 3
 
 
+def _played(r):
+    """The line counts: minutes, or (archived lines of some leagues keep no minutes)
+    appearances."""
+    return bool(r.minutes or (getattr(r, "starts", 0) or 0)
+                or (getattr(r, "substitute_appearances", 0) or 0))
+
+
 def _world_stats(save, rows):
     """Every player's season stats in a compact table: field names once, then one row per
     player and competition kind ([unique id, kind index, values in field order]). Rows of
@@ -1126,7 +1133,7 @@ def _world_stats(save, rows):
         if kind not in _WORLD_STAT_KINDS:
             continue
         uid = unique.get(r.player_uid)
-        if uid is None or not r.minutes:
+        if uid is None or not _played(r):
             continue
         key = (uid, _WORLD_STAT_KINDS.index(kind))
         vals = [getattr(r, n, None) for n in names[:-1]]
@@ -1170,7 +1177,7 @@ def _world_history(save, club_uid, last_season_rows=()):
         return None
     years = sorted({r.season_year for r in rows if r.season_year}, reverse=True)[:_HISTORY_YEARS]
     mine = [r.season_year for r in rows
-            if getattr(r, "club_uid", None) == club_uid and r.minutes and r.season_year]
+            if getattr(r, "club_uid", None) == club_uid and _played(r) and r.season_year]
     out, about = {}, {}
     counts = {}
     for r in rows:
@@ -1188,9 +1195,11 @@ def _world_history(save, club_uid, last_season_rows=()):
             out[str(y)] = table
         # What each year holds, so the user can tell which season it is
         about[str(y)] = {
-            "players": len({r.player_uid for r in year_rows if r.minutes}),
+            "players": len({r.player_uid for r in year_rows if _played(r)}),
+            # Players whose lines have appearances but no minutes (kept since reader 35)
+            "noMinutes": len({r.player_uid for r in year_rows if _played(r) and not r.minutes}),
             "mine": len({r.player_uid for r in year_rows
-                         if getattr(r, "club_uid", None) == club_uid and r.minutes}),
+                         if getattr(r, "club_uid", None) == club_uid and _played(r)}),
         }
     return {"years": out, "latestMine": max(mine) if mine else None, "about": about}
 
@@ -1391,7 +1400,7 @@ def extract(path):
                 kinds = {_plain(r.kind) for r in rows}
                 kind = "overall" if "overall" in kinds else "league"
                 for r in rows:
-                    if _plain(r.kind) != kind or not r.minutes:
+                    if _plain(r.kind) != kind or not _played(r):
                         continue
                     mins[r.player_uid] = mins.get(r.player_uid, 0) + r.minutes
                     slot = getattr(r, "team_slot", 0) or 0

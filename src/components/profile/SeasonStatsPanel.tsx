@@ -161,6 +161,12 @@ export function SeasonStatsPanel({
         <p className="text-sm text-muted">No minutes in these competitions this season.</p>
       ) : (
         <>
+          {!s.minutes && (s.starts || s.substitute_appearances) ? (
+            <p className="rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
+              The save keeps no minutes for this season (FM keeps only appearances, goals and
+              ratings for some leagues&apos; past seasons): per-90 figures and pizzas need minutes.
+            </p>
+          ) : null}
           {mostlyReserve(s) && (
             <p className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-200">
               Most of these minutes ({Math.round(((s.reserve_minutes ?? 0) / s.minutes) * 100)}%)

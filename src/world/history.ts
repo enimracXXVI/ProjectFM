@@ -18,6 +18,8 @@ export interface HistoryLine {
   season: number | null
   players: number
   mine: number
+  /** Players with appearances but no minutes in the save (archived lines of some leagues). */
+  noMinutes: number
   /** What happened to it. */
   done: 'stored' | 'kept' | 'this season'
 }
@@ -76,7 +78,12 @@ export async function storeHistory(
   for (const y of [...history.years].sort((a, b) => b.year - a.year)) {
     const start = y.year + offset
     const about = history.about[String(y.year)] ?? { players: y.players, mine: 0 }
-    const base = { year: y.year, players: about.players, mine: about.mine }
+    const base = {
+      year: y.year,
+      players: about.players,
+      mine: about.mine,
+      noMinutes: about.noMinutes ?? 0,
+    }
     if (start >= season) {
       lines.push({ ...base, season: null, done: 'this season' })
       continue
