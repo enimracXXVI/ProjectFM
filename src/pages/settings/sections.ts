@@ -327,10 +327,10 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       },
       {
         to: '/settings/club-leagues',
-        label: 'Club leagues',
-        hint: 'Pick the league of clubs the save gives none',
+        label: 'Leagues',
+        hint: 'Name leagues the save does not name; place a club by hand',
         about:
-          'Around the start of a season FM may not have made a league’s new table and fixtures yet, so its clubs have no league in World, the CSV and the pizzas. Pick their league here (or add one the save does not have); it applies while the save gives none.',
+          'The app puts every club in its league by itself (league tables, fixtures, or last season’s league from the players’ history). Leagues the save gives no name are listed with their strongest clubs to name once; a club the app could not place can be given a league by hand.',
       },
       {
         to: '/settings/names',

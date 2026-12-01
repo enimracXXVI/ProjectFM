@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 30
+READER_VERSION = 31
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -393,8 +393,16 @@ def _leagues(save, clubs):
               for u, (t, _) in best.items()}
     for u, (cid, _) in from_fixtures.items():
         groups[u] = (cid, list(games[cid]), None)
+    # Clubs still without a league: the league their players played in last season, from
+    # the save's player history (each line names its competition). Clubs sharing it share a
+    # league; it is the league of a club that already has one, else the competition's id
+    try:
+        for u, (cid, members) in _leagues_from_history(save, groups, nation).items():
+            groups[u] = (cid, members, None)
+    except Exception:  # a bonus: the import never fails over it
+        pass
     for u, (cid, members, tname) in groups.items():
-        lid = comp_db.get(cid) or cid
+        lid = cid if cid >= _HISTORY_LEAGUE_BASE else (comp_db.get(cid) or cid)
         league_of[u] = lid
         if lid not in leagues:
             reps = [rep.get(m) for m in members if rep.get(m)]
@@ -407,6 +415,51 @@ def _leagues(save, clubs):
                 "rep": round(sum(reps) / len(reps)) if reps else None,
             }
     return league_of, {str(k): v for k, v in leagues.items()}
+
+
+# League ids made up for a history competition no club with a known league shares (no FM id)
+_HISTORY_LEAGUE_BASE = 1_000_000_000
+
+
+def _leagues_from_history(save, groups, nation):
+    """{club uid: (league competition id, member clubs)} for clubs not in `groups`, from the
+    league lines of last season's player history (the year with most lines)."""
+    rows = [r for r in save.player_season_history()
+            if r.minutes and _plain(r.kind) == "league" and getattr(r, "club_uid", None) is not None]
+    if not rows:
+        return {}
+    years = {}
+    for r in rows:
+        years[r.season_year] = years.get(r.season_year, 0) + 1
+    last = max(years, key=years.get)
+    # Each club's competition: the one most of its players' lines name
+    votes = {}
+    for r in rows:
+        if r.season_year == last:
+            v = votes.setdefault(r.club_uid, {})
+            v[r.competition_reference] = v.get(r.competition_reference, 0) + 1
+    comp_of = {u: max(v, key=v.get) for u, v in votes.items()}
+    clubs_of = {}
+    for u, ref in comp_of.items():
+        clubs_of.setdefault(ref, []).append(u)
+    # The competition's league where clubs of it already have one (most of them agree)
+    known = {}
+    for ref, members in clubs_of.items():
+        ids = [groups[u][0] for u in members if u in groups]
+        if ids:
+            known[ref] = max(set(ids), key=ids.count)
+    out = {}
+    for ref, members in clubs_of.items():
+        if len(members) < 4:
+            continue
+        nats = [nation.get(m) for m in members]
+        if max(nats.count(n) for n in set(nats)) < 0.8 * len(members):
+            continue
+        cid = known.get(ref, _HISTORY_LEAGUE_BASE + ref)
+        for u in members:
+            if u not in groups:
+                out[u] = (cid, members)
+    return out
 
 
 def _dump(save, club_uid, club_name, extras, loaned_out=frozenset()):

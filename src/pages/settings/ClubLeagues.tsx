@@ -60,6 +60,23 @@ export function ClubLeaguesSettings() {
     return [...out].sort((a, b) => a[1].localeCompare(b[1]))
   }, [data, form.comps])
 
+  // Leagues the save gives no name: their nation and strongest clubs, to name them once
+  const unnamed = useMemo(() => {
+    const top = new Map<string, string[]>()
+    for (const c of clubs) {
+      if (c.league === null) continue
+      const list = top.get(String(c.league)) ?? []
+      if (list.length < 4) list.push(c.name)
+      top.set(String(c.league), list)
+    }
+    return Object.entries(data?.file.leagues ?? {})
+      .filter(([id, l]) => !l.name && !config.competitions[id]?.name)
+      .map(([id, l]) => ({ id, info: l, clubs: top.get(id) ?? [] }))
+      .sort((a, b) => (b.info.rep ?? 0) - (a.info.rep ?? 0))
+  }, [data, clubs, config.competitions])
+  const nameLeague = (id: string, name: string) =>
+    setForm({ ...form, comps: { ...form.comps, [id]: { name, kind: 'league' } } })
+
   const query = q.trim().toLowerCase()
   const missing = clubs.filter((c) => c.league === null)
   const shown = (query ? clubs.filter((c) => c.name.toLowerCase().includes(query)) : missing)
@@ -94,8 +111,8 @@ export function ClubLeaguesSettings() {
 
   return (
     <SettingsShell
-      title="Club leagues"
-      subtitle="Clubs the save gives no league (FM has not made the new season's table and fixtures yet, as on 1 July): pick their league here. Your choice only applies while the save gives none."
+      title="Leagues"
+      subtitle="Names for leagues the save does not name, and (rarely needed) a league for a club the app could not place."
       dirty={JSON.stringify(form) !== prev}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
@@ -103,6 +120,34 @@ export function ClubLeaguesSettings() {
       onSave={() => save.mutate()}
       onReset={() => reset.mutate()}
     >
+      <SettingsSection id="club-leagues/names" title="Leagues to name" className="mb-4">
+        <p className="mb-2 text-sm text-muted">
+          The app puts clubs in their league by itself: from the league tables, the season&apos;s
+          fixtures, or (when FM has made neither yet) the league their players played in last
+          season. Leagues the save gives no name are listed here with their strongest clubs: name
+          each once.
+        </p>
+        {unnamed.length === 0 ? (
+          <p className="text-sm text-muted">Every league has a name.</p>
+        ) : (
+          <ul className="grid gap-2">
+            {unnamed.map((u) => (
+              <li key={u.id} className="grid gap-1 text-sm">
+                <span className="text-muted">
+                  {leagueName(u.id, u.info, {})} · {u.info.clubs} clubs: {u.clubs.join(', ')}
+                </span>
+                <input
+                  aria-label={`Name of league ${u.id}`}
+                  placeholder="League name, e.g. Ligue 1"
+                  value={form.comps[u.id]?.name ?? ''}
+                  onChange={(e) => nameLeague(u.id, e.target.value)}
+                  className={`${field} w-full max-w-xs`}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </SettingsSection>
       <SettingsSection
         id="club-leagues/new"
         title="A league the save does not have"
@@ -125,7 +170,7 @@ export function ClubLeaguesSettings() {
           </button>
         </div>
       </SettingsSection>
-      <SettingsSection id="club-leagues/clubs" title="Clubs">
+      <SettingsSection id="club-leagues/clubs" title="Clubs the app could not place">
         {isPending ? (
           <p className="text-sm text-muted">Opening the world database…</p>
         ) : (
