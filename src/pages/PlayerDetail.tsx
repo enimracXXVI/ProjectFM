@@ -27,7 +27,8 @@ import { mediaHandling } from '../lib/mediaHandling'
 import { isGoalkeeper } from '../data/attributeInfo'
 import { attributeLabel, isLoanedIn } from '../data/config'
 import type { PlayerRow } from '../data/db'
-import { usePlayer, useSnapshots } from '../data/hooks'
+import { usePlayer, usePlayers, useSnapshots } from '../data/hooks'
+import { PlanEditor } from '../components/Plans'
 import { HIDDEN_PLAYER_ATTRS, PERSONALITY_KEYS } from '../import/dump'
 import type { AttributeValue } from '../import/types'
 import { attrNumber, parsePositionRatings } from '../lib/attributes'
@@ -185,6 +186,7 @@ export function PlayerDetail() {
           }
         />
       )}
+      {tab === 'profile' && <PlanCard player={p} />}
 
       {tab === 'development' && (
         <DevChart snapshots={allSnapshots ?? []} goalkeeper={data.goalkeeper} />
@@ -386,5 +388,18 @@ function SquadSeasonStats({ player }: { player: PlayerRow }) {
       league={league}
       name={player.name}
     />
+  )
+}
+
+/** The player's squad plan (sell, loan out, move down, promote, competing with). */
+function PlanCard({ player }: { player: PlayerRow }) {
+  const career = useCurrentCareer()
+  const { data: squad } = usePlayers(career.id)
+  if (!squad) return null
+  return (
+    <section className="mt-4 rounded-xl border border-border bg-surface p-4">
+      <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">Plan</h2>
+      <PlanEditor key={JSON.stringify(player.extra)} player={player} squad={squad} />
+    </section>
   )
 }

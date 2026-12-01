@@ -399,3 +399,54 @@ export function CsvSettingsPage() {
     </SettingsShell>
   )
 }
+
+/** Squad plans: names and chip colours. */
+export function PlansSettingsPage() {
+  const { plans } = useConfig()
+  const { save, reset } = useSaveConfig('plans')
+  const [form, setForm] = useState(plans)
+  const [prev, setPrev] = useState(JSON.stringify(plans))
+  if (prev !== JSON.stringify(plans)) {
+    setPrev(JSON.stringify(plans))
+    setForm(plans)
+  }
+  const keys = ['sell', 'loan', 'demote', 'promote', 'rivals'] as const
+  return (
+    <SettingsShell
+      title="Squad plans"
+      subtitle="What you mean to do with a player, marked on Squad and on his page. Plans stay through imports."
+      dirty={JSON.stringify(form) !== prev}
+      saving={save.isPending || reset.isPending}
+      saved={save.isSuccess}
+      error={save.error ?? reset.error}
+      onSave={() => save.mutate(form)}
+      onReset={() => reset.mutate()}
+    >
+      <SettingsSection id="plans/names" title="Names and colours">
+        <div className="grid gap-2">
+          {keys.map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm">
+              <input
+                type="color"
+                aria-label={`Colour of ${form.labels[k]}`}
+                value={form.colors[k]}
+                onChange={(e) =>
+                  setForm({ ...form, colors: { ...form.colors, [k]: e.target.value } })
+                }
+                className="h-11 w-12 shrink-0 rounded border border-border bg-surface-2"
+              />
+              <input
+                aria-label="Name"
+                value={form.labels[k]}
+                onChange={(e) =>
+                  setForm({ ...form, labels: { ...form.labels, [k]: e.target.value } })
+                }
+                className="min-h-11 w-full max-w-xs rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm"
+              />
+            </label>
+          ))}
+        </div>
+      </SettingsSection>
+    </SettingsShell>
+  )
+}

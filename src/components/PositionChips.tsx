@@ -45,8 +45,16 @@ export function PositionChips({
   onChange,
   children,
   className,
+  labels,
+  label = 'Positions',
+  allLabel = 'All',
 }: {
   codes: string[]
+  /** Text of each chip (default: the code). */
+  labels?: Record<string, string>
+  /** Name of the group (screen readers, tooltip). */
+  label?: string
+  allLabel?: string
   value: string[]
   onChange: (next: string[]) => void
   /** More chips at the end of the row (right aligned with ml-auto). */
@@ -67,16 +75,16 @@ export function PositionChips({
   return (
     <div
       role="group"
-      aria-label="Positions"
-      title="Click: only this position. Shift+click or double tap: add or remove it."
+      aria-label={label}
+      title={`Click: only this one. Shift+click or double tap: add or remove it.`}
       className={clsx('flex flex-wrap gap-1', className)}
     >
       <Chip on={!value.length} onClick={() => onChange([])}>
-        All
+        {allLabel}
       </Chip>
       {codes.map((c) => (
         <Chip key={c} on={value.includes(c)} onClick={(shift) => toggle(c, shift)}>
-          {c}
+          {labels?.[c] ?? c}
         </Chip>
       ))}
       {children}

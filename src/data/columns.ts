@@ -161,6 +161,10 @@ export const RESERVED_EXTRA_KEYS = new Set([
   'Potential',
   'Nation code',
   'team',
+  // Squad plans (src/lib/plans.ts)
+  'plan',
+  'planTeam',
+  'rivals',
   ...HIDDEN_EXTRA_KEYS,
   ...READER_EXTRA_KEYS,
 ])

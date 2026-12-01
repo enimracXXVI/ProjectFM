@@ -45,6 +45,8 @@ import { footLevel } from '../lib/profile'
 import { valueOf } from '../lib/valueWord'
 import { useAddClick } from '../lib/addClick'
 import { Chip, PositionChips } from '../components/PositionChips'
+import { PlanChips, PlanDialog } from '../components/Plans'
+import { hasPlan, planOf, planRank } from '../lib/plans'
 import { canPlay } from '../tactics/analysis'
 import type { PositionCode } from '../tactics/types'
 import { parsePositions } from '../lib/roleFit'
@@ -132,6 +134,9 @@ export function Squad() {
   // Players who can play any picked position (FM rating at least Settings > Tactics' minimum)
   const [pos, setPos] = useUrlState<string[]>('pos', [], LIST as never)
   const pick = useAddClick()
+  // Squad plans: only players with these plans (none: everyone)
+  const [planFilter, setPlanFilter] = useUrlState<string[]>('plans', [], LIST as never)
+  const [editing, setEditing] = useState<PlayerRow | null>(null)
   const profileCols = useMemo(
     () => (config.showHidden ? [...PROFILE_COLS, ...HIDDEN_COLS] : PROFILE_COLS),
     [config.showHidden],
@@ -182,6 +187,7 @@ export function Squad() {
         (view !== 'traits' || !trait || (traitsOf.get(p.id) ?? []).includes(trait)) &&
         (view !== 'attributes' || isGoalkeeper(p.positions) === (role === 'goalkeepers')) &&
         (!pos.length || pos.some((x) => canPlay(p, x as PositionCode, config.positionMin))) &&
+        (!planFilter.length || planFilter.some((f) => hasPlan(p, f))) &&
         (!q || p.name.toLowerCase().includes(q) || (p.positions ?? '').toLowerCase().includes(q)),
     )
     const value = (p: PlayerRow, col: string): string | number | null => {
@@ -207,6 +213,8 @@ export function Squad() {
       if (col.startsWith('t:'))
         return training.get(p.id)?.[col.slice(2) as keyof TrainingCells]?.sort ?? null
       if (col === 'positions') return positionRank(p, config.positionOrder)
+      if (col === 'team') return TEAMS.findIndex(([t]) => t === teamOf(p))
+      if (col === 'plan') return planRank(p)
       const profile = profileCols.find((c) => c.key === col)
       return profile ? profile.get(p) : attrNumber(p.attributes[col])
     }
@@ -233,6 +241,7 @@ export function Squad() {
     filter,
     sorts,
     pos,
+    planFilter,
     config.positionMin,
     config.playingTimeOrder,
     config.footWords,
@@ -272,7 +281,10 @@ export function Squad() {
 
   // Attributes read best highest-first; text/profile columns lowest-first
   const firstAsc = (col: string) =>
-    col === 'name' || (PROFILE_KEYS.has(col) && !HIGH_FIRST.has(col))
+    col === 'team' ||
+    col === 'plan' ||
+    col === 'name' ||
+    (PROFILE_KEYS.has(col) && !HIGH_FIRST.has(col))
   const toggleSort = (col: string, shift = false) =>
     setSorts(
       pick(
@@ -301,6 +313,7 @@ export function Squad() {
 
   return (
     <>
+      {editing && <PlanDialog player={editing} squad={data} onClose={() => setEditing(null)} />}
       <PageHeader
         title="Squad"
         subtitle={`${total} players · ${isPast ? seasonText(season) : (career.current_season ?? '')}`}
@@ -353,6 +366,21 @@ export function Squad() {
               </Chip>
             )}
           </PositionChips>
+          <PositionChips
+            codes={['sell', 'loan', 'demote', 'promote', 'rivals']}
+            labels={{
+              sell: config.plans.labels.sell,
+              loan: config.plans.labels.loan,
+              demote: config.plans.labels.demote.replace(/ to$/, ''),
+              promote: config.plans.labels.promote.replace(/ to$/, ''),
+              rivals: config.plans.labels.rivals,
+            }}
+            label="Plans"
+            allLabel="All plans"
+            value={planFilter}
+            onChange={setPlanFilter}
+            className="mb-2"
+          />
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -504,6 +532,7 @@ export function Squad() {
                     <CopyName name={p.name} className="-my-1" />
                     <TeamBadge player={p} />
                     <StatusChip code={p.extra.status} />
+                    <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
                     {/* CA/PA (when hidden values are shown) wins over age when space is short */}
                     {config.showHidden && p.extra.CA != null && (
                       <span className="ml-auto shrink-0 text-sm text-muted tabular-nums">
@@ -638,7 +667,8 @@ export function Squad() {
                     ))
                   ) : view === 'profile' ? (
                     <>
-                      <th className="px-4 uppercase">Team</th>
+                      <SortHeader col="team" label="Team" sorts={sorts} onSort={toggleSort} />
+                      <SortHeader col="plan" label="Plan" sorts={sorts} onSort={toggleSort} />
                       {profileCols.map((c) => (
                         <SortHeader
                           key={c.key}
@@ -701,7 +731,8 @@ export function Squad() {
                         </Link>
                         <CopyName name={p.name} />
                       </span>{' '}
-                      <TeamBadge player={p} /> <StatusChip code={p.extra.status} />
+                      <TeamBadge player={p} /> <StatusChip code={p.extra.status} />{' '}
+                      <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
                     </td>
                     {view === 'traits' ? (
                       <>
@@ -787,6 +818,20 @@ export function Squad() {
                       [
                         <td key="team" className="px-4 py-1.5">
                           {isPast ? <TeamBadge player={p} /> : <TeamSelect player={p} />}
+                        </td>,
+                        <td key="plan" className="px-4 py-1.5 whitespace-nowrap">
+                          {planOf(p).kind || planOf(p).rivals.length ? (
+                            <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setEditing(p)}
+                              aria-label={`Plan for ${p.name}`}
+                              className="min-h-9 rounded-lg px-2 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                            >
+                              + Plan
+                            </button>
+                          )}
                         </td>,
                       ].concat(
                         profileCols.map((c) => (

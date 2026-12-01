@@ -200,6 +200,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about: 'The warnings FM gives for role combinations (two playmakers…), with their limits.',
       },
       {
+        to: '/settings/plans',
+        label: 'Squad plans',
+        hint: 'Names and colours of Sell, Loan out, Move down, Promote, Competing with',
+        about:
+          'Plans you set on Squad or a player’s page (sell, loan out, move down to a team, promote to a team, competing with teammates). They stay through imports; here you rename them and pick their colours.',
+      },
+      {
         to: '/settings/position-order',
         label: 'Sort orders',
         hint: 'How Squad sorts by Position (GK, DR, DC, DL…) and Playing Time',

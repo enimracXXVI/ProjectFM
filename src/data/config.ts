@@ -1,3 +1,4 @@
+import { DEFAULT_PLANS, type PlanSettings } from '../lib/plans'
 import { DEFAULT_CSV, type CsvSettings } from '../lib/csv'
 import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
 import { DEFAULT_POSITION_ORDER } from '../lib/positionOrder'
@@ -135,6 +136,8 @@ export interface AppConfig {
   pizza: PizzaSettings
   /** CSV exports: field separator and decimal mark. */
   csv: CsvSettings
+  /** Squad plans (sell, loan out, move down, promote, competing with): names and colours. */
+  plans: PlanSettings
   /** Tactic assistant: rules of thumb switched on (true) or off (false), by id. */
   tacticRules: Record<string, boolean>
   /** Tactic assistant: game ideas (needs, roles, team instructions). */
@@ -233,6 +236,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   statProfiles: DEFAULT_STAT_PROFILES,
   pizza: DEFAULT_PIZZA,
   csv: DEFAULT_CSV,
+  plans: DEFAULT_PLANS,
   tacticRules: {},
   gameIdeas: DEFAULT_GAME_IDEAS,
   learned: { morale: {}, knowledge: {}, rounds: {} },
@@ -361,6 +365,10 @@ export function mergeConfig(stored: Stored): AppConfig {
       : DEFAULT_CONFIG.mediaHandling,
     statProfiles: stored.statProfiles ?? DEFAULT_CONFIG.statProfiles,
     csv: { ...DEFAULT_CONFIG.csv, ...stored.csv },
+    plans: {
+      labels: { ...DEFAULT_CONFIG.plans.labels, ...stored.plans?.labels },
+      colors: { ...DEFAULT_CONFIG.plans.colors, ...stored.plans?.colors },
+    },
     pizza: {
       ...DEFAULT_CONFIG.pizza,
       ...stored.pizza,
