@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 36
+READER_VERSION = 37
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1180,19 +1180,22 @@ def _world_stats(save, rows):
             acc[key][i] = rating
         else:
             acc[key] = vals
-    # Archived seasons may hold only the competition kinds: all competitions is their sum
+    # A player with no "all competitions" line (archived seasons often keep only league, cup
+    # and continental lines: Hugo Caroz's 2026/27) gets their sum, as FM's Overall (Club)
     overall = _WORLD_STAT_KINDS.index("overall")
-    if not any(k == overall for _, k in acc):
-        ri, ai = names.index("rated_appearances"), names.index("average_rating")
-        for (uid, k), vals in list(acc.items()):
-            cur = acc.get((uid, overall))
-            if cur is None:
-                acc[(uid, overall)] = list(vals)
-                continue
-            ra, rb = cur[ri], vals[ri]
-            rating = (cur[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
-            acc[(uid, overall)] = [a + b for a, b in zip(cur, vals)]
-            acc[(uid, overall)][ai] = rating
+    ri, ai = names.index("rated_appearances"), names.index("average_rating")
+    has_overall = {uid for uid, k in acc if k == overall}
+    for (uid, k), vals in list(acc.items()):
+        if k == overall or uid in has_overall:
+            continue
+        cur = acc.get((uid, overall))
+        if cur is None:
+            acc[(uid, overall)] = list(vals)
+            continue
+        ra, rb = cur[ri], vals[ri]
+        rating = (cur[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
+        acc[(uid, overall)] = [a + b for a, b in zip(cur, vals)]
+        acc[(uid, overall)][ai] = rating
     out = []
     for (uid, k), vals in acc.items():
         out.append([uid, k, *[round(v, 2) if isinstance(v, float) else v for v in vals]])
