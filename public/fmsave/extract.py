@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 32
+READER_VERSION = 33
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -502,6 +502,13 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
         attrs = {_camel(k): v for k, v in (asdict(a).items() if is_dataclass(a) else ())}
         pos = p.positions
         nats = [p.nation_id, *p.second_nation_ids]
+        # The club he plays at: the club storing his registered team. A women's team (FM27
+        # files it under the men's club, which "controls" it) or another affiliate's team has
+        # its own club, league and gender; club_uid would be the controlling club
+        team_club = getattr(p, "team_club_uid", None)
+        at = team_club if team_club is not None else p.club_uid
+        at_name = (getattr(p, "team_club_name", None) or p.club_name) if team_club is not None \
+            else p.club_name
         row = {
             "id": _pid(p),
             "name": p.name,
@@ -509,11 +516,11 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
             "commonName": p.common_name,
             "age": p.age,
             "natDb": [nation_db_ids.get(n) for n in nats if n is not None],
-            "club": p.club_name,
-            "clubId": club_ids.get(p.club_uid) if p.club_uid is not None else None,
-            "clubRep": club_rep.get(p.club_uid) if p.club_uid is not None else None,
-            "league": league_of.get(p.club_uid) if p.club_uid is not None else None,
-            "basedDb": club_nation.get(p.club_uid) if p.club_uid is not None else None,
+            "club": at_name,
+            "clubId": club_ids.get(at) if at is not None else None,
+            "clubRep": club_rep.get(at) if at is not None else None,
+            "league": league_of.get(at) if at is not None else None,
+            "basedDb": club_nation.get(at) if at is not None else None,
             "dob": p.birth_date.isoformat() if p.birth_date else None,
             "ca": p.ability.current if p.ability else None,
             "pa": p.ability.potential if p.ability else None,
@@ -521,8 +528,10 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
             "posArr": [_POSITION.get(x, x) for x in (*p.natural_positions, *p.accomplished_positions)],
             # The team he plays for: as FM registers him, or (another club's player FM gives
             # no team) the reserve or youth team most of his minutes were for
+            # (A team at another club, such as a women's team, is that club's first team)
             "teamType": p.team_slot or (
-                (reserve_of or {}).get(p.uid, 0) if p.club_uid != club_uid else 0),
+                (reserve_of or {}).get(p.uid, 0) if p.club_uid != club_uid else 0)
+            if team_club is None or p.club_uid == club_uid else 0,
             "footLeft": p.left_foot,
             "footRight": p.right_foot,
             "condition": p.raw_condition,
@@ -534,7 +543,7 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
             "expires": c.end.isoformat() if c and c.end else None,
             "worldRep": rep,
         }
-        if p.club_uid in women_clubs:
+        if at in women_clubs or p.club_uid in women_clubs:
             row["women"] = True
         # The managed club's players out on loan at other clubs
         if p.uid in loaned_out:

@@ -605,7 +605,13 @@ function ComparePizza({ series }: { series: Series[] }) {
     config.statProfiles[0] ??
     null
   const pool = useMemo(
-    () => world?.rows.map((r) => ({ id: r[0], positions: r[7], league: r[28] ?? null })) ?? [],
+    () =>
+      world?.rows.map((r) => ({
+        id: r[0],
+        positions: r[7],
+        league: r[28] ?? null,
+        women: r[30] === 1,
+      })) ?? [],
     [world],
   )
   const ids = series.map((s) => s.player.fm_uid)

@@ -247,6 +247,8 @@ export function World() {
     const ranking = !!(f.statKey || f.profileId || f.weigh)
     for (const r of file.rows) {
       if (f.hideMine && r[5] && r[5] === myClub) continue
+      // Players at women's clubs only when asked for
+      if (!f.women && r[30] === 1) continue
       if (ranking && !f.youth && (r[31] ?? 0) > 0) continue
       if (amin !== null && (r[2] ?? 0) < amin) continue
       if (amax !== null && (r[2] ?? 99) > amax) continue
@@ -405,6 +407,8 @@ export function World() {
         'Club',
         'League',
         'Positions',
+        'Women',
+        'Youth/reserve team',
         ...(config.showHidden ? ['CA', 'PA'] : []),
         'Value (€)',
         'Wage (€ p/a)',
@@ -424,6 +428,8 @@ export function World() {
           r[5],
           leagueText(r),
           r[7],
+          r[30] === 1 ? 'Yes' : '',
+          (r[31] ?? 0) > 0 ? 'Yes' : '',
           ...(config.showHidden ? [r[9], r[10]] : []),
           r[11] != null ? Math.round(r[11] * EUR_PER_GBP) : null,
           r[12] != null ? Math.round(r[12] * 52 * EUR_PER_GBP) : null,
@@ -457,6 +463,11 @@ export function World() {
       }
     >
       <span className="truncate">{leagueText(row) ?? '–'}</span>
+      {row[30] === 1 && (
+        <span className="shrink-0 rounded bg-pink-500/15 px-1 text-[10px] font-semibold text-pink-300">
+          Women
+        </span>
+      )}
       {(row[31] ?? 0) > 0 && (
         <span className="shrink-0 rounded bg-sky-500/15 px-1 text-[10px] font-semibold text-sky-300">
           Youth/res.

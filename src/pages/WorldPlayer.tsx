@@ -44,7 +44,13 @@ export function WorldPlayer() {
   }, [data, id])
   // Everyone the stat profiles compare him with
   const pool = useMemo(
-    () => data?.file.rows.map((r) => ({ id: r[0], positions: r[7], league: r[28] ?? null })) ?? [],
+    () =>
+      data?.file.rows.map((r) => ({
+        id: r[0],
+        positions: r[7],
+        league: r[28] ?? null,
+        women: r[30] === 1,
+      })) ?? [],
     [data],
   )
 

@@ -37,6 +37,8 @@ export interface PoolPlayer {
   id: number
   positions: string | null
   league?: number | null
+  /** At a women's club: compared only with players at women's clubs (and men with men). */
+  women?: boolean
 }
 
 export interface PizzaSlice {
@@ -90,8 +92,11 @@ export function pizzaParts(
   minMinutes: number,
   league: number | null = null,
 ): { parts: Map<number, PizzaPart[]>; poolSize: number } {
+  const first = players.find((p) => p.id === ids[0])
+  const women = !!first?.women
   const pool = players.filter(
     (p) =>
+      !!p.women === women &&
       fitsProfile(profile, p.positions) &&
       (stats.get(p.id)?.minutes ?? 0) >= minMinutes &&
       !mostlyReserve(stats.get(p.id)) &&
