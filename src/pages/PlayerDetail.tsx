@@ -391,7 +391,7 @@ function SquadSeasonStats({ player }: { player: PlayerRow }) {
   )
 }
 
-/** The player's squad plan (sell, loan out, move down, promote, competing with). */
+/** The player's squad plan (sell, loan out, move to, competing with). */
 function PlanCard({ player }: { player: PlayerRow }) {
   const career = useCurrentCareer()
   const { data: squad } = usePlayers(career.id)

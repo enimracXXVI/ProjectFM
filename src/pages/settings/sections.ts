@@ -202,9 +202,9 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         to: '/settings/plans',
         label: 'Squad plans',
-        hint: 'Names and colours of Sell, Loan out, Move down, Promote, Competing with',
+        hint: 'Names and colours of Sell, Loan out, Move to, Competing with',
         about:
-          'Plans you set on Squad or a player’s page (sell, loan out, move down to a team, promote to a team, competing with teammates). They stay through imports; here you rename them and pick their colours.',
+          'Plans you set on Squad or a player’s page (sell, loan out, move to another team, competing with teammates). They stay through imports; here you rename them and pick their colours.',
       },
       {
         to: '/settings/position-order',

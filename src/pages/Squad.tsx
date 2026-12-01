@@ -367,12 +367,11 @@ export function Squad() {
             )}
           </PositionChips>
           <PositionChips
-            codes={['sell', 'loan', 'demote', 'promote', 'rivals']}
+            codes={['sell', 'loan', 'move', 'rivals']}
             labels={{
               sell: config.plans.labels.sell,
               loan: config.plans.labels.loan,
-              demote: config.plans.labels.demote.replace(/ to$/, ''),
-              promote: config.plans.labels.promote.replace(/ to$/, ''),
+              move: config.plans.labels.move.replace(/ to$/, ''),
               rivals: config.plans.labels.rivals,
             }}
             label="Plans"

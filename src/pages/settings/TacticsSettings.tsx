@@ -410,7 +410,7 @@ export function PlansSettingsPage() {
     setPrev(JSON.stringify(plans))
     setForm(plans)
   }
-  const keys = ['sell', 'loan', 'demote', 'promote', 'rivals'] as const
+  const keys = ['sell', 'loan', 'move', 'rivals'] as const
   return (
     <SettingsShell
       title="Squad plans"

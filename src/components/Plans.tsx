@@ -72,7 +72,7 @@ export function PlanChips({
   )
 }
 
-/** Plan editor: the plan, the team for promote/move down, and who he competes with. */
+/** Plan editor: the plan, the team for "Move to", and who he competes with. */
 export function PlanEditor({
   player,
   squad,
@@ -96,7 +96,7 @@ export function PlanEditor({
       ...plan,
       kind,
       team:
-        kind === 'promote' || kind === 'demote'
+        kind === 'move'
           ? plan.team && teams.includes(plan.team)
             ? plan.team
             : (teams[0] ?? null)
@@ -117,7 +117,7 @@ export function PlanEditor({
           ))}
         </div>
       </div>
-      {(plan.kind === 'promote' || plan.kind === 'demote') && (
+      {plan.kind === 'move' && (
         <div className="grid gap-1.5">
           <span className="text-xs font-semibold tracking-wide text-muted uppercase">
             {plans.labels[plan.kind]}

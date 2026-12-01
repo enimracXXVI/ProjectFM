@@ -136,7 +136,7 @@ export interface AppConfig {
   pizza: PizzaSettings
   /** CSV exports: field separator and decimal mark. */
   csv: CsvSettings
-  /** Squad plans (sell, loan out, move down, promote, competing with): names and colours. */
+  /** Squad plans (sell, loan out, move to, competing with): names and colours. */
   plans: PlanSettings
   /** Tactic assistant: rules of thumb switched on (true) or off (false), by id. */
   tacticRules: Record<string, boolean>
