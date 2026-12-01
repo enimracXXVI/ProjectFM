@@ -77,6 +77,27 @@ function runReader(
   })
 }
 
+/**
+ * The reader the next import will use: the ProjectFM reader version in the extract.py now
+ * online (the import always fetches it fresh) and the newest fmsave. Null when offline.
+ */
+export async function nextReader(): Promise<{ reader: number | null; fmsave: string | null }> {
+  const base = new URL(import.meta.env.BASE_URL, location.href)
+  const fresh = (path: string) => {
+    const url = new URL(path, base)
+    url.searchParams.set('t', String(Date.now()))
+    return fetch(url, { cache: 'no-store' })
+  }
+  const [code, versions] = await Promise.all([
+    fresh('fmsave/extract.py')
+      .then((r) => r.text())
+      .catch(() => ''),
+    readerVersions(),
+  ])
+  const m = code.match(/^READER_VERSION = (\d+)/m)
+  return { reader: m ? Number(m[1]) : null, fmsave: versions?.version ?? null }
+}
+
 /** The newest and known-good fmsave versions this build carries. */
 async function readerVersions(): Promise<{ version: string; fallback: string } | null> {
   try {

@@ -1,12 +1,13 @@
 import { clsx } from 'clsx'
 import { Check, FileUp } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type DragEvent } from 'react'
 import { mergeImportPairs, tidyDevelopmentCopies } from '../data/api'
 import { ErrorText } from '../components/form'
 import { PageHeader } from '../components/ui'
 import { useImports, usePlayers } from '../data/hooks'
-import { readSave, type ReadSaveResult } from '../import/readSave'
+import { nextReader, readSave, type ReadSaveResult } from '../import/readSave'
+import { READER_VERSION } from '../import/save'
 import { useCurrentCareer } from '../lib/career'
 import { SaveImport } from './SaveImport'
 
@@ -107,6 +108,7 @@ export function Import() {
           />
         </label>
       )}
+      {!stage && <ReaderLine />}
       <div className="mt-3">
         <ErrorText error={error} />
       </div>
@@ -190,5 +192,35 @@ function ImportProgress({ stage, fileName }: { stage: Stage; fileName: string })
         ))}
       </ol>
     </div>
+  )
+}
+
+/**
+ * Which reader the next import uses, shown before choosing the save: the reader is fetched
+ * fresh at each import, but the app itself may be an older copy until it is reloaded.
+ */
+function ReaderLine() {
+  const { data, isPending } = useQuery({
+    queryKey: ['nextReader'],
+    queryFn: nextReader,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  })
+  if (isPending) return <p className="mt-2 text-sm text-muted">Checking the save reader…</p>
+  if (!data?.reader)
+    return (
+      <p className="mt-2 text-sm text-amber-300">
+        Could not check the save reader (offline?). This app copy has reader {READER_VERSION}.
+      </p>
+    )
+  const behind = data.reader > READER_VERSION
+  return (
+    <p className={clsx('mt-2 text-sm', behind ? 'text-amber-300' : 'text-muted')}>
+      Next import: ProjectFM reader {data.reader}
+      {data.fmsave ? ` · fmsave ${data.fmsave}` : ''}
+      {behind
+        ? ` · this app copy is older (reader ${READER_VERSION}): reload the app before importing`
+        : ''}
+    </p>
   )
 }
