@@ -63,21 +63,32 @@ export function SaveImport({
 }) {
   const career = useCurrentCareer()
   const { setCurrentId } = useCareer()
-  const { seasonStartMonth } = useConfig()
+  const { seasonStartMonth, historyYear } = useConfig()
   const qc = useQueryClient()
   const [into, setInto] = useState<Career | null>(null)
 
   const mutation = useMutation({
     mutationFn: async (target: Career) => {
+      // Seconds each saving step took (shown with the reading's)
+      const saving: Record<string, number> = {}
+      let last = performance.now()
+      const mark = (name: string) => {
+        const now = performance.now()
+        saving[name] = Math.round((now - last) / 100) / 10
+        last = now
+      }
       // A career with nothing in it yet takes the save's club name
       if (!sameClub(target.club, data.club))
         target = await updateCareer(target.id, { club: data.club })
       const result = await importFmSave({ career: target, data, summary, fileName })
+      mark('squad and staff')
       await uploadWorld(target.id, world)
+      mark('uploading World')
       if (staffWorld) {
         await uploadWorldStaff(target.id, staffWorld)
         await qc.invalidateQueries({ queryKey: ['worldStaff', target.id] })
       }
+      mark('uploading World Staff')
       // This season's stats of every player, replacing the season's earlier copy. The season
       // follows the game date too: a save from the new season's first day must not replace
       // last season's stats with the new season's empty ones
@@ -87,8 +98,19 @@ export function SaveImport({
         await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
         await qc.invalidateQueries({ queryKey: ['seasonStats', target.id, season] })
       }
-      const past = await storeHistory(target, season, history ?? null, data.worldHistoryError)
-      if (past.stored.length) await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
+      mark('uploading season stats')
+      const past = await storeHistory(
+        target,
+        season,
+        history ?? null,
+        historyYear,
+        data.worldHistoryError,
+      )
+      if (past.lines.some((l) => l.done === 'stored')) {
+        await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
+        await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
+      }
+      mark('past seasons')
       let competitions = 0
       if (data.competitions) {
         await uploadCompetitions(target.id, { version: 1, ...data.competitions })
@@ -107,7 +129,8 @@ export function SaveImport({
               : String(e)
         }
       }
-      return { ...result, competitions, tactics, past }
+      mark('competitions and tactics')
+      return { ...result, competitions, tactics, past, saving }
     },
     onSuccess: () => qc.invalidateQueries(),
   })
@@ -212,9 +235,34 @@ export function SaveImport({
             </li>
           )}
           <li className={r.past.note ? 'text-amber-300' : 'text-muted'}>
-            {r.past.stored.length
-              ? `Past seasons from the save's history: ${r.past.stored.map((x) => `${seasonText(x.season)} (${x.players.toLocaleString()} players)`).join(', ')}`
-              : `Past seasons from the save's history: none stored${r.past.note ? ` (${r.past.note})` : ''}`}
+            {r.past.lines.length ? (
+              <>
+                Past seasons from the save&apos;s history (its years read as the season&apos;s{' '}
+                {r.past.mapping} year, Settings &gt; Seasons):
+                <ul className="ml-4 list-disc">
+                  {r.past.lines.map((l) => (
+                    <li key={l.year}>
+                      year {l.year}: {l.players.toLocaleString()} players, {l.mine} of yours →{' '}
+                      {l.season === null
+                        ? 'this season, not stored'
+                        : `${seasonText(l.season)} ${l.done === 'stored' ? 'stored' : 'kept as it was (the app has as much)'}`}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              `Past seasons from the save's history: none stored${r.past.note ? ` (${r.past.note})` : ''}`
+            )}
+          </li>
+          <li className="text-muted">
+            Time: reading{' '}
+            {Object.entries(data.timings ?? {})
+              .map(([k, v]) => `${k} ${v}s`)
+              .join(' · ')}
+            {' · '}saving{' '}
+            {Object.entries(r.saving)
+              .map(([k, v]) => `${k} ${v}s`)
+              .join(' · ')}
           </li>
           <li className={statsPlayers ? '' : 'text-amber-300'}>
             {statsPlayers

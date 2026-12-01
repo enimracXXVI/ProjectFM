@@ -5,6 +5,7 @@ and clauses, and this season's stats per competition kind. Also the club's scout
 attributes (Authority included) and scouting knowledge per nation.
 """
 import json
+import time
 import re
 import struct
 from dataclasses import asdict, is_dataclass
@@ -1099,12 +1100,19 @@ def _world_history(save, club_uid):
     years = sorted({r.season_year for r in rows if r.season_year}, reverse=True)[:_HISTORY_YEARS]
     mine = [r.season_year for r in rows
             if getattr(r, "club_uid", None) == club_uid and r.minutes and r.season_year]
-    out = {}
+    out, about = {}, {}
     for y in years:
-        table = _world_stats(save, [r for r in rows if r.season_year == y])
+        year_rows = [r for r in rows if r.season_year == y]
+        table = _world_stats(save, year_rows)
         if table:
             out[str(y)] = table
-    return {"years": out, "latestMine": max(mine) if mine else None}
+        # What each year holds, so the user can tell which season it is
+        about[str(y)] = {
+            "players": len({r.player_uid for r in year_rows if r.minutes}),
+            "mine": len({r.player_uid for r in year_rows
+                         if getattr(r, "club_uid", None) == club_uid and r.minutes}),
+        }
+    return {"years": out, "latestMine": max(mine) if mine else None, "about": about}
 
 
 def _loan_info(c, club_uid):
@@ -1150,6 +1158,14 @@ def _future_moves(c, today):
 
 
 def extract(path):
+    # Seconds each part of the reading took (shown in the import result)
+    timings, last = {}, [time.perf_counter()]
+
+    def mark(name):
+        now = time.perf_counter()
+        timings[name] = round(now - last[0], 1)
+        last[0] = now
+
     with fmsave.open(path) as save:
         # First, so the contract records are noted the one time fmsave reads them
         try:
@@ -1227,16 +1243,19 @@ def extract(path):
                     {"kind": cl.kind, "value": getattr(cl, "value", None)} for cl in (c.clauses or ())
                 ],
             })
+        mark("squad and contracts")
         try:
             season_stats = list(save.player_season_stats())
         except Exception as e:
             season_stats = []
             out["statsError"] = str(e)
+        mark("season stats")
         try:
             out["worldStats"] = _world_stats(save, season_stats)
         except Exception as e:  # a bonus: never lose the import over it
             out["worldStats"] = None
             out["worldStatsError"] = str(e)
+        mark("world stats")
         try:
             out["worldHistory"] = _world_history(save, club_uid)
         except Exception as e:  # FM27's history layout is not confirmed: never lose the import
@@ -1250,17 +1269,21 @@ def extract(path):
             row = asdict(st)
             row["uniqueId"] = uid
             out["stats"].append(row)
+        mark("past seasons")
         out["dump"] = _dump(save, club_uid, clubs[0].club_name, extras, frozenset(loaned_out))
+        mark("world players and leagues")
         try:
             out["tactics"] = _tactics(save, club_uid)
         except Exception as e:
             out["tactics"] = None
             out["tacticsError"] = str(e)
+        mark("tactics")
         try:
             out["competitions"] = _competitions(save, club_uid, clubs[0].club_name)
         except Exception as e:  # never lose the rest of the import over it
             out["competitions"] = None
             out["competitionsError"] = str(e)
+        mark("competitions")
         try:
             out["staff"] = _all_staff(save, club_uid)
         except Exception as e:
@@ -1276,6 +1299,8 @@ def extract(path):
         except Exception as e:  # scouts are a bonus: never lose the squad import over them
             out["scouts"] = []
             out["scoutsError"] = str(e)
+        mark("staff and scouts")
+        out["timings"] = timings
         return json.dumps(out, default=_plain)
 
 

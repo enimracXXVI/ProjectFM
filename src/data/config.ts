@@ -1,3 +1,4 @@
+import type { HistoryYear } from '../world/history'
 import { DEFAULT_PLANS, type PlanSettings } from '../lib/plans'
 import { DEFAULT_CSV, type CsvSettings } from '../lib/csv'
 import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
@@ -166,6 +167,8 @@ export interface AppConfig {
   positionOrder: string[]
   /** Squad's Playing Time sort: FM's squad statuses, highest first. */
   playingTimeOrder: string[]
+  /** What the year of an archived season in the save's history is: auto, start or end year. */
+  historyYear: HistoryYear
   /** Month (1–12) a new season starts: a save dated on or after it is the next season. */
   seasonStartMonth: number
   /** Tactic briefing: a player's fit for his roles below this is flagged (0–100). */
@@ -257,6 +260,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   briefingLowFit: 55,
   // Confirmed by the user: a save dated 1 July 2027 is the start of 2027/28
   seasonStartMonth: 7,
+  historyYear: 'auto',
   positionOrder: DEFAULT_POSITION_ORDER,
   // fmsave's squad status codes, the goalkeeper statuses beside their outfield level (?)
   playingTimeOrder: [
@@ -396,6 +400,7 @@ export function mergeConfig(stored: Stored): AppConfig {
     bestXiBaseline: stored.bestXiBaseline ?? DEFAULT_CONFIG.bestXiBaseline,
     briefingLowFit: stored.briefingLowFit ?? DEFAULT_CONFIG.briefingLowFit,
     seasonStartMonth: stored.seasonStartMonth ?? DEFAULT_CONFIG.seasonStartMonth,
+    historyYear: stored.historyYear ?? DEFAULT_CONFIG.historyYear,
     positionOrder: stored.positionOrder?.length
       ? stored.positionOrder
       : DEFAULT_CONFIG.positionOrder,

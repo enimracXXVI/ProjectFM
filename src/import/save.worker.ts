@@ -72,8 +72,10 @@ self.onmessage = async (
   }>,
 ) => {
   try {
+    const t0 = performance.now()
     ready ??= boot(e.data.base, e.data.copy ?? 'latest')
     const py = await ready
+    const booted = performance.now()
     // A Zstandard frame to unpack (FM tactic files), with the save reader's own Zstandard
     if (e.data.zstd) {
       py.FS.writeFile('/tmp/in.zst', e.data.zstd)
@@ -100,6 +102,7 @@ self.onmessage = async (
     const data = JSON.parse(
       py.pyimport('extract').extract('/save/' + e.data.file.name) as string,
     ) as SaveData
+    const read = performance.now()
     // Every player, in the same shape as a Reader dump: squad import and world database
     const dump = dumpFromSave(data)
     delete data.dump
@@ -117,6 +120,7 @@ self.onmessage = async (
     const history = data.worldHistory
       ? {
           latestMine: data.worldHistory.latestMine,
+          about: data.worldHistory.about ?? {},
           years: await Promise.all(
             Object.entries(data.worldHistory.years).map(async ([year, table]) => ({
               year: Number(year),
@@ -131,6 +135,12 @@ self.onmessage = async (
     const staffWorld = data.worldStaff ? await gzip(data.worldStaff) : null
     const staffCount = data.worldStaff?.rows.length ?? 0
     delete data.worldStaff
+    // Where the time went: loading the reader, the reader's own parts, building the files
+    data.timings = {
+      'loading the reader': Math.round((booted - t0) / 100) / 10,
+      ...data.timings,
+      'building World files': Math.round((performance.now() - read) / 100) / 10,
+    }
     const readerVersion = String(py.runPython('import fmsave; fmsave.__version__'))
     self.postMessage({
       ok: true,

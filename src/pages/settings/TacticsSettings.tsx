@@ -152,28 +152,38 @@ export function RoleWarningsSettings() {
 
 /** The month a new season starts: a save dated on or after it opens the next season. */
 export function SeasonSettings() {
-  const { seasonStartMonth } = useConfig()
+  const { seasonStartMonth, historyYear } = useConfig()
   const { save, reset } = useSaveConfig('seasonStartMonth')
+  const hist = useSaveConfig('historyYear')
   const [value, setValue] = useState(String(seasonStartMonth))
-  const [prev, setPrev] = useState(seasonStartMonth)
-  if (prev !== seasonStartMonth) {
-    setPrev(seasonStartMonth)
+  const [year, setYear] = useState(historyYear)
+  const [prev, setPrev] = useState(`${seasonStartMonth}|${historyYear}`)
+  if (prev !== `${seasonStartMonth}|${historyYear}`) {
+    setPrev(`${seasonStartMonth}|${historyYear}`)
     setValue(String(seasonStartMonth))
+    setYear(historyYear)
   }
   const n = Number(value)
   const valid = Number.isInteger(n) && n >= 1 && n <= 12
   return (
     <SettingsShell
       title="Seasons"
-      subtitle="When the app counts a save as a new season."
-      dirty={valid && n !== seasonStartMonth}
-      saving={save.isPending || reset.isPending}
-      saved={save.isSuccess}
-      error={save.error ?? reset.error}
-      onSave={() => valid && save.mutate(n)}
-      onReset={() => reset.mutate()}
+      subtitle="When the app counts a save as a new season, and how it reads past seasons in the save."
+      dirty={valid && (n !== seasonStartMonth || year !== historyYear)}
+      saving={save.isPending || reset.isPending || hist.save.isPending}
+      saved={save.isSuccess || hist.save.isSuccess}
+      error={save.error ?? reset.error ?? hist.save.error ?? hist.reset.error}
+      onSave={() => {
+        if (!valid) return
+        if (n !== seasonStartMonth) save.mutate(n)
+        if (year !== historyYear) hist.save.mutate(year)
+      }}
+      onReset={() => {
+        reset.mutate()
+        hist.reset.mutate()
+      }}
     >
-      <SettingsSection id="seasons/start" title="Season start">
+      <SettingsSection id="seasons/start" title="Season start" className="mb-4">
         <label className="grid gap-1 text-sm">
           <span className="text-muted">
             Month a new season starts (1–12). A save whose in-game date is in this month or later
@@ -188,6 +198,27 @@ export function SeasonSettings() {
             onChange={(e) => setValue(e.target.value)}
             className={input}
           />
+        </label>
+      </SettingsSection>
+      <SettingsSection id="seasons/history" title="Past seasons in the save">
+        <label className="grid gap-1 text-sm">
+          <span className="text-muted">
+            FM keeps each finished season in the players&apos; history; the import stores them as
+            past seasons&apos; stats. The save gives each one a year, and the reader does not know
+            whether it is the year the season starts (2026 = 2026/27) or ends (2027 = 2026/27). Auto
+            lines up the latest year your players have with the season just finished. If a season
+            shows the wrong numbers, pick the other one and import again: the seasons are then
+            rewritten.
+          </span>
+          <select
+            value={year}
+            onChange={(e) => setYear(e.target.value as typeof year)}
+            className="min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm"
+          >
+            <option value="auto">Auto</option>
+            <option value="start">The year the season starts (2026 = 2026/27)</option>
+            <option value="end">The year the season ends (2027 = 2026/27)</option>
+          </select>
         </label>
       </SettingsSection>
     </SettingsShell>

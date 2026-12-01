@@ -1,17 +1,31 @@
 /**
  * Past seasons' stats from the save's own player history (FM keeps each finished season).
  * The save reader gives a year per archived season without saying whether it is the year the
- * season starts or ends, so it is lined up with the season just finished: the most recent year
- * the user's own players have archived stats in.
+ * season starts or ends. Settings > Seasons says which; "auto" lines the most recent year the
+ * user's own players have archived stats in up with the season just finished.
  */
 import type { Career } from '../data/db'
 import type { SaveHistory } from '../import/readSave'
-import { listStatsSeasons, uploadSeasonStats } from './storage'
+import { listStatsFiles, uploadSeasonStats } from './storage'
+
+export type HistoryYear = 'auto' | 'start' | 'end'
+
+export interface HistoryLine {
+  /** The year as the save keeps it. */
+  year: number
+  /** The season it was stored as (start year); null when not stored as a past season. */
+  season: number | null
+  players: number
+  mine: number
+  /** What happened to it. */
+  done: 'stored' | 'kept' | 'this season'
+}
 
 export interface HistoryResult {
-  stored: { season: number; players: number }[]
-  /** Why nothing (or not everything) was stored. */
+  lines: HistoryLine[]
+  /** How the years were read: "start", "end" (or why none were stored). */
   note: string | null
+  mapping: 'start' | 'end' | null
 }
 
 /** How many years to add to a history year to get the season's start year (null: unclear). */
@@ -23,34 +37,44 @@ export function historyOffset(latestMine: number | null, season: number): number
 }
 
 /**
- * Stores past seasons from the history: the season just finished always (the history has it
- * whole), older ones only when the app has none.
+ * Stores past seasons from the history. A season the app already has is replaced only when
+ * the history's file is bigger (holds more), or when Settings > Seasons sets the mapping.
  */
 export async function storeHistory(
   career: Career,
   season: number | null,
   history: SaveHistory | null,
+  mode: HistoryYear,
   error?: string,
 ): Promise<HistoryResult> {
-  if (!history) return { stored: [], note: error ?? 'the save reader gave no history' }
-  if (season === null) return { stored: [], note: 'the save’s season is not known' }
-  const offset = historyOffset(history.latestMine, season)
+  const none = (note: string): HistoryResult => ({ lines: [], note, mapping: null })
+  if (!history) return none(error ?? 'the save reader gave no history')
+  if (season === null) return none('the save’s season is not known')
+  const offset =
+    mode === 'start' ? 0 : mode === 'end' ? -1 : historyOffset(history.latestMine, season)
   if (offset === null)
-    return {
-      stored: [],
-      note:
-        history.latestMine === null
-          ? 'no archived stats for your players'
-          : `its latest year (${history.latestMine}) does not line up with this season`,
-    }
-  const have = new Set(await listStatsSeasons(career.id))
-  const stored: HistoryResult['stored'] = []
+    return none(
+      history.latestMine === null
+        ? 'no archived stats for your players'
+        : `its latest year (${history.latestMine}) does not line up with this season`,
+    )
+  const have = new Map((await listStatsFiles(career.id)).map((f) => [f.season, f.size]))
+  const lines: HistoryLine[] = []
   for (const y of [...history.years].sort((a, b) => b.year - a.year)) {
     const start = y.year + offset
-    if (start >= season) continue
-    if (start !== season - 1 && have.has(start)) continue
+    const about = history.about[String(y.year)] ?? { players: y.players, mine: 0 }
+    const base = { year: y.year, players: about.players, mine: about.mine }
+    if (start >= season) {
+      lines.push({ ...base, season: null, done: 'this season' })
+      continue
+    }
+    const size = have.get(start)
+    if (size !== undefined && mode === 'auto' && y.blob.size <= size) {
+      lines.push({ ...base, season: start, done: 'kept' })
+      continue
+    }
     await uploadSeasonStats(career.id, start, y.blob)
-    stored.push({ season: start, players: y.players })
+    lines.push({ ...base, season: start, done: 'stored' })
   }
-  return { stored, note: null }
+  return { lines, note: null, mapping: offset === 0 ? 'start' : 'end' }
 }

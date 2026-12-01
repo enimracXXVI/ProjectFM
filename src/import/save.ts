@@ -41,7 +41,14 @@ export interface SaveData {
   worldStats?: SeasonStatsFile | null
   worldStatsError?: string
   /** Archived seasons from the save's player history (reader 29; removed once read). */
-  worldHistory?: { years: Record<string, SeasonStatsFile>; latestMine: number | null } | null
+  worldHistory?: {
+    years: Record<string, SeasonStatsFile>
+    latestMine: number | null
+    /** Per FM history year: players with minutes, and how many of them are the user's. */
+    about?: Record<string, { players: number; mine: number }>
+  } | null
+  /** Seconds each part of the reading took (reader 30). */
+  timings?: Record<string, number>
   worldHistoryError?: string
   /** Every staff profile in the save (reader 28; removed once read, stored as its own file). */
   worldStaff?: WorldStaffFile | null

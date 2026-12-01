@@ -114,6 +114,18 @@ export async function uploadSeasonStats(
   if (error) throw new Error(error.message)
 }
 
+/** Stored season stats files: start year and size in bytes. */
+export async function listStatsFiles(
+  careerId: string,
+): Promise<{ season: number; size: number }[]> {
+  const { data, error } = await supabase.storage.from(BUCKET).list(await folder(careerId))
+  if (error) throw new Error(error.message)
+  return (data ?? []).flatMap((f) => {
+    const m = f.name.match(/^stats-(\d+)\.json\.gz$/)
+    return m ? [{ season: Number(m[1]), size: Number(f.metadata?.size ?? 0) }] : []
+  })
+}
+
 /** Seasons (start years) with stats stored, newest first. */
 export async function listStatsSeasons(careerId: string): Promise<number[]> {
   const { data, error } = await supabase.storage.from(BUCKET).list(await folder(careerId))

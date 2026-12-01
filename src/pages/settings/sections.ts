@@ -37,7 +37,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         to: '/settings/seasons',
         label: 'Seasons',
-        hint: 'Month a new season starts (default July)',
+        hint: 'Month a new season starts; how past seasons in the save are read',
         about:
           'The app works out a save’s season from its in-game date and its fixtures. A save dated in this month or later is the season starting that year; importing one from a later season closes the old season and keeps its squad.',
       },
