@@ -41,6 +41,7 @@ import { focusesForPlayer, focusesForRole, type TrainingFocus } from '../trainin
 import { KEY_TEXT, PREFERRED_TEXT } from '../lib/roleMarks'
 import { setPlayerExtra } from '../data/api'
 import { positionRank } from '../lib/positionOrder'
+import { useAddClick } from '../lib/addClick'
 import { canPlay } from '../tactics/analysis'
 import type { PositionCode } from '../tactics/types'
 import { parsePositions } from '../lib/roleFit'
@@ -50,10 +51,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 type View = 'profile' | 'attributes' | 'contract' | 'stats' | 'roles' | 'training' | 'traits'
 type Role = 'outfield' | 'goalkeepers'
 type SortKey = { col: string; asc: boolean }
-/** The second sort column in the address; none when empty. */
-const THEN = {
-  parse: (s: string): SortKey | null => (s ? SORT.parse(s) : null),
-  format: (v: SortKey | null) => (v ? SORT.format(v) : ''),
+/** Sort columns in order, e.g. "positions-asc,ca-desc". */
+const SORTS = {
+  parse: (s: string): SortKey[] => s.split(',').filter(Boolean).map(SORT.parse),
+  format: (v: SortKey[]) => v.map(SORT.format).join(','),
+}
+/** Picked positions, e.g. "DR,DC"; none means all. */
+const LIST = {
+  parse: (s: string) => s.split(',').filter(Boolean),
+  format: (v: string[]) => v.join(','),
 }
 
 const PROFILE_COLS: {
@@ -112,15 +118,15 @@ export function Squad() {
   const [role, setRole] = useUrlState<Role>('role', 'outfield', TEXT as never)
   const [filterInput, setFilter, filter] = useUrlText('q')
   const [team, setTeam] = useUrlState<'all' | Team>('team', 'all', TEXT as never)
-  const [sort, setSort] = useUrlState<SortKey>(
+  // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
+  const [sorts, setSorts] = useUrlState<SortKey[]>(
     'sort',
-    { col: 'squad_number', asc: true },
-    SORT as never,
+    [{ col: 'squad_number', asc: true }],
+    SORTS as never,
   )
-  // Second sort column (Shift+click a header, or "Then by"): breaks ties of the first
-  const [sort2, setSort2] = useUrlState<SortKey | null>('then', null, THEN as never)
-  // Only players who can play this position (FM rating at least Settings > Tactics' minimum)
-  const [pos, setPos] = useUrlState('pos', '', TEXT)
+  // Players who can play any picked position (FM rating at least Settings > Tactics' minimum)
+  const [pos, setPos] = useUrlState<string[]>('pos', [], LIST as never)
+  const pick = useAddClick()
   const profileCols = useMemo(
     () => (config.showHidden ? [...PROFILE_COLS, ...HIDDEN_COLS] : PROFILE_COLS),
     [config.showHidden],
@@ -170,7 +176,7 @@ export function Squad() {
         (team === 'all' || teamOf(p) === team) &&
         (view !== 'traits' || !trait || (traitsOf.get(p.id) ?? []).includes(trait)) &&
         (view !== 'attributes' || isGoalkeeper(p.positions) === (role === 'goalkeepers')) &&
-        (!pos || canPlay(p, pos as PositionCode, config.positionMin)) &&
+        (!pos.length || pos.some((x) => canPlay(p, x as PositionCode, config.positionMin))) &&
         (!q || p.name.toLowerCase().includes(q) || (p.positions ?? '').toLowerCase().includes(q)),
     )
     const value = (p: PlayerRow, col: string): string | number | null => {
@@ -197,17 +203,17 @@ export function Squad() {
         typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
       return key.asc ? r : -r
     }
-    return list.sort(
-      (a, b) =>
-        compare(a, b, sort) ||
-        (sort2 && sort2.col !== sort.col ? compare(a, b, sort2) : 0) ||
-        byLastName(a, b),
-    )
+    return list.sort((a, b) => {
+      for (const key of sorts) {
+        const r = compare(a, b, key)
+        if (r) return r
+      }
+      return byLastName(a, b)
+    })
   }, [
     data,
     filter,
-    sort,
-    sort2,
+    sorts,
     pos,
     config.positionMin,
     view,
@@ -245,14 +251,35 @@ export function Squad() {
 
   // Attributes read best highest-first; text/profile columns lowest-first
   const firstAsc = (col: string) => col === 'name' || (PROFILE_KEYS.has(col) && !STAR_KEYS.has(col))
-  const toggleSort = (col: string, then = false) => {
-    if (then) {
-      setSort2((s) => (s?.col === col ? { col, asc: !s.asc } : { col, asc: firstAsc(col) }))
-      return
-    }
-    if (sort2?.col === col) setSort2(null)
-    setSort((s) => (s.col === col ? { col, asc: !s.asc } : { col, asc: firstAsc(col) }))
-  }
+  const toggleSort = (col: string, shift = false) =>
+    setSorts(
+      pick(
+        `sort:${col}`,
+        shift,
+        sorts,
+        // Only this column (clicking the only sort column flips it)
+        (base) =>
+          base.length === 1 && base[0].col === col
+            ? [{ col, asc: !base[0].asc }]
+            : [{ col, asc: firstAsc(col) }],
+        // Next sort column (one already sorted by flips)
+        (base) =>
+          base.some((k) => k.col === col)
+            ? base.map((k) => (k.col === col ? { col, asc: !k.asc } : k))
+            : [...base, { col, asc: firstAsc(col) }],
+      ),
+    )
+  const togglePos = (code: string, shift = false) =>
+    setPos(
+      pick(
+        `pos:${code}`,
+        shift,
+        pos,
+        // Only this position (clicking the only one picked goes back to all)
+        (base) => (base.length === 1 && base[0] === code ? [] : [code]),
+        (base) => (base.includes(code) ? base.filter((x) => x !== code) : [...base, code]),
+      ),
+    )
 
   if (isPending) return <PageHeader title="Squad" subtitle="Loading…" />
   if (error) return <Placeholder>{error.message}</Placeholder>
@@ -298,6 +325,35 @@ export function Squad() {
         </Placeholder>
       ) : (
         <>
+          <div
+            role="group"
+            aria-label="Positions"
+            title="Click: only this position. Shift+click or double tap: add or remove it."
+            className="mb-2 flex flex-wrap gap-1"
+          >
+            {[
+              { code: '', label: 'All' },
+              ...config.positionOrder.map((c) => ({ code: c, label: c })),
+            ].map(({ code, label }) => {
+              const on = code ? pos.includes(code) : !pos.length
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={(e) => (code ? togglePos(code, e.shiftKey) : setPos([]))}
+                  className={clsx(
+                    'min-h-9 min-w-10 touch-manipulation rounded-lg border px-2 text-xs font-semibold select-none',
+                    on
+                      ? 'border-accent bg-accent text-bg'
+                      : 'border-border bg-surface text-muted hover:bg-surface-2',
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <input
               type="search"
@@ -307,52 +363,6 @@ export function Squad() {
               onChange={(e) => setFilter(e.target.value)}
               className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 text-base md:max-w-xs md:text-sm"
             />
-            <select
-              aria-label="Position"
-              value={pos}
-              onChange={(e) => setPos(e.target.value)}
-              className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
-            >
-              <option value="">All positions</option>
-              {config.positionOrder.map((p) => (
-                <option key={p} value={p}>
-                  Can play {p}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Then sort by"
-              title="Second sort: breaks ties of the column you sorted by (or Shift+click a header)"
-              value={sort2?.col ?? ''}
-              onChange={(e) =>
-                setSort2(
-                  e.target.value ? { col: e.target.value, asc: firstAsc(e.target.value) } : null,
-                )
-              }
-              className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
-            >
-              <option value="">Then by: nothing</option>
-              {[{ key: 'name', label: 'Name' }, ...profileCols]
-                .filter((c) => c.key !== sort.col)
-                .map((c) => (
-                  <option key={c.key} value={c.key}>
-                    Then by: {c.label}
-                  </option>
-                ))}
-              {sort2 && sort2.col !== 'name' && !profileCols.some((c) => c.key === sort2.col) && (
-                <option value={sort2.col}>Then by: {sort2.col}</option>
-              )}
-            </select>
-            {sort2 && (
-              <button
-                type="button"
-                onClick={() => setSort2({ ...sort2, asc: !sort2.asc })}
-                className="min-h-11 rounded-lg border border-border px-3 text-sm"
-                aria-label="Flip second sort"
-              >
-                {sort2.asc ? '↑' : '↓'}
-              </button>
-            )}
             <div className="md:hidden">
               <Segmented
                 label="Layout"
@@ -387,7 +397,7 @@ export function Squad() {
                   value={selectedRole?.id ?? ''}
                   onChange={(e) => {
                     setRoleId(e.target.value)
-                    setSort({ col: 'r:sel', asc: false })
+                    setSorts([{ col: 'r:sel', asc: false }])
                   }}
                   className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
                 >
@@ -558,8 +568,7 @@ export function Squad() {
                     col="name"
                     label="Player"
                     info={FIELD_INFO.Player}
-                    sort={sort}
-                    then={sort2}
+                    sorts={sorts}
                     onSort={toggleSort}
                     sticky
                   />
@@ -568,16 +577,14 @@ export function Squad() {
                       <SortHeader
                         col="positions"
                         label="Position"
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                       <SortHeader
                         col="tr:count"
                         label="No."
                         title="Number of traits"
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                       <th className="px-4 py-2 font-normal">Traits</th>
@@ -587,8 +594,7 @@ export function Squad() {
                       <SortHeader
                         col="positions"
                         label="Position"
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                       {TRAINING_COLS.map(([key, label]) => (
@@ -596,8 +602,7 @@ export function Squad() {
                           key={key}
                           col={`t:${key}`}
                           label={label}
-                          sort={sort}
-                          then={sort2}
+                          sorts={sorts}
                           onSort={toggleSort}
                         />
                       ))}
@@ -612,22 +617,19 @@ export function Squad() {
                           selectedRole &&
                           `Key: ${selectedRole.key.join(', ')}. Preferred: ${selectedRole.preferred.join(', ')}.`
                         }
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                       <SortHeader
                         col="r:ip"
                         label="Best role in possession"
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                       <SortHeader
                         col="r:oop"
                         label="Best role out of possession"
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                       />
                     </>
@@ -640,8 +642,7 @@ export function Squad() {
                         title={c.label || c.key}
                         info={c.description || undefined}
                         showTitleOnly
-                        sort={sort}
-                        then={sort2}
+                        sorts={sorts}
                         onSort={toggleSort}
                         compact
                       />
@@ -655,8 +656,7 @@ export function Squad() {
                           col={c.key}
                           label={c.label}
                           info={FIELD_INFO[c.label]}
-                          sort={sort}
-                          then={sort2}
+                          sorts={sorts}
                           onSort={toggleSort}
                         />
                       ))}
@@ -670,8 +670,7 @@ export function Squad() {
                           label={config.attributes[a]?.abbr || a.slice(0, 3)}
                           title={attributeLabel(config, a)}
                           info={config.attributes[a]?.description || undefined}
-                          sort={sort}
-                          then={sort2}
+                          sorts={sorts}
                           onSort={toggleSort}
                           compact
                           separator={i === 0}
@@ -910,8 +909,7 @@ function SortHeader({
   label,
   title,
   info,
-  sort,
-  then,
+  sorts,
   onSort,
   sticky,
   compact,
@@ -922,36 +920,30 @@ function SortHeader({
   label: string
   title?: string
   info?: string
-  sort: SortKey
-  then?: SortKey | null
-  onSort: (col: string, then?: boolean) => void
+  sorts: SortKey[]
+  onSort: (col: string, shift?: boolean) => void
   sticky?: boolean
   compact?: boolean
   separator?: boolean
   /** Show the tooltip even without a description (title only) when it adds information. */
   showTitleOnly?: boolean
 }) {
-  const active = sort.col === col
-  const second = !active && then?.col === col
-  const Icon = (second ? then.asc : sort.asc) ? ChevronUp : ChevronDown
+  const index = sorts.findIndex((k) => k.col === col)
+  const key = sorts[index]
+  const Icon = key?.asc ? ChevronUp : ChevronDown
   const button = (
     <button
       type="button"
       aria-label={title ?? label}
-      title={
-        second ? 'Second sort (Shift+click to flip)' : 'Click to sort, Shift+click to sort second'
-      }
       onClick={(e) => onSort(col, e.shiftKey)}
       className={clsx(
-        'inline-flex min-h-10 items-center gap-0.5 whitespace-nowrap uppercase',
-        active && 'text-text',
+        'inline-flex min-h-10 touch-manipulation items-center gap-0.5 whitespace-nowrap uppercase select-none',
+        key && 'text-text',
       )}
     >
       {label}
-      {(active || second) && (
-        <Icon className={clsx('size-3.5', second && 'opacity-60')} aria-hidden />
-      )}
-      {second && <span className="text-[10px] opacity-60">2</span>}
+      {key && <Icon className="size-3.5" aria-hidden />}
+      {key && sorts.length > 1 && <span className="text-[10px] tabular-nums">{index + 1}</span>}
     </button>
   )
   return (
@@ -961,7 +953,7 @@ function SortHeader({
         compact ? 'px-1.5 text-center' : 'px-4',
         separator && 'border-l-2 border-border',
       )}
-      aria-sort={active ? (sort.asc ? 'ascending' : 'descending') : 'none'}
+      aria-sort={index === 0 ? (key.asc ? 'ascending' : 'descending') : 'none'}
     >
       {info || (showTitleOnly && title && title !== label) ? (
         <Tooltip title={title} text={info}>
