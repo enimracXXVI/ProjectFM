@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 37
+READER_VERSION = 38
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -437,7 +437,44 @@ def _check_player(save, name, season_stats, last_season_rows):
         return d
 
     history = list(save.player_season_history())
+
+    # Where the save lists each player's club: what the league finder looks at
+    def club_places(club):
+        if club is None:
+            return None
+        out = {"tables": [], "fixtures": {}, "historyLeagueLines": {}}
+        try:
+            comp_db = {c.id: c.database_id for c in save.competitions()}
+        except Exception:
+            comp_db = {}
+        for t in save.league_tables():
+            rows = [r for r in t.rows if r.club_uid is not None]
+            if any(r.club_uid == club for r in rows):
+                out["tables"].append({
+                    "competition": t.competition_id, "db": comp_db.get(t.competition_id),
+                    "clubs": len(rows),
+                    "slot": [r.team_slot for r in rows if r.club_uid == club][:1],
+                })
+        try:
+            for f in save.fixtures():
+                if club in (f.home_club_uid, f.away_club_uid):
+                    k = str(f.competition_id)
+                    d = out["fixtures"].setdefault(k, {"db": comp_db.get(f.competition_id),
+                                                        "games": 0, "seasons": []})
+                    d["games"] += 1
+                    if f.season_start_year not in d["seasons"]:
+                        d["seasons"].append(f.season_start_year)
+        except Exception as e:
+            out["fixtures"] = {"error": str(e)}
+        for r in history:
+            if getattr(r, "club_uid", None) == club and _plain(r.kind) == "league":
+                k = f"{r.season_year}:{r.competition_reference}"
+                out["historyLeagueLines"][k] = out["historyLeagueLines"].get(k, 0) + 1
+        return out
+
     return {
+        "clubs": {str(c): club_places(c) for c in {
+            getattr(p, "team_club_uid", None) or p.club_uid for p in people}},
         "players": [{
             "uid": p.uid, "id": _pid(p), "name": p.name, "club_uid": p.club_uid,
             "club_name": p.club_name, "team_id": getattr(p, "team_id", None),
