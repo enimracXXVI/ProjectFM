@@ -559,7 +559,7 @@ export function Squad() {
           {/* Tablet / desktop: table */}
           <div
             className={clsx(
-              'max-h-[calc(100dvh-9rem)] overflow-auto rounded-xl border border-border md:block',
+              'overflow-x-auto rounded-xl border border-border md:block',
               layout === 'table' ? 'block' : 'hidden',
             )}
           >

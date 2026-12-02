@@ -66,14 +66,16 @@ export function World() {
   const [positions, setPositions] = useUrlState<string[]>('pos', [])
   const [traits, setTraits] = useUrlState<string[]>('traits', [])
   // Database players, or the ones the game made (newgens: IDs from Settings > FM codes up)
-  const [origin, setOrigin] = useUrlState<'' | 'real' | 'newgen'>('origin', '', TEXT as never)
+  const [newgens, setNewgens] = useUrlState('newgens', false, BOOL)
   // Players at women's clubs (their youth intakes): left out unless asked for
   const [women, setWomen] = useUrlState('women', false, BOOL)
   const [ageMin, ageMinField] = useUrlText('ageMin')
   const [ageMax, ageMaxField] = useUrlText('ageMax')
   const [regionId, setRegionId] = useUrlState('region', '', TEXT)
-  const [nation, nationField] = useUrlText('nation')
-  const [club, clubField] = useUrlText('club')
+  const [nationList, setNationList] = useUrlState<string[]>('nations', [])
+  const [clubList, setClubList] = useUrlState<string[]>('clubs', [])
+  // Leagues list: strongest first, or by nation and name
+  const [leagueSort, setLeagueSort] = useUrlState<'level' | 'az'>('lsort', 'level', TEXT as never)
   const [roleId, setRoleId] = useUrlState('roleId', '', TEXT)
   const [caMin, caMinField] = useUrlText('caMin')
   const [paMin, paMinField] = useUrlText('paMin')
@@ -105,13 +107,13 @@ export function World() {
     name,
     positions,
     traits,
-    origin,
+    newgens,
     women,
     ageMin,
     ageMax,
     regionId,
-    nation,
-    club,
+    nationList,
+    clubList,
     roleId,
     caMin,
     paMin,
@@ -207,27 +209,50 @@ export function World() {
   )
 
   // Leagues the save keeps tables for, strongest first
-  const leagueOptions = useMemo(
-    () =>
-      Object.entries(data?.file.leagues ?? {})
-        .sort(([, a], [, b]) => (b.rep ?? 0) - (a.rep ?? 0))
-        .map(([id, l]) => ({
-          value: id,
-          label: leagueName(id, l, config.competitions),
-          group: l.nation != null ? fmNation(l.nation) : 'Other',
-          detail: `level ${Math.round((l.rep ?? 0) / 100)}`,
-        }))
-        .sort((a, b) => a.group.localeCompare(b.group)),
-    [data, config.competitions],
-  )
+  const leagueOptions = useMemo(() => {
+    const list = Object.entries(data?.file.leagues ?? {}).map(([id, l]) => ({
+      value: id,
+      label: leagueName(id, l, config.competitions),
+      group: l.nation != null ? fmNation(l.nation) : 'Other',
+      detail: `level ${Math.round((l.rep ?? 0) / 100)}`,
+      rep: l.rep ?? 0,
+    }))
+    return leagueSort === 'level'
+      ? list.sort((a, b) => b.rep - a.rep).map((o) => ({ ...o, group: undefined }))
+      : list.sort((a, b) => a.label.localeCompare(b.label))
+  }, [data, config.competitions, leagueSort])
+  // Clubs, grouped by league (only the picked leagues' clubs when leagues are picked)
+  const clubOptions = useMemo(() => {
+    const clubs = new Map<number, { name: string; league: number | null; rep: number }>()
+    for (const r of data?.file.rows ?? [])
+      if (r[23] != null && !clubs.has(r[23]) && !(r[31] ?? 0))
+        clubs.set(r[23], { name: r[5] ?? '?', league: r[28] ?? null, rep: r[27] ?? 0 })
+    const picked = new Set(leagues)
+    const leagueOf = (id: number | null) =>
+      id == null
+        ? 'No league'
+        : leagueName(id, data?.file.leagues?.[String(id)], config.competitions)
+    const leagueRep = (id: number | null) =>
+      id == null ? -1 : (data?.file.leagues?.[String(id)]?.rep ?? 0)
+    return [...clubs]
+      .filter(([, c]) => !picked.size || picked.has(String(c.league ?? '')))
+      .sort(
+        ([, a], [, b]) =>
+          leagueRep(b.league) - leagueRep(a.league) ||
+          leagueOf(a.league).localeCompare(leagueOf(b.league)) ||
+          b.rep - a.rep,
+      )
+      .map(([id, c]) => ({ value: String(id), label: c.name, group: leagueOf(c.league) }))
+  }, [data, leagues, config.competitions])
+  const nationOptions = useMemo(() => nations.map((n) => ({ value: n, label: n })), [nations])
 
   const results = useMemo(() => {
     if (!data) return []
     const file = data.file
     const f = filters
     const q = searchKey(f.name.trim())
-    const clubQ = searchKey(f.club.trim())
-    const nat = f.nation.trim().toLowerCase()
+    const wantNations = new Set(f.nationList)
+    const wantClubs = new Set(f.clubList)
     const amin = f.ageMin ? Number(f.ageMin) : null
     const amax = f.ageMax ? Number(f.ageMax) : null
     const cmin = config.showHidden && f.caMin ? Number(f.caMin) : null
@@ -258,13 +283,13 @@ export function World() {
       if (amax !== null && (r[2] ?? 99) > amax) continue
       if (cmin !== null && (r[9] ?? 0) < cmin) continue
       if (pmin !== null && (r[10] ?? 0) < pmin) continue
-      if (nat && (r[3] ?? '').toLowerCase() !== nat && (r[4] ?? '').toLowerCase() !== nat) continue
+      if (wantNations.size && !wantNations.has(r[3] ?? '') && !wantNations.has(r[4] ?? '')) continue
       if (f.regionId && regionOf(r[3]) !== f.regionId) continue
       if (q && !searchKey(r[1]).includes(q)) continue
-      if (clubQ && !searchKey(`${r[5] ?? ''} ${r[6] ?? ''}`).includes(clubQ)) continue
+      if (wantClubs.size && !wantClubs.has(String(r[23] ?? ''))) continue
       if (wanted.size && !parsePositions(r[7]).some((p) => wanted.has(p))) continue
       if (wantedTraits.length && !wantedTraits.every((b) => r[20]?.includes(b))) continue
-      if (f.origin && r[0] >= newgenMin !== (f.origin === 'newgen')) continue
+      if (f.newgens && r[0] < newgenMin) continue
       if (role && f.roleNatural && !parsePositions(r[7]).some((p) => role.positions.includes(p)))
         continue
       if (minMin !== null && stats && (stats.get(r[0])?.minutes ?? 0) < minMin) continue
@@ -573,25 +598,52 @@ export function World() {
           <div className="mt-4 grid gap-5">
             <PositionChips codes={config.positionOrder} value={positions} onChange={setPositions} />
             <FilterGroup title="Player">
-              <Field label="Players">
-                <select
-                  value={origin}
-                  onChange={(e) => setOrigin(e.target.value as typeof origin)}
-                  className={input}
-                >
-                  <option value="">All players</option>
-                  <option value="real">Database players only</option>
-                  <option value="newgen">Newgens only (made by the game)</option>
-                </select>
+              <Field label="Age">
+                <span className="flex items-center gap-1.5">
+                  <SearchInput
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="from"
+                    {...ageMinField}
+                    className={`${input} w-20`}
+                  />
+                  –
+                  <SearchInput
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder="to"
+                    {...ageMaxField}
+                    className={`${input} w-20`}
+                  />
+                </span>
               </Field>
-              <Field label="Age from">
-                <SearchInput inputMode="numeric" {...ageMinField} className={input} />
-              </Field>
-              <Field label="Age to">
-                <SearchInput inputMode="numeric" {...ageMaxField} className={input} />
-              </Field>
+              {config.showHidden && (
+                <Field label="CA / PA from">
+                  <span className="flex items-center gap-1.5">
+                    <SearchInput
+                      inputMode="numeric"
+                      maxLength={3}
+                      placeholder="CA"
+                      {...caMinField}
+                      className={`${input} w-20`}
+                    />
+                    <SearchInput
+                      inputMode="numeric"
+                      maxLength={3}
+                      placeholder="PA"
+                      {...paMinField}
+                      className={`${input} w-20`}
+                    />
+                  </span>
+                </Field>
+              )}
               <Field label="Nationality">
-                <SearchInput list="world-nations" {...nationField} className={input} />
+                <CheckList
+                  value={nationList}
+                  placeholder="Any nation"
+                  onChange={setNationList}
+                  options={nationOptions}
+                />
               </Field>
               <Field label="Region">
                 <select
@@ -607,21 +659,8 @@ export function World() {
                   ))}
                 </select>
               </Field>
-              <Field label="Club or division">
-                <SearchInput {...clubField} className={input} />
-              </Field>
-              {config.showHidden && (
-                <>
-                  <Field label="CA from">
-                    <SearchInput inputMode="numeric" {...caMinField} className={input} />
-                  </Field>
-                  <Field label="PA from">
-                    <SearchInput inputMode="numeric" {...paMinField} className={input} />
-                  </Field>
-                </>
-              )}
               {traitOptions.length > 0 && (
-                <Field label="Has trait" className="sm:col-span-2">
+                <Field label="Has trait">
                   <select
                     value=""
                     onChange={(e) =>
@@ -658,12 +697,64 @@ export function World() {
                 </div>
               )}
             </FilterGroup>
-            <FilterGroup title="Stats and level">
+            <FilterGroup title="League and club">
+              <Field label="Leagues" className="sm:col-span-2">
+                <CheckList
+                  value={leagues}
+                  placeholder="Any league"
+                  onChange={setLeagues}
+                  options={leagueOptions}
+                  tools={
+                    <span className="flex shrink-0 rounded-lg border border-border p-0.5 text-xs">
+                      {(
+                        [
+                          ['level', 'Level'],
+                          ['az', 'A–Z'],
+                        ] as const
+                      ).map(([k, label]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={leagueSort === k}
+                          onClick={() => setLeagueSort(k)}
+                          className={clsx(
+                            'min-h-8 rounded-md px-2',
+                            leagueSort === k ? 'bg-surface-2 text-text' : 'text-muted',
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                  }
+                />
+              </Field>
+              <Field label="Clubs" className="sm:col-span-2">
+                <CheckList
+                  value={clubList}
+                  placeholder={leagues.length ? 'Any club in these leagues' : 'Any club'}
+                  onChange={setClubList}
+                  options={clubOptions}
+                />
+              </Field>
+              <Field
+                label="Level from (0–100)"
+                title="The league's strength (average reputation of its clubs), or the club's reputation where the save has no table for its league"
+              >
+                <SearchInput
+                  inputMode="numeric"
+                  maxLength={3}
+                  {...minLevelField}
+                  className={`${input} w-20`}
+                />
+              </Field>
+            </FilterGroup>
+            <FilterGroup title="Stats">
               <Field label="Season">
                 <select
                   value={statsSeason ?? ''}
                   onChange={(e) => setPickedSeason(Number(e.target.value))}
-                  className={input}
+                  className={`${input} w-32`}
                   disabled={!seasons?.length}
                 >
                   {(seasons ?? []).map((y) => (
@@ -673,7 +764,7 @@ export function World() {
                   ))}
                 </select>
               </Field>
-              <Field label="Stats from">
+              <Field label="Competitions">
                 <select
                   value={statKind}
                   onChange={(e) => setStatKind(e.target.value as StatKind)}
@@ -687,26 +778,24 @@ export function World() {
                 </select>
               </Field>
               <Field label="Minutes from">
-                <SearchInput inputMode="numeric" {...minMinutesField} className={input} />
-              </Field>
-              <Field
-                label="Level from (0–100)"
-                title="The league's strength (average reputation of its clubs), or the club's reputation where the save has no table for its league"
-              >
-                <SearchInput inputMode="numeric" {...minLevelField} className={input} />
-              </Field>
-              <Field label="Leagues">
-                <CheckList
-                  value={leagues}
-                  placeholder="Any league"
-                  onChange={setLeagues}
-                  options={leagueOptions}
+                <SearchInput
+                  inputMode="numeric"
+                  maxLength={4}
+                  {...minMinutesField}
+                  className={`${input} w-24`}
                 />
               </Field>
             </FilterGroup>
             <FilterGroup title="Show">
               <Toggle checked={hideMine} onChange={setHideMine}>
                 Hide my club
+              </Toggle>
+              <Toggle
+                checked={newgens}
+                onChange={setNewgens}
+                title="Players the game made (newgens), by their IDs (Settings > FM codes)"
+              >
+                Newgens only
               </Toggle>
               <Toggle checked={women} onChange={setWomen}>
                 Players at women&apos;s clubs
@@ -740,11 +829,6 @@ export function World() {
                   apart: import your save again to leave them out of the rankings.
                 </p>
               )}
-            <datalist id="world-nations">
-              {nations.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
           </div>
         )}
         <p className="mt-2 text-xs text-muted">
@@ -842,7 +926,7 @@ export function World() {
       </div>
       <div
         className={clsx(
-          'max-h-[calc(100dvh-9rem)] overflow-auto rounded-xl border border-border md:block',
+          'overflow-x-auto rounded-xl border border-border md:block',
           layout === 'table' ? 'block' : 'hidden',
         )}
       >

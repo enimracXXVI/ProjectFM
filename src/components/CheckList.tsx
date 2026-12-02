@@ -1,7 +1,7 @@
 import { TextInput } from './TextInput'
 import { clsx } from 'clsx'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fold } from '../lib/search'
 import type { PickOption } from './PickList'
 
@@ -15,12 +15,18 @@ export function CheckList({
   placeholder,
   onChange,
   className,
+  tools,
+  limit = 400,
 }: {
   value: string[]
   options: PickOption[]
   placeholder: string
   onChange: (value: string[]) => void
   className?: string
+  /** Shown beside the search box in the open list (e.g. a sort switch). */
+  tools?: ReactNode
+  /** Most options listed at once (type to find the others); chosen ones always show. */
+  limit?: number
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -46,14 +52,16 @@ export function CheckList({
 
   const groups = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean)
-    const hit = options.filter((o) => {
+    const all = options.filter((o) => {
       const t = fold(`${o.label} ${o.group ?? ''} ${o.detail ?? ''}`)
       return words.every((w) => t.includes(w))
     })
+    const hit =
+      all.length > limit ? all.filter((o, i) => i < limit || value.includes(o.value)) : all
     const out = new Map<string, PickOption[]>()
     for (const o of hit) out.set(o.group ?? '', [...(out.get(o.group ?? '') ?? []), o])
-    return [...out]
-  }, [options, q])
+    return { list: [...out], more: all.length - hit.length }
+  }, [options, q, limit, value])
 
   const toggle = (v: string) =>
     onChange(chosen.has(v) ? value.filter((x) => x !== v) : [...value, v])
@@ -96,24 +104,27 @@ export function CheckList({
       </div>
       {open && (
         <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-80 rounded-xl border border-border bg-surface p-2 shadow-2xl shadow-black/50 sm:min-w-[28rem]">
-          <div className="relative mb-2">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
-              aria-hidden
-            />
-            <TextInput
-              ref={search}
-              type="search"
-              value={q}
-              placeholder="Type to find…"
-              aria-label={`Find in ${placeholder.toLowerCase()}`}
-              onChange={(e) => setQ(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-border bg-surface-2 pr-2 pl-8 text-base md:text-sm"
-            />
+          <div className="mb-2 flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
+                aria-hidden
+              />
+              <TextInput
+                ref={search}
+                type="search"
+                value={q}
+                placeholder="Type to find…"
+                aria-label={`Find in ${placeholder.toLowerCase()}`}
+                onChange={(e) => setQ(e.target.value)}
+                className="min-h-10 w-full rounded-lg border border-border bg-surface-2 pr-2 pl-8 text-base md:text-sm"
+              />
+            </div>
+            {tools}
           </div>
           <ul role="listbox" aria-multiselectable className="max-h-80 overflow-y-auto text-sm">
-            {groups.length === 0 && <li className="px-2 py-2 text-muted">Nothing found.</li>}
-            {groups.map(([group, list]) => (
+            {groups.list.length === 0 && <li className="px-2 py-2 text-muted">Nothing found.</li>}
+            {groups.list.map(([group, list]) => (
               <li key={group}>
                 {group && (
                   <p className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
@@ -155,6 +166,11 @@ export function CheckList({
               </li>
             ))}
           </ul>
+          {groups.more > 0 && (
+            <p className="px-2 pt-2 text-xs text-muted">
+              {groups.more.toLocaleString()} more: type to find them.
+            </p>
+          )}
         </div>
       )}
     </div>

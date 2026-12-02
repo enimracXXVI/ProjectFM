@@ -30,7 +30,6 @@ export function ClubLeaguesSettings() {
     setForm(stored)
   }
   const [q, setQ] = useState('')
-  const [newName, setNewName] = useState('')
 
   // Clubs with first-team players and no league in the save, strongest first
   const clubs = useMemo(() => {
@@ -39,7 +38,8 @@ export function ClubLeaguesSettings() {
       { id: number; name: string; rep: number; players: number; league: number | null }
     >()
     for (const r of data?.file.rows ?? []) {
-      if (r[23] == null || (r[31] ?? 0) > 0) continue
+      // First teams only, and no women's clubs (their leagues are not in the save's tables)
+      if (r[23] == null || (r[31] ?? 0) > 0 || r[30] === 1) continue
       const c = m.get(r[23]) ?? {
         id: r[23],
         name: r[5] ?? '?',
@@ -101,19 +101,11 @@ export function ClubLeaguesSettings() {
     else delete clubsNext[String(id)]
     setForm({ ...form, clubs: clubsNext })
   }
-  const addLeague = () => {
-    const name = newName.trim()
-    if (!name) return
-    // Leagues added by hand get ids below zero, never an FM id
-    const id = Math.min(0, ...Object.keys(form.comps).map(Number).filter(Number.isFinite)) - 1
-    setForm({ ...form, comps: { ...form.comps, [String(id)]: { name, kind: 'league' } } })
-    setNewName('')
-  }
 
   return (
     <SettingsShell
       title="Leagues"
-      subtitle="Names for leagues the save does not name, and (rarely needed) a league for a club the app could not place."
+      subtitle="The app places every club in its league by itself. Name each league the save gives no name once; a club it could not place can still be given a league by hand."
       dirty={JSON.stringify(form) !== prev}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
@@ -149,29 +141,7 @@ export function ClubLeaguesSettings() {
           </ul>
         )}
       </SettingsSection>
-      <SettingsSection
-        id="club-leagues/new"
-        title="A league the save does not have"
-        className="mb-4"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <TextInput
-            aria-label="League name"
-            placeholder="Name, e.g. France – Ligue 1"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            className={`${field} w-full max-w-xs`}
-          />
-          <button
-            type="button"
-            onClick={addLeague}
-            className="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-2"
-          >
-            Add league
-          </button>
-        </div>
-      </SettingsSection>
-      <SettingsSection id="club-leagues/clubs" title="Clubs the app could not place">
+      <SettingsSection id="club-leagues/clubs" title="Clubs the app could not place (rare)">
         {isPending ? (
           <p className="text-sm text-muted">Opening the world database…</p>
         ) : (
