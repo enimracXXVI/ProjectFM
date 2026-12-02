@@ -127,7 +127,10 @@ export function World() {
     youth,
   })
   const { data: seasons } = useStatsSeasons(career.id)
-  const statsSeason = seasons?.[0] ?? null
+  // Stats season: the newest stored unless one is picked (Filters > Stats and level)
+  const [pickedSeason, setPickedSeason] = useUrlState<number | null>('statsSeason', null)
+  const statsSeason =
+    pickedSeason !== null && seasons?.includes(pickedSeason) ? pickedSeason : (seasons?.[0] ?? null)
   const wantStats = !!(
     filters.statKey ||
     filters.minMinutes ||
@@ -556,10 +559,13 @@ export function World() {
             type="button"
             onClick={() => void exportCsv()}
             disabled={exporting || !results.length}
-            title="All players matching the filters, in this order, with every season stat (totals, per 90, shares) of the latest season and the competitions picked"
+            title="All players matching the filters, in this order, with every season stat (totals, per 90, shares) of the season and competitions picked in Filters > Stats and level"
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-surface-2 disabled:opacity-50"
           >
-            <Download className="size-4" aria-hidden /> {exporting ? 'Exporting…' : 'Export CSV'}
+            <Download className="size-4" aria-hidden />{' '}
+            {exporting
+              ? 'Exporting…'
+              : `Export CSV${statsSeason !== null ? ` (${seasonText(statsSeason)} stats)` : ''}`}
           </button>
         </div>
 
@@ -653,6 +659,20 @@ export function World() {
               )}
             </FilterGroup>
             <FilterGroup title="Stats and level">
+              <Field label="Season">
+                <select
+                  value={statsSeason ?? ''}
+                  onChange={(e) => setPickedSeason(Number(e.target.value))}
+                  className={input}
+                  disabled={!seasons?.length}
+                >
+                  {(seasons ?? []).map((y) => (
+                    <option key={y} value={y}>
+                      {seasonText(y)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Stats from">
                 <select
                   value={statKind}
