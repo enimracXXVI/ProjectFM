@@ -78,9 +78,10 @@ export function withClubLeagues(
 }
 
 /**
- * Leagues with the same name in the same nation are one league: the save can give one league
- * two ids (a table, fixtures or last season's history), and the user names each the same.
- * Rows move to the id with most clubs; that league's entry covers them all.
+ * Leagues with the same name are one league: the save can give one league two ids (a table,
+ * fixtures or last season's history), and a league set by hand in Settings has no nation.
+ * Same name and same nation, or same name where one side has no nation, merge; rows move to
+ * the id with most clubs, and that league's entry covers them all.
  */
 export function mergeSameLeagues(
   file: WorldFile,
@@ -91,29 +92,45 @@ export function mergeSameLeagues(
   for (const [id, l] of Object.entries(leagues)) {
     const name = competitions[id]?.name || l.name
     if (!name) continue
-    const key = `${l.nation ?? ''}|${name.trim().toLowerCase()}`
+    const key = name.trim().toLowerCase()
     byName.set(key, [...(byName.get(key) ?? []), id])
   }
   const moveTo = new Map<number, number>()
   const merged = { ...leagues }
-  for (const ids of byName.values()) {
-    if (ids.length < 2) continue
-    const [main, ...rest] = [...ids].sort((a, b) => leagues[b].clubs - leagues[a].clubs)
-    const all = ids.map((id) => leagues[id])
-    const clubs = all.reduce((n, l) => n + l.clubs, 0)
-    const reps = all.filter((l) => l.rep != null)
-    merged[main] = {
-      ...leagues[main],
-      clubs,
-      rep: reps.length
-        ? Math.round(
-            reps.reduce((n, l) => n + l.rep! * l.clubs, 0) / reps.reduce((n, l) => n + l.clubs, 0),
-          )
-        : leagues[main].rep,
+  for (const sameName of byName.values()) {
+    // Split by nation; leagues without one join the nation group (when there is only one)
+    const byNation = new Map<number, string[]>()
+    const noNation: string[] = []
+    for (const id of sameName) {
+      const n = leagues[id].nation
+      if (n == null) noNation.push(id)
+      else byNation.set(n, [...(byNation.get(n) ?? []), id])
     }
-    for (const id of rest) {
-      moveTo.set(Number(id), Number(main))
-      delete merged[id]
+    const groups = [...byNation.values()]
+    if (groups.length === 1) groups[0].push(...noNation)
+    else if (groups.length === 0) groups.push(noNation)
+    for (const ids of groups) {
+      if (ids.length < 2) continue
+      const [main, ...rest] = [...ids].sort(
+        (a, b) =>
+          Number(leagues[b].nation != null) - Number(leagues[a].nation != null) ||
+          leagues[b].clubs - leagues[a].clubs,
+      )
+      const all = ids.map((id) => leagues[id])
+      const clubs = all.reduce((n, l) => n + l.clubs, 0)
+      const reps = all.filter((l) => l.rep != null)
+      const weight = reps.reduce((n, l) => n + l.clubs, 0)
+      merged[main] = {
+        ...leagues[main],
+        clubs,
+        rep: weight
+          ? Math.round(reps.reduce((n, l) => n + l.rep! * l.clubs, 0) / weight)
+          : leagues[main].rep,
+      }
+      for (const id of rest) {
+        moveTo.set(Number(id), Number(main))
+        delete merged[id]
+      }
     }
   }
   if (!moveTo.size) return file
