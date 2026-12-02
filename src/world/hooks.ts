@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useConfig } from '../lib/config'
-import { withClubLeagues } from './leagues'
+import { mergeSameLeagues, withClubLeagues } from './leagues'
 import type { WorldFile } from './world'
 import {
   listStatsSeasons,
@@ -23,7 +23,13 @@ export function useWorld(careerId: string) {
   const { clubLeagues, competitions } = useConfig()
   const select = useCallback(
     (w: LoadedWorld | null) =>
-      w && { ...w, file: withClubLeagues(oneRowEach(w.file), clubLeagues, competitions) },
+      w && {
+        ...w,
+        file: mergeSameLeagues(
+          withClubLeagues(oneRowEach(w.file), clubLeagues, competitions),
+          competitions,
+        ),
+      },
     [clubLeagues, competitions],
   )
   return useQuery({

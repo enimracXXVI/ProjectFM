@@ -76,3 +76,53 @@ export function withClubLeagues(
   }
   return { ...file, rows, leagues }
 }
+
+/**
+ * Leagues with the same name in the same nation are one league: the save can give one league
+ * two ids (a table, fixtures or last season's history), and the user names each the same.
+ * Rows move to the id with most clubs; that league's entry covers them all.
+ */
+export function mergeSameLeagues(
+  file: WorldFile,
+  competitions: Record<string, CompetitionInfo>,
+): WorldFile {
+  const leagues = file.leagues ?? {}
+  const byName = new Map<string, string[]>()
+  for (const [id, l] of Object.entries(leagues)) {
+    const name = competitions[id]?.name || l.name
+    if (!name) continue
+    const key = `${l.nation ?? ''}|${name.trim().toLowerCase()}`
+    byName.set(key, [...(byName.get(key) ?? []), id])
+  }
+  const moveTo = new Map<number, number>()
+  const merged = { ...leagues }
+  for (const ids of byName.values()) {
+    if (ids.length < 2) continue
+    const [main, ...rest] = [...ids].sort((a, b) => leagues[b].clubs - leagues[a].clubs)
+    const all = ids.map((id) => leagues[id])
+    const clubs = all.reduce((n, l) => n + l.clubs, 0)
+    const reps = all.filter((l) => l.rep != null)
+    merged[main] = {
+      ...leagues[main],
+      clubs,
+      rep: reps.length
+        ? Math.round(
+            reps.reduce((n, l) => n + l.rep! * l.clubs, 0) / reps.reduce((n, l) => n + l.clubs, 0),
+          )
+        : leagues[main].rep,
+    }
+    for (const id of rest) {
+      moveTo.set(Number(id), Number(main))
+      delete merged[id]
+    }
+  }
+  if (!moveTo.size) return file
+  const rows = file.rows.map((r) => {
+    const to = r[28] != null ? moveTo.get(r[28]) : undefined
+    if (to === undefined) return r
+    const copy = [...r] as WorldRow
+    copy[28] = to
+    return copy
+  })
+  return { ...file, rows, leagues: merged }
+}

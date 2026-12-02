@@ -786,7 +786,7 @@ export function World() {
                 />
               </Field>
             </FilterGroup>
-            <FilterGroup title="Show">
+            <FilterGroup title="Show" row>
               <Toggle checked={hideMine} onChange={setHideMine}>
                 Hide my club
               </Toggle>
@@ -1150,12 +1150,29 @@ function defaultSort(profile: unknown, metric: unknown, role: unknown): SortKey 
 
 const nameParts = (r: WorldRow): NameParts => ({ name: r[1], lastName: r[18], commonName: r[19] })
 
-/** A titled group of filters: one grid, the same columns in every group. */
-function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A titled group of filters: one grid, the same columns in every group; `row` puts its items
+ * (switches) side by side in one line that wraps only when the screen is too narrow.
+ */
+function FilterGroup({
+  title,
+  row,
+  children,
+}: {
+  title: string
+  row?: boolean
+  children: ReactNode
+}) {
   return (
     <section className="grid gap-2">
       <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</h3>
-      <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={
+          row
+            ? 'flex flex-wrap items-center gap-x-6 gap-y-1'
+            : 'grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-4'
+        }
+      >
         {children}
       </div>
     </section>

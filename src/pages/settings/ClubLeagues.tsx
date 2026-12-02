@@ -58,7 +58,11 @@ export function ClubLeaguesSettings() {
       out.set(id, leagueName(id, l, form.comps))
     for (const [id, c] of Object.entries(form.comps))
       if (c.kind === 'league' && !out.has(id)) out.set(id, c.name)
-    return [...out].sort((a, b) => a[1].localeCompare(b[1]))
+    // One entry per name (the save can give one league two ids)
+    const seen = new Set<string>()
+    return [...out]
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .filter(([, name]) => !seen.has(name) && (seen.add(name), true))
   }, [data, form.comps])
 
   // Leagues the save gives no name: their nation and strongest clubs, to name them once
