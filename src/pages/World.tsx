@@ -25,7 +25,6 @@ import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlS
 import { useAddClick } from '../lib/addClick'
 import { PositionChips } from '../components/PositionChips'
 import {
-  AddFilter,
   BarButton,
   FilterChip,
   MenuToggle,
@@ -117,8 +116,7 @@ export function World() {
   const [cells, setCells] = useUrlState<'value' | 'pct'>('cells', 'value', TEXT as never)
   // The player shown beside the list (click a row)
   const [preview, setPreview] = useState<number | null>(null)
-  // Filters added from "+ Filter" but not set yet, and the filter whose editor is open
-  const [added, setAdded] = useState<string[]>([])
+  // The filter whose editor is open
   const [openFilter, setOpenFilter] = useState<string | null>(null)
 
   const filters = useDeferredValue({
@@ -809,7 +807,8 @@ export function World() {
       ),
     },
   ]
-  const shownFilters = filterDefs.filter((f) => f.active || added.includes(f.id))
+  // Every filter shows, set or not: one click opens it
+  const shownFilters = filterDefs
 
   const shown = results.slice(0, limit)
   const leagueText = (row: WorldRow) =>
@@ -912,12 +911,6 @@ export function World() {
               />
             </div>
           </Popover>
-          <AddFilter
-            options={filterDefs
-              .filter((f) => !f.active && !added.includes(f.id))
-              .map((f) => ({ id: f.id, label: f.label }))}
-            onPick={(id) => (setAdded([...added, id]), setOpenFilter(id))}
-          />
           <Popover
             button={(open, toggle) => (
               <BarButton active={open} onClick={toggle}>
@@ -1041,14 +1034,14 @@ export function World() {
                 wide={f.wide}
                 open={openFilter === f.id}
                 onOpen={(o) => setOpenFilter(o ? f.id : null)}
-                onClear={() => (f.clear(), setAdded(added.filter((x) => x !== f.id)))}
+                onClear={f.clear}
               >
                 {f.editor}
               </FilterChip>
             ))}
             <button
               type="button"
-              onClick={() => (filterDefs.forEach((f) => f.active && f.clear()), setAdded([]))}
+              onClick={() => filterDefs.forEach((f) => f.active && f.clear())}
               className="min-h-9 px-2 text-sm text-muted hover:text-text"
             >
               Clear all

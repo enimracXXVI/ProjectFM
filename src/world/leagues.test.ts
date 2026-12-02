@@ -36,6 +36,15 @@ describe('mergeSameLeagues', () => {
     } as unknown as WorldFile
     const out = mergeSameLeagues(file, { '20': { name: 'Ligue 1', kind: 'league' } })
     expect(out.rows.map((r) => r[28])).toEqual([20, 20])
+    // Named with the nation written in
+    const named = mergeSameLeagues(
+      {
+        ...file,
+        leagues: { ...file.leagues, '-1': { name: 'France – Ligue 1', clubs: 1, rep: 8800 } },
+      },
+      { '20': { name: 'Ligue 1', kind: 'league' } },
+    )
+    expect(named.rows.map((r) => r[28])).toEqual([20, 20])
     expect(Object.keys(out.leagues!)).toEqual(['20'])
   })
 })

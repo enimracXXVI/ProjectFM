@@ -137,19 +137,23 @@ export function FilterChip({
             type="button"
             onClick={toggle}
             aria-expanded={isOpen}
-            className="max-w-72 truncate py-1 pr-1 pl-3"
+            className={clsx('max-w-72 truncate py-1 pl-3', summary ? 'pr-1' : 'pr-1.5')}
           >
             <span className="text-muted">{label}</span>
             {summary ? <span className="ml-1.5 text-text">{summary}</span> : null}
           </button>
-          <button
-            type="button"
-            aria-label={`Remove ${label}`}
-            onClick={onClear}
-            className="grid size-8 place-items-center rounded-full text-muted hover:text-text"
-          >
-            <X className="size-3.5" aria-hidden />
-          </button>
+          {summary ? (
+            <button
+              type="button"
+              aria-label={`Remove ${label}`}
+              onClick={onClear}
+              className="grid size-8 place-items-center rounded-full text-muted hover:text-text"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          ) : (
+            <ChevronDown className="mr-2.5 size-3.5 text-muted" aria-hidden />
+          )}
         </span>
       )}
     >
