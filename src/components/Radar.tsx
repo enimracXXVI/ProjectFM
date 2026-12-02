@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { CHART_BOX, ChartCard, ChartTip } from './ChartFrame'
 
 export interface RadarSeries {
   name: string
@@ -12,6 +13,9 @@ const C = SIZE / 2
 const R = 110
 const MAX = 20
 const RINGS = [5, 10, 15, 20]
+/** Room around the rings for the axis labels; the drawing stays square. */
+const PAD = 50
+const pct = (v: number) => ((v + PAD) / (SIZE + 2 * PAD)) * 100
 
 const point = (i: number, n: number, v: number) => {
   const a = (Math.PI * 2 * i) / n - Math.PI / 2
@@ -28,38 +32,37 @@ export function Radar({
   axes,
   series,
   action,
+  info,
 }: {
   title: ReactNode
   axes: string[]
   series: RadarSeries[]
   /** Shown at the top right (a picker for what the chart shows). */
   action?: ReactNode
+  /** The explanation behind the (i). */
+  info?: ReactNode
 }) {
   const [active, setActive] = useState<number | null>(null)
   const n = axes.length
   if (n < 3)
     return (
-      <figure className="flex h-full flex-col rounded-xl border border-border bg-surface p-3">
-        <figcaption className="mb-1 flex min-h-10 flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-          <span className="min-w-0">{title}</span>
-          {action}
-        </figcaption>
+      <ChartCard title={title} action={action} info={info}>
         <p className="text-sm text-muted">Not enough attributes to draw a chart.</p>
-      </figure>
+      </ChartCard>
     )
 
   const ring = (v: number) => axes.map((_, i) => point(i, n, v).join(',')).join(' ')
 
   return (
-    <figure className="flex h-full flex-col rounded-xl border border-border bg-surface p-3">
-      <figcaption className="mb-1 flex min-h-10 flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-        <span className="min-w-0">{title}</span>
-        {action}
-      </figcaption>
-      <div className="relative mx-auto max-w-[340px]">
+    <ChartCard
+      title={title}
+      action={action}
+      info={info ?? "Hover or tap an attribute name to see every player's value."}
+    >
+      <div className={CHART_BOX}>
         <svg
-          viewBox={`0 0 ${SIZE} ${SIZE}`}
-          className="w-full overflow-visible"
+          viewBox={`${-PAD} ${-PAD} ${SIZE + 2 * PAD} ${SIZE + 2 * PAD}`}
+          className="size-full overflow-visible"
           role="img"
           aria-label={`${typeof title === 'string' ? title : 'Chart'}: ${series.map((s) => s.name).join(', ')}`}
           onPointerLeave={() => setActive(null)}
@@ -150,28 +153,24 @@ export function Radar({
             )
           })}
         </svg>
-      </div>
-      {/* Values for the hovered / tapped axis, under the chart so nothing is covered */}
-      <div role="status" className="mt-1 min-h-14 rounded-lg bg-surface-2/60 px-3 py-2 text-xs">
-        {active === null ? (
-          <p className="text-muted">Hover or tap an axis label to see the values.</p>
-        ) : (
-          <>
+        {active !== null && (
+          <ChartTip x={pct(point(active, n, MAX + 3.2)[0])} y={pct(point(active, n, MAX + 3.2)[1])}>
             <p className="mb-1 font-semibold">{axes[active]}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {series.map((s) => (
-                <span key={s.name} className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="text-muted">{s.name}</span>
-                  <span className="font-semibold tabular-nums">
-                    {s.values[active] === null ? '–' : Math.round(s.values[active]! * 10) / 10}
-                  </span>
+            {series.map((s) => (
+              <p key={s.name} className="flex items-center gap-1.5">
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: s.color }}
+                />
+                <span className="min-w-0 flex-1 truncate text-muted">{s.name}</span>
+                <span className="font-semibold tabular-nums">
+                  {s.values[active] === null ? '–' : Math.round(s.values[active]! * 10) / 10}
                 </span>
-              ))}
-            </div>
-          </>
+              </p>
+            ))}
+          </ChartTip>
         )}
       </div>
-    </figure>
+    </ChartCard>
   )
 }

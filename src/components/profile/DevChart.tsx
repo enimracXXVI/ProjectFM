@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { InfoTip } from '../ChartFrame'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { HIDDEN_NAMES } from '../../data/attributeInfo'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -126,6 +127,9 @@ export function DevChart({
             </option>
           ))}
         </select>
+        <span className="ml-auto">
+          <InfoTip text="Each save or view import keeps a copy of the player's attributes when something changed; each dot is one copy (hover or long-press a dot for its date, season and age)." />
+        </span>
       </div>
 
       <div ref={box}>
@@ -211,10 +215,6 @@ export function DevChart({
           One stored copy so far: changes show after the next import.
         </p>
       )}
-      <p className="mt-1 text-xs text-muted">
-        Each save or view import keeps a copy of the player&apos;s attributes when something
-        changed; each dot is one copy (hover or long-press a dot for its date, season and age).
-      </p>
     </div>
   )
 }

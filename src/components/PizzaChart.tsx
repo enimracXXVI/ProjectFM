@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { useState, type ReactNode } from 'react'
 import { scoreTextColor } from '../lib/attributes'
 import { formatMetric } from '../world/stats'
+import { CHART_BOX, ChartCard, ChartTip } from './ChartFrame'
 import type { PizzaPart, PizzaSlice } from '../world/pizza'
 
 export interface PizzaSeries {
@@ -16,6 +17,9 @@ const C = SIZE / 2
 const R0 = 26
 const R = 128
 const GAP = 0.025
+/** Room around the slices for the labels; the drawing stays square (same scale as the radar). */
+const PAD = 64
+const pctOf = (v: number) => ((v + PAD) / (SIZE + 2 * PAD)) * 100
 
 const polar = (r: number, a: number) => [C + r * Math.cos(a), C + r * Math.sin(a)] as const
 const radius = (pct: number) => R0 + ((R - R0) * Math.max(0, Math.min(100, pct))) / 100
@@ -54,6 +58,7 @@ export function PizzaChart({
   series: PizzaSeries[]
   /** Colour of each stat box. */
   colors: Record<string, string>
+  /** The explanation behind the (i) (who the percentiles are against). */
   note?: ReactNode
 }) {
   const [active, setActive] = useState<number | null>(null)
@@ -67,20 +72,22 @@ export function PizzaChart({
   })
   const groups = [...new Set(slices.map((s) => s.group))]
   const shown = active ?? null
+  const info = (
+    <>
+      {note && <span className="mb-1 block">{note}</span>}
+      Slice length is the percentile (0–100). Hover or tap a slice for the values.
+    </>
+  )
   return (
-    <figure className="flex h-full flex-col rounded-xl border border-border bg-surface p-3">
-      <figcaption className="mb-1 flex min-h-10 flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-        <span className="min-w-0">{title}</span>
-        {action}
-      </figcaption>
+    <ChartCard title={title} action={action} info={info}>
       {n < 3 ? (
         <p className="text-sm text-muted">This profile has too few figures for a pizza.</p>
       ) : (
         <>
-          <div className="mx-auto w-full max-w-[460px]">
+          <div className={CHART_BOX}>
             <svg
-              viewBox={`-64 -10 ${SIZE + 128} ${SIZE + 20}`}
-              className="w-full overflow-visible select-none"
+              viewBox={`${-PAD} ${-PAD} ${SIZE + 2 * PAD} ${SIZE + 2 * PAD}`}
+              className="size-full overflow-visible select-none"
               role="img"
               aria-label={`Pizza chart: ${series.map((s) => s.name).join(', ')}`}
               onPointerLeave={() => setActive(null)}
@@ -203,62 +210,63 @@ export function PizzaChart({
                 </text>
               )}
             </svg>
-          </div>
-          {/* The tapped slice: every player's value and percentile */}
-          <div className="min-h-14 text-sm">
-            {shown !== null ? (
-              <div className="rounded-lg bg-surface-2 px-3 py-1.5">
-                <div className="text-xs text-muted">
+            {shown !== null && (
+              <ChartTip
+                x={pctOf(polar(R, angles[shown][2])[0])}
+                y={pctOf(polar(R, angles[shown][2])[1])}
+              >
+                <p className="mb-1 font-semibold">
                   {slices[shown].label}
                   {slices[shown].key.endsWith('/90') && ' per 90'}
                   {slices[shown].low && ' (lower is better)'}
-                </div>
+                </p>
                 {series.map((s) => (
-                  <div key={s.name} className="flex items-center gap-2 tabular-nums">
+                  <p key={s.name} className="flex items-center gap-2 tabular-nums">
                     <span
-                      className="size-2.5 shrink-0 rounded-full"
+                      className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: s.color }}
                     />
-                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                    <span>{formatMetric(slices[shown].key, s.parts[shown]?.value ?? null)}</span>
-                    <span className="w-14 text-right text-xs text-muted">
-                      {s.parts[shown]?.pct != null ? `${s.parts[shown].pct}th pct` : '–'}
+                    <span className="min-w-0 flex-1 truncate text-muted">{s.name}</span>
+                    <span className="font-semibold">
+                      {formatMetric(slices[shown].key, s.parts[shown]?.value ?? null)}
                     </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                {many &&
-                  series.map((s, k) => (
-                    <span key={s.name} className="inline-flex items-center gap-1">
-                      <span
-                        className={clsx(
-                          'inline-block',
-                          k ? 'h-1 w-3 rounded' : 'size-2.5 rounded-sm',
-                        )}
-                        style={{ backgroundColor: s.color }}
-                      />
-                      {s.name}
-                      {s.score != null && ` (${s.score})`}
+                    <span className="w-12 text-right text-muted">
+                      {s.parts[shown]?.pct != null ? `${s.parts[shown].pct}th` : '–'}
                     </span>
-                  ))}
-                {groups.map((g) => (
-                  <span key={g} className="inline-flex items-center gap-1">
-                    <span
-                      className="h-1.5 w-3 rounded-sm"
-                      style={{ backgroundColor: colors[g] ?? '#94a3b8' }}
-                    />
-                    {g}
-                  </span>
+                  </p>
                 ))}
-                <span>Tap a slice for the values.</span>
-              </div>
+              </ChartTip>
             )}
           </div>
-          {note && <p className="mt-1 text-xs text-muted">{note}</p>}
+          <div className="mt-1 text-sm">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+              {many &&
+                series.map((s, k) => (
+                  <span key={s.name} className="inline-flex items-center gap-1">
+                    <span
+                      className={clsx(
+                        'inline-block',
+                        k ? 'h-1 w-3 rounded' : 'size-2.5 rounded-sm',
+                      )}
+                      style={{ backgroundColor: s.color }}
+                    />
+                    {s.name}
+                    {s.score != null && ` (${s.score})`}
+                  </span>
+                ))}
+              {groups.map((g) => (
+                <span key={g} className="inline-flex items-center gap-1">
+                  <span
+                    className="h-1.5 w-3 rounded-sm"
+                    style={{ backgroundColor: colors[g] ?? '#94a3b8' }}
+                  />
+                  {g}
+                </span>
+              ))}
+            </div>
+          </div>
         </>
       )}
-    </figure>
+    </ChartCard>
   )
 }

@@ -8,9 +8,10 @@ import {
   PREFERRED_SWATCH,
 } from '../lib/roleMarks'
 import { X } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { TEXT, useUrlState } from '../lib/urlState'
 import { PizzaChart } from '../components/PizzaChart'
+import { ChartCard } from '../components/ChartFrame'
 import { ProfileSelect } from '../components/ProfileSelect'
 import { pizzaParts, pizzaScore, pizzaSlices } from '../world/pizza'
 import { fitsProfile } from '../world/profiles'
@@ -129,6 +130,7 @@ export function Compare() {
   const pickable = [...squad, ...others].filter((p) => !ids.includes(p.id))
 
   const rows = buildRows(players, role, config)
+  const pizza = useComparePizza(series)
 
   return (
     <>
@@ -175,6 +177,38 @@ export function Compare() {
         <Placeholder>Pick players above, or use “Compare” on a player's page.</Placeholder>
       ) : (
         <>
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+            <label className="flex min-w-0 items-center gap-2">
+              <span className="text-muted">Role</span>
+              <select
+                aria-label="Role"
+                value={role?.id ?? ''}
+                onChange={(e) => setRoleChoice(e.target.value)}
+                className="min-h-9 max-w-full min-w-0 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal"
+              >
+                {(['ip', 'oop'] as const).map((phase) => (
+                  <optgroup
+                    key={phase}
+                    label={phase === 'ip' ? 'In possession' : 'Out of possession'}
+                  >
+                    {config.roles
+                      .filter((r) => r.phase === phase)
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                        </option>
+                      ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {pizza.controls && (
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="text-muted">Pizza</span>
+                {pizza.controls}
+              </span>
+            )}
+          </div>
           {role && (
             <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               Attributes for {role.name}:
@@ -205,30 +239,7 @@ export function Compare() {
               }))}
             />
             <Radar
-              title="Key attributes"
-              action={
-                <select
-                  aria-label="Key attributes for"
-                  value={role?.id ?? ''}
-                  onChange={(e) => setRoleChoice(e.target.value)}
-                  className="min-h-9 max-w-full min-w-0 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal"
-                >
-                  {(['ip', 'oop'] as const).map((phase) => (
-                    <optgroup
-                      key={phase}
-                      label={phase === 'ip' ? 'In possession' : 'Out of possession'}
-                    >
-                      {config.roles
-                        .filter((r) => r.phase === phase)
-                        .map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-                </select>
-              }
+              title={`Key attributes${role ? ` · ${role.name}` : ''}`}
               axes={(role?.key ?? []).map((a) => attributeLabel(config, a))}
               series={series.map((s) => ({
                 name: s.name,
@@ -236,7 +247,7 @@ export function Compare() {
                 values: (role?.key ?? []).map((a) => attrNumber(s.player.attributes[a])),
               }))}
             />
-            <ComparePizza series={series} />
+            {pizza.chart}
           </div>
           <div className="mt-4">
             <CompareRows rows={rows} series={series} />
@@ -593,7 +604,7 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number], config: AppC
  * Everyone on one pizza for one stat profile: the first player filled, the others as lines.
  * Season stats from the save imports, percentiles against the profile's pool.
  */
-function ComparePizza({ series }: { series: Series[] }) {
+function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactNode } {
   const config = useConfig()
   const career = useCurrentCareer()
   const world = useWorld(career.id).data?.file
@@ -638,58 +649,70 @@ function ComparePizza({ series }: { series: Series[] }) {
   }, [file, profile, ids.join(','), pool, kind, config.pizza.minMinutes, league])
   const select = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal'
   if (!seasons?.length)
-    return (
-      <p className="rounded-xl border border-border bg-surface p-3 text-sm text-muted">
-        Pizza: no season stats yet. They are stored for every player from the next save import on.
-      </p>
-    )
-  if (!profile) return null
+    return {
+      controls: null,
+      chart: (
+        <ChartCard title="Pizza">
+          <p className="text-sm text-muted">
+            No season stats yet. They are stored for every player from the next save import on.
+          </p>
+        </ChartCard>
+      ),
+    }
+  if (!profile) return { controls: null, chart: null }
   const pizzaSeries = series.map((s) => {
-    const parts =
-      (s.player.fm_uid != null ? result?.parts.get(s.player.fm_uid) : undefined) ??
-      profile.metrics.map(() => ({ value: null, pct: null }))
-    return { name: s.name, color: s.color, parts, score: pizzaScore(parts) }
+    const found = s.player.fm_uid != null ? result?.parts.get(s.player.fm_uid) : undefined
+    const parts = found ?? profile.metrics.map(() => ({ value: null, pct: null }))
+    const none = !isPending && parts.every((x) => x.pct === null)
+    return {
+      name: none ? `${s.name} (no stats)` : s.name,
+      color: s.color,
+      parts,
+      score: pizzaScore(parts),
+    }
   })
-  return (
-    <PizzaChart
-      title="Pizza"
-      action={
-        <span className="flex flex-wrap gap-1.5">
-          <ProfileSelect value={profile.id} onChange={setPizzaId} />
-          <select
-            aria-label="Season"
-            value={season ?? ''}
-            onChange={(e) => setPicked(Number(e.target.value))}
-            className={select}
-          >
-            {seasons.map((y) => (
-              <option key={y} value={y}>
-                {seasonText(y)}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Competitions"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as StatKind)}
-            className={select}
-          >
-            {STAT_KINDS.map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </span>
-      }
-      slices={pizzaSlices(profile)}
-      series={pizzaSeries}
-      colors={config.pizza.colors}
-      note={
-        isPending
-          ? 'Opening the season stats…'
-          : `Percentiles against ${result?.poolSize ?? 0} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${league ? ` in ${first?.name ?? 'the first player'}'s league` : ''}. Players without minutes have no slice.`
-      }
-    />
-  )
+  return {
+    controls: (
+      <>
+        <ProfileSelect value={profile.id} onChange={setPizzaId} />
+        <select
+          aria-label="Season"
+          value={season ?? ''}
+          onChange={(e) => setPicked(Number(e.target.value))}
+          className={select}
+        >
+          {seasons.map((y) => (
+            <option key={y} value={y}>
+              {seasonText(y)}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Competitions"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as StatKind)}
+          className={select}
+        >
+          {STAT_KINDS.map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </>
+    ),
+    chart: (
+      <PizzaChart
+        title="Pizza"
+        slices={pizzaSlices(profile)}
+        series={pizzaSeries}
+        colors={config.pizza.colors}
+        note={
+          isPending
+            ? 'Opening the season stats…'
+            : `${seasonText(season!)}, ${STAT_KINDS.find(([k]) => k === kind)?.[1] ?? kind}. Percentiles against ${result?.poolSize ?? 0} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${league ? ` in ${first?.name ?? 'the first player'}'s league` : ''}. Players without minutes in that season have no slice.`
+        }
+      />
+    ),
+  }
 }
