@@ -45,6 +45,7 @@ import { useConfig } from '../lib/config'
 import { allRoleFits, roleScore } from '../lib/roleFit'
 import { SERIES_COLORS } from '../lib/seriesColors'
 import { byLastName } from '../lib/names'
+import { footLevel } from '../lib/profile'
 
 const MAX_PLAYERS = 5
 
@@ -61,7 +62,7 @@ export function Compare() {
   const players = ids
     .map((id) => {
       const row = world && id.startsWith('w') ? worldRows.get(id) : undefined
-      return row ? fromWorld(world!, row) : byId.get(id)
+      return row ? fromWorld(world!, row, config) : byId.get(id)
     })
     .filter((p): p is PlayerRow => !!p)
 
@@ -555,7 +556,7 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
 }
 
 /** A world database player in the squad's shape, for the comparison. */
-function fromWorld(file: WorldFile, row: WorldFile['rows'][number]): PlayerRow {
+function fromWorld(file: WorldFile, row: WorldFile['rows'][number], config: AppConfig): PlayerRow {
   const w = rowToPlayer(file, row)
   const extra: Record<string, string> = Object.fromEntries(
     Object.entries(w.hidden).map(([k, v]) => [k, String(v)]),
@@ -574,8 +575,9 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number]): PlayerRow {
     nation: w.nation,
     second_nation: w.secondNation,
     height_cm: w.height,
-    left_foot: null,
-    right_foot: null,
+    // Foot strengths (1–20) as the words the squad shows (Settings > Personality and feet)
+    left_foot: footLevel(w.footLeft, config.footWords, config.footMins)?.word ?? null,
+    right_foot: footLevel(w.footRight, config.footWords, config.footMins)?.word ?? null,
     personality: w.personality,
     attributes: w.attributes,
     extra,

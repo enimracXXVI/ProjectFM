@@ -180,16 +180,14 @@ export function WorldPlayer() {
             </p>
           )}
         </div>
-        {mine && (
-          <button
-            type="button"
-            onClick={() => navigate(compareUrlWith(mine.id))}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-2"
-          >
-            <Scale className="size-4" aria-hidden />{' '}
-            <span className="hidden sm:inline">Compare</span>
-          </button>
-        )}
+        {/* Compare: your squad's copy when he is yours, else the world player */}
+        <button
+          type="button"
+          onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-2"
+        >
+          <Scale className="size-4" aria-hidden /> <span className="hidden sm:inline">Compare</span>
+        </button>
       </div>
 
       <ProfileStrip data={profile} />
