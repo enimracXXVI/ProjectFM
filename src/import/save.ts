@@ -26,7 +26,7 @@ import {
 export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 41
+export const READER_VERSION = 42
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */
@@ -53,6 +53,8 @@ export interface SaveData {
   statsSplitError?: string
   /** All the save holds for the player named at import (Import > Check a player). */
   check?: unknown
+  /** Every club's league and the evidence (Import > League report, reader 42). */
+  leagueReport?: { summary?: Record<string, number>; error?: string } & Record<string, unknown>
   /** Seconds each part of the reading took (reader 30). */
   timings?: Record<string, number>
   worldHistoryError?: string

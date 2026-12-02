@@ -275,6 +275,41 @@ export function SaveImport({
               {seasonText(data.statsSplit.lastSeasonYear)} (not with this season)
             </li>
           )}
+          {data.leagueReport && (
+            <li>
+              <div className="mt-1 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-2 p-2 text-sm">
+                <span className="font-semibold">League report</span>
+                {data.leagueReport.error ? (
+                  <span className="text-red-400">{data.leagueReport.error}</span>
+                ) : (
+                  <span className="text-muted">
+                    {data.leagueReport.summary?.clubsConsidered?.toLocaleString()} clubs ·{' '}
+                    {data.leagueReport.summary?.withLeagueNow?.toLocaleString()} with a league now ·{' '}
+                    {data.leagueReport.summary?.withLeagueProposed?.toLocaleString()} with the
+                    proposed rule · {data.leagueReport.summary?.wouldChange?.toLocaleString()} would
+                    change
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify(data.leagueReport, null, 1)], {
+                      type: 'application/json',
+                    })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `league-report-${data.gameDate ?? 'save'}.json`
+                    a.click()
+                    setTimeout(() => URL.revokeObjectURL(url), 1000)
+                  }}
+                  className="min-h-9 rounded-lg bg-accent px-3 font-semibold text-bg"
+                >
+                  Download league report
+                </button>
+              </div>
+            </li>
+          )}
           {data.check != null && (
             <li>
               <details open className="mt-1 rounded-lg border border-border bg-surface-2 p-2">

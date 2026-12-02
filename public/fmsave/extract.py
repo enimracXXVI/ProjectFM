@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 41
+READER_VERSION = 42
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -434,6 +434,122 @@ def _leagues(save, clubs):
                 "rep": round(sum(reps) / len(reps)) if reps else None,
             }
     return league_of, {str(k): v for k, v in leagues.items()}
+
+
+def _league_report(save):
+    """Every club's league, today and under the proposed rule (history: first-team lines
+    only, empty numbers 65535 ignored), with the evidence: what changes, which clubs have
+    no league, what the leagues with a table carry, what each history number is. Changes
+    nothing; Import > League report."""
+    clubs = list(save.clubs())
+    women = {c.uid for c in clubs if getattr(c.gender, "raw", None) == 1}
+    cname = {c.uid: c.name for c in clubs}
+    cnation = {c.uid: c.nation_id for c in clubs}
+    crep = {c.uid: c.reputation or 0 for c in clubs}
+    nation_db = {n.nation_id: n.database_id for n in save.nations()}
+    comp_db = {c.id: c.database_id for c in save.competitions()}
+    league_of, leagues = _leagues(save, clubs)
+    how = dict(_LEAGUE_DEBUG.get("how", {}))
+    before = set(_LEAGUE_DEBUG.get("beforeHistory", set()))
+
+    rows = [r for r in save.player_season_history()
+            if _played(r) and _plain(r.kind) == "league" and getattr(r, "club_uid", None) is not None]
+    years = {}
+    for r in rows:
+        years[r.season_year] = years.get(r.season_year, 0) + 1
+    last = max(years, key=years.get) if years else None
+    first, other = {}, {}
+    for r in rows:
+        if r.season_year != last:
+            continue
+        d = first if (getattr(r, "team_slot", 0) or 0) == 0 else other
+        v = d.setdefault(r.club_uid, {})
+        v[r.competition_reference] = v.get(r.competition_reference, 0) + 1
+
+    # The proposed rule: a club's number is its first team's, empty numbers aside
+    picked = {}
+    for u, v in first.items():
+        v = {k: n for k, n in v.items() if k != 65535}
+        if v:
+            picked[u] = max(v, key=v.get)
+    clubs_of = {}
+    for u, num in picked.items():
+        clubs_of.setdefault(num, []).append(u)
+    proposed = {u: league_of[u] for u in before if u in league_of}
+    number_league = {}
+    for num, members in clubs_of.items():
+        nats = [cnation.get(m) for m in members]
+        share = max(nats.count(n) for n in set(nats)) / len(members)
+        known = [league_of[m] for m in members if m in before and m in league_of]
+        lid = max(set(known), key=known.count) if known else _HISTORY_LEAGUE_BASE + num
+        ok = len(members) >= 4 and share >= 0.8
+        number_league[num] = {"league": lid if ok else None, "clubs": len(members),
+                              "nationShare": round(share, 2),
+                              "skipped": None if ok else ("fewer than 4 clubs"
+                                                          if len(members) < 4
+                                                          else "clubs from several nations")}
+        if ok:
+            for m in members:
+                if m not in before:
+                    proposed[m] = lid
+
+    def club(u):
+        return {"club": cname.get(u), "uid": u, "nation": nation_db.get(cnation.get(u)),
+                "reputation": crep.get(u)}
+
+    considered = [u for u in set(league_of) | set(first) | set(other) if u not in women]
+    changes = sorted(
+        (dict(club(u), now=league_of.get(u), nowHow=how.get(u), proposed=proposed.get(u),
+              firstTeamNumbers=first.get(u), otherTeamNumbers=other.get(u))
+         for u in considered if league_of.get(u) != proposed.get(u)),
+        key=lambda x: -(x["reputation"] or 0))
+    no_league = sorted(
+        (dict(club(u), firstTeamNumbers=first.get(u), otherTeamNumbers=other.get(u),
+              reason="no first-team league lines" if u not in first
+              else "only empty numbers" if u not in picked
+              else number_league.get(picked[u], {}).get("skipped"))
+         for u in considered if proposed.get(u) is None),
+        key=lambda x: -(x["reputation"] or 0))[:300]
+
+    # Leagues found from a table or fixtures: the numbers their clubs' first teams carry
+    by_league = {}
+    for u in before:
+        lid = league_of.get(u)
+        if lid is None:
+            continue
+        nums = first.get(u, {})
+        top = max(nums, key=nums.get) if nums else None
+        d = by_league.setdefault(lid, {"league": lid, "how": how.get(u), "clubs": 0,
+                                       "firstTeamNumbers": {}})
+        d["clubs"] += 1
+        d["firstTeamNumbers"][top] = d["firstTeamNumbers"].get(top, 0) + 1
+    tables = sorted(by_league.values(), key=lambda x: -x["clubs"])
+
+    numbers = []
+    for num, members in sorted(clubs_of.items(), key=lambda x: -len(x[1])):
+        nats = [nation_db.get(cnation.get(m)) for m in members]
+        top_nations = sorted(set(nats), key=nats.count, reverse=True)[:3]
+        numbers.append(dict(
+            number=num, **number_league[num],
+            nations=[{"nation": n, "clubs": nats.count(n)} for n in top_nations],
+            topClubs=[cname.get(m) for m in sorted(members, key=lambda m: -crep.get(m, 0))[:5]],
+            competitionListFmId=comp_db.get(num), inCompetitionList=num in comp_db,
+        ))
+    return {
+        "historyYear": last,
+        "summary": {
+            "clubsConsidered": len(considered),
+            "withLeagueNow": sum(1 for u in considered if league_of.get(u) is not None),
+            "withLeagueProposed": sum(1 for u in considered if proposed.get(u) is not None),
+            "wouldChange": len(changes),
+            "leaguesNow": len(leagues),
+            "historyNumbers": len(clubs_of),
+        },
+        "changes": changes,
+        "noLeagueProposed": no_league,
+        "leaguesWithTableOrFixtures": tables,
+        "historyNumbers": numbers,
+    }
 
 
 def _check_player(save, name, season_stats, last_season_rows):
@@ -1405,7 +1521,7 @@ def _future_moves(c, today):
     return out
 
 
-def extract(path, check=None):
+def extract(path, check=None, report=False):
     # Seconds each part of the reading took (shown in the import result)
     timings, clock = {}, [time.perf_counter()]
 
@@ -1540,6 +1656,11 @@ def extract(path, check=None):
         except Exception as e:  # FM27's history layout is not confirmed: never lose the import
             out["worldHistory"] = None
             out["worldHistoryError"] = str(e)
+        if report:
+            try:
+                out["leagueReport"] = _league_report(save)
+            except Exception as e:
+                out["leagueReport"] = {"error": str(e)}
         if check:
             try:
                 out["check"] = _check_player(save, check, season_stats, last_season_rows)

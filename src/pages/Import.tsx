@@ -25,6 +25,8 @@ export function Import() {
   const [save, setSave] = useState<({ name: string } & ReadSaveResult) | null>(null)
   // Optional: a player whose every stats line in the save the result lists
   const [check, setCheck] = useState('')
+  // Optional: the League report (every club's league and the evidence), a bit slower
+  const [report, setReport] = useState(false)
   const { data: knownPlayers } = usePlayers(career.id)
   const qc = useQueryClient()
   // Older imports were logged twice: fold each pair into one line, once
@@ -77,6 +79,7 @@ export function Import() {
         uids,
         (s) => setStage(s === 'reading' ? 'reading' : 'loading'),
         check.trim() || undefined,
+        report,
       )
       // The save is read: SaveImport now writes it into the app (and reports when done)
       setStage('saving')
@@ -134,6 +137,18 @@ export function Import() {
         </label>
       )}
       {!stage && <ReaderLine />}
+      {!stage && (
+        <label className="mt-3 flex max-w-xl items-start gap-3 py-1 text-sm">
+          <input type="checkbox" checked={report} onChange={(e) => setReport(e.target.checked)} />
+          <span className="grid gap-0.5 leading-5">
+            <span>League report</span>
+            <span className="text-xs text-muted">
+              Every club&apos;s league and the evidence, as a file to download after the import.
+              Changes nothing; the import takes a little longer.
+            </span>
+          </span>
+        </label>
+      )}
       {!stage && (
         <label className="mt-3 grid max-w-sm gap-1 text-xs text-muted">
           Check a player (optional): the result lists everything the save holds for him

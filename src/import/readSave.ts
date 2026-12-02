@@ -35,6 +35,7 @@ function runReader(
   onStage: (stage: string) => void,
   copy: ReaderCopy,
   check?: string,
+  report?: boolean,
 ): Promise<Omit<ReadSaveResult, 'reader'> & { readerVersion: string }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./save.worker.ts', import.meta.url), { type: 'module' })
@@ -74,6 +75,7 @@ function runReader(
       knownUids,
       copy,
       check,
+      report,
       base: new URL(import.meta.env.BASE_URL, location.href).href,
     })
   })
@@ -129,15 +131,31 @@ export async function readSave(
   onStage: (stage: string) => void,
   /** A player's name: the result lists all the save holds for him. */
   check?: string,
+  /** Build the League report too. */
+  report?: boolean,
 ): Promise<ReadSaveResult> {
   const versions = await readerVersions()
   try {
-    const { readerVersion, ...r } = await runReader(file, knownUids, onStage, 'latest', check)
+    const { readerVersion, ...r } = await runReader(
+      file,
+      knownUids,
+      onStage,
+      'latest',
+      check,
+      report,
+    )
     return { ...r, reader: { version: readerVersion } }
   } catch (error) {
     // Same version both ways: nothing else to try
     if (versions && versions.version === versions.fallback) throw error
-    const { readerVersion, ...r } = await runReader(file, knownUids, onStage, 'known-good', check)
+    const { readerVersion, ...r } = await runReader(
+      file,
+      knownUids,
+      onStage,
+      'known-good',
+      check,
+      report,
+    )
     return {
       ...r,
       reader: {
