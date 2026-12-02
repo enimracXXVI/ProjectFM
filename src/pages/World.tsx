@@ -19,14 +19,15 @@ import { ClubCrest, Face, Flag } from '../components/Pictures'
 import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { loadSeasonStats } from '../world/storage'
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { SearchInput } from '../components/TextInput'
 import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { useAddClick } from '../lib/addClick'
 import { PositionChips } from '../components/PositionChips'
 import {
   BarButton,
-  FilterChip,
+  FilterChips,
+  type FilterDef,
   MenuToggle,
   Popover,
   Segmented,
@@ -116,8 +117,6 @@ export function World() {
   const [cells, setCells] = useUrlState<'value' | 'pct'>('cells', 'value', TEXT as never)
   // The player shown beside the list (click a row)
   const [preview, setPreview] = useState<number | null>(null)
-  // The filter whose editor is open
-  const [openFilter, setOpenFilter] = useState<string | null>(null)
 
   const filters = useDeferredValue({
     name,
@@ -542,15 +541,7 @@ export function World() {
   // Filters: each with its chip summary, how to clear it, and its editor
   const numBox =
     'min-h-10 w-20 rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm'
-  const filterDefs: {
-    id: string
-    label: string
-    active: boolean
-    summary: string
-    clear: () => void
-    editor: ReactNode
-    wide?: boolean
-  }[] = [
+  const filterDefs: FilterDef[] = [
     {
       id: 'pos',
       label: 'Position',
@@ -807,8 +798,6 @@ export function World() {
       ),
     },
   ]
-  // Every filter shows, set or not: one click opens it
-  const shownFilters = filterDefs
 
   const shown = results.slice(0, limit)
   const leagueText = (row: WorldRow) =>
@@ -1023,31 +1012,7 @@ export function World() {
           </span>
         </div>
 
-        {/* Filters in use, as chips */}
-        {shownFilters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            {shownFilters.map((f) => (
-              <FilterChip
-                key={f.id}
-                label={f.label}
-                summary={f.active ? f.summary : null}
-                wide={f.wide}
-                open={openFilter === f.id}
-                onOpen={(o) => setOpenFilter(o ? f.id : null)}
-                onClear={f.clear}
-              >
-                {f.editor}
-              </FilterChip>
-            ))}
-            <button
-              type="button"
-              onClick={() => filterDefs.forEach((f) => f.active && f.clear())}
-              className="min-h-9 px-2 text-sm text-muted hover:text-text"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
+        <FilterChips filters={filterDefs} />
 
         <p className="text-xs text-muted">
           {results.length.toLocaleString()} players

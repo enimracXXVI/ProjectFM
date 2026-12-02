@@ -13,7 +13,8 @@ import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { byLastName } from '../lib/names'
 import { valueOf, wordOf } from '../lib/valueWord'
-import { Tabs } from './competitionParts'
+import { FilterChips } from '../components/filters/FilterBar'
+import { Chip } from '../components/PositionChips'
 
 const teamOfStaff = (s: StaffRow): Team => (s.team === 'u21' || s.team === 'u18' ? s.team : 'first')
 
@@ -89,37 +90,74 @@ export function Staff() {
         <Placeholder>No staff yet. Import your FM save to bring in all your staff.</Placeholder>
       )}
       {all.length > 0 && (
-        <Tabs
-          value={team}
-          onChange={(v) => setParam({ team: v === 'all' ? null : v })}
-          options={[
-            ['all', `All (${all.length})`],
-            // Staff are never youth candidates
-            ...TEAMS.filter(([t]) => t !== 'yc' && t !== 'loan').map(
-              ([t, label]) =>
-                [t, `${label} (${all.filter((s) => teamOfStaff(s) === t).length})`] as [
-                  Team,
-                  string,
-                ],
-            ),
-          ]}
-        />
-      )}
-      {all.length > 0 && (
-        <Tabs
-          value={category}
-          onChange={(v) => setParam({ category: v === 'all' ? null : v })}
-          options={[
-            ['all', 'All jobs'],
-            ...STAFF_GROUPS.map(
-              ([g, label]) =>
-                [
-                  g,
-                  `${label.replace(/ Staff$/, '')} (${list.filter((s) => groupOf(s.role, staffGroups) === g).length})`,
-                ] as [StaffGroup, string],
-            ),
-          ]}
-        />
+        <div className="mb-3">
+          <FilterChips
+            filters={[
+              {
+                id: 'team',
+                label: 'Team',
+                active: team !== 'all',
+                summary: TEAMS.find(([t]) => t === team)?.[1] ?? team,
+                clear: () => setParam({ team: null }),
+                editor: (
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      ['all', `All (${all.length})`] as [string, string],
+                      // Staff are never youth candidates
+                      ...TEAMS.filter(([t]) => t !== 'yc' && t !== 'loan').map(
+                        ([t, label]) =>
+                          [t, `${label} (${all.filter((s) => teamOfStaff(s) === t).length})`] as [
+                            string,
+                            string,
+                          ],
+                      ),
+                    ].map(([t, label]) => (
+                      <Chip
+                        key={t}
+                        on={team === t}
+                        onClick={() => setParam({ team: t === 'all' ? null : t })}
+                      >
+                        {label}
+                      </Chip>
+                    ))}
+                  </div>
+                ),
+              },
+              {
+                id: 'job',
+                label: 'Jobs',
+                active: category !== 'all',
+                summary:
+                  STAFF_GROUPS.find(([g]) => g === category)?.[1].replace(/ Staff$/, '') ??
+                  category,
+                clear: () => setParam({ category: null }),
+                editor: (
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      ['all', 'All jobs'] as [string, string],
+                      ...STAFF_GROUPS.map(
+                        ([g, label]) =>
+                          [
+                            g,
+                            `${label.replace(/ Staff$/, '')} (${list.filter((s) => groupOf(s.role, staffGroups) === g).length})`,
+                          ] as [string, string],
+                      ),
+                    ].map(([g, label]) => (
+                      <Chip
+                        key={g}
+                        on={category === g}
+                        onClick={() => setParam({ category: g === 'all' ? null : g })}
+                      >
+                        {label}
+                      </Chip>
+                    ))}
+                  </div>
+                ),
+                wide: true,
+              },
+            ]}
+          />
+        </div>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         {groups.map(([g, label, rows]) =>

@@ -1,4 +1,5 @@
-import { SearchInput, TextInput } from '../components/TextInput'
+import { SearchInput } from '../components/TextInput'
+import { FilterChips, MenuToggle } from '../components/filters/FilterBar'
 import { clsx } from 'clsx'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
@@ -177,63 +178,97 @@ export function WorldStaff() {
               ),
             ]}
           />
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <SearchInput
-              placeholder="Search name or club"
-              aria-label="Search name or club"
-              value={qInput}
-              onSearch={(v) => (setQInput(v), setLimit(PAGE), setParam({ q: v.trim() || null }))}
-              className={`${input} flex-1 sm:max-w-xs`}
-            />
-            <select
-              aria-label="Job"
-              value={job}
-              onChange={(e) => (
-                setParam({ job: e.target.value || null, sort: null, dir: null }),
-                setLimit(PAGE)
-              )}
-              className={`${input} max-w-xs`}
-            >
-              <option value="">Every job</option>
-              {jobs.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Contract"
-              value={status}
-              onChange={(e) =>
-                setParam({ status: e.target.value === 'all' ? null : e.target.value })
-              }
-              className={`${input} max-w-[12rem]`}
-            >
-              <option value="all">Employed and free</option>
-              <option value="free">Free agents only</option>
-              <option value="employed">Employed only</option>
-            </select>
-            <TextInput
-              type="number"
-              inputMode="numeric"
-              min={16}
-              max={90}
-              placeholder="Max age"
-              aria-label="Maximum age"
-              defaultValue={maxAge ?? ''}
-              onBlur={(e) => setParam({ maxAge: e.target.value || null })}
-              className={`${input} max-w-[7rem]`}
-            />
-            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={mine}
-                onChange={(e) => setParam({ mine: e.target.checked ? '1' : null })}
-                className="size-4 accent-[var(--color-accent)]"
+          <section className="mb-3 grid gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                placeholder="Search name or club, then Enter"
+                aria-label="Search name or club"
+                value={qInput}
+                onSearch={(v) => (setQInput(v), setLimit(PAGE), setParam({ q: v.trim() || null }))}
+                className="min-h-10 w-full rounded-lg border border-border bg-surface px-3 text-base sm:w-64 md:text-sm"
               />
-              Include your staff
-            </label>
-          </div>
+            </div>
+            <FilterChips
+              filters={[
+                {
+                  id: 'job',
+                  label: 'Job',
+                  active: !!job,
+                  summary: job,
+                  clear: () => setParam({ job: null, sort: null, dir: null }),
+                  editor: (
+                    <select
+                      aria-label="Job"
+                      value={job}
+                      onChange={(e) => (
+                        setParam({ job: e.target.value || null, sort: null, dir: null }),
+                        setLimit(PAGE)
+                      )}
+                      className={input}
+                    >
+                      <option value="">Every job</option>
+                      {jobs.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  ),
+                },
+                {
+                  id: 'status',
+                  label: 'Contract',
+                  active: status !== 'all',
+                  summary: status === 'free' ? 'free agents' : 'employed',
+                  clear: () => setParam({ status: null }),
+                  editor: (
+                    <select
+                      aria-label="Contract"
+                      value={status}
+                      onChange={(e) =>
+                        setParam({ status: e.target.value === 'all' ? null : e.target.value })
+                      }
+                      className={input}
+                    >
+                      <option value="all">Employed and free</option>
+                      <option value="free">Free agents only</option>
+                      <option value="employed">Employed only</option>
+                    </select>
+                  ),
+                },
+                {
+                  id: 'age',
+                  label: 'Age',
+                  active: maxAge !== null,
+                  summary: `up to ${maxAge}`,
+                  clear: () => setParam({ maxAge: null }),
+                  editor: (
+                    <SearchInput
+                      inputMode="numeric"
+                      maxLength={2}
+                      placeholder="max"
+                      aria-label="Maximum age"
+                      value={maxAge !== null ? String(maxAge) : ''}
+                      onSearch={(v) => setParam({ maxAge: v.trim() || null })}
+                      className="min-h-10 w-20 rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm"
+                    />
+                  ),
+                },
+                {
+                  id: 'mine',
+                  label: 'Your staff',
+                  active: mine,
+                  summary: 'included',
+                  clear: () => setParam({ mine: null }),
+                  editor: (
+                    <MenuToggle checked={mine} onChange={(v) => setParam({ mine: v ? '1' : null })}>
+                      Include your own staff
+                    </MenuToggle>
+                  ),
+                },
+              ]}
+            />
+          </section>
           {keys.length > 0 && (
             <p className="mb-2 text-sm text-muted">
               Key Attributes of a {job}: {keys.join(', ')}. KEY is their average (editable in

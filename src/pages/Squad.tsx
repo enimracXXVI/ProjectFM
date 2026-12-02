@@ -45,6 +45,13 @@ import { footLevel } from '../lib/profile'
 import { valueOf } from '../lib/valueWord'
 import { useAddClick } from '../lib/addClick'
 import { Chip, PositionChips } from '../components/PositionChips'
+import {
+  BarButton,
+  FilterChips,
+  MenuToggle,
+  Popover,
+  type FilterDef,
+} from '../components/filters/FilterBar'
 import { SearchInput } from '../components/TextInput'
 import { PlanChips, PlanDialog } from '../components/Plans'
 import { hasPlan, planOf, planRank } from '../lib/plans'
@@ -55,6 +62,15 @@ import type { RoleDef } from '../data/roles'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 type View = 'profile' | 'attributes' | 'contract' | 'stats' | 'roles' | 'training' | 'traits'
+const VIEW_LABELS: Record<View, string> = {
+  profile: 'Profile',
+  attributes: 'Attributes',
+  contract: 'Contract',
+  stats: 'Stats',
+  roles: 'Roles',
+  training: 'Training',
+  traits: 'Traits',
+}
 type Role = 'outfield' | 'goalkeepers'
 type SortKey = { col: string; asc: boolean }
 /** Sort columns in order, e.g. "positions-asc,ca-desc". */
@@ -305,6 +321,101 @@ export function Squad() {
       ),
     )
 
+  // Squad filters, as chips under the bar
+  const leftCount = (live ?? []).filter((p) => !p.in_squad).length
+  const planLabels: Record<string, string> = {
+    sell: config.plans.labels.sell,
+    loan: config.plans.labels.loan,
+    move: config.plans.labels.move.replace(/ to$/, ''),
+    rivals: config.plans.labels.rivals,
+  }
+  const filterDefs: FilterDef[] = [
+    {
+      id: 'pos',
+      label: 'Position',
+      active: pos.length > 0,
+      summary: pos.join(', '),
+      clear: () => setPos([]),
+      editor: <PositionChips codes={config.positionOrder} value={pos} onChange={setPos} />,
+      wide: true,
+    },
+    {
+      id: 'plan',
+      label: 'Plan',
+      active: planFilter.length > 0,
+      summary: planFilter.map((p) => planLabels[p] ?? p).join(', '),
+      clear: () => setPlanFilter([]),
+      editor: (
+        <PositionChips
+          codes={['sell', 'loan', 'move', 'rivals']}
+          labels={planLabels}
+          label="Plans"
+          allLabel="All plans"
+          value={planFilter}
+          onChange={setPlanFilter}
+        />
+      ),
+    },
+    {
+      id: 'team',
+      label: 'Team',
+      active: team !== 'all',
+      summary: TEAMS.find(([t]) => t === team)?.[1] ?? team,
+      clear: () => setTeam('all'),
+      editor: (
+        <div className="flex flex-wrap gap-1">
+          {[['all', 'All'] as const, ...TEAMS].map(([t, l]) => (
+            <Chip key={t} on={team === t} onClick={() => setTeam(t as 'all' | Team)}>
+              {l}
+            </Chip>
+          ))}
+        </div>
+      ),
+    },
+    ...(!isPast
+      ? [
+          {
+            id: 'left',
+            label: 'Players who left',
+            active: showLeft,
+            summary: `shown (${leftCount})`,
+            clear: () => setShowLeft(false),
+            editor: (
+              <MenuToggle checked={showLeft} onChange={setShowLeft} hint="Dimmed after the squad">
+                Show the {leftCount} players who left
+              </MenuToggle>
+            ),
+          },
+        ]
+      : []),
+    ...(view === 'traits'
+      ? [
+          {
+            id: 'trait',
+            label: 'Trait',
+            active: !!trait,
+            summary: trait,
+            clear: () => setTrait(''),
+            editor: (
+              <select
+                aria-label="Trait"
+                value={trait}
+                onChange={(e) => setTrait(e.target.value)}
+                className="min-h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm"
+              >
+                <option value="">All traits</option>
+                {squadTraits.map(([t, n]) => (
+                  <option key={t} value={t}>
+                    {t} ({n})
+                  </option>
+                ))}
+              </select>
+            ),
+          },
+        ]
+      : []),
+  ]
+
   if (isPending) return <PageHeader title="Squad" subtitle="Loading…" />
   if (error) return <Placeholder>{error.message}</Placeholder>
 
@@ -350,147 +461,114 @@ export function Squad() {
         </Placeholder>
       ) : (
         <>
-          <PositionChips
-            codes={config.positionOrder}
-            value={pos}
-            onChange={setPos}
-            className="mb-2"
-          >
-            {!isPast && (
-              <Chip
-                on={showLeft}
-                onClick={() => setShowLeft(!showLeft)}
-                title="Players who left the club, dimmed after the squad"
-                className="ml-auto px-3"
-              >
-                Players who left ({(live ?? []).filter((p) => !p.in_squad).length})
-              </Chip>
-            )}
-          </PositionChips>
-          <PositionChips
-            codes={['sell', 'loan', 'move', 'rivals']}
-            labels={{
-              sell: config.plans.labels.sell,
-              loan: config.plans.labels.loan,
-              move: config.plans.labels.move.replace(/ to$/, ''),
-              rivals: config.plans.labels.rivals,
-            }}
-            label="Plans"
-            allLabel="All plans"
-            value={planFilter}
-            onChange={setPlanFilter}
-            className="mb-2"
-          />
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <SearchInput
-              placeholder="Name or position, then Enter"
-              aria-label="Filter players"
-              {...filterField}
-              className="min-h-11 flex-1 rounded-lg border border-border bg-surface px-3 text-base md:max-w-xs md:text-sm"
-            />
-            <div className="md:hidden">
-              <Segmented
-                label="Layout"
-                value={layout}
-                onChange={setLayout}
-                options={[
-                  ['cards', 'Cards'],
-                  ['table', 'Table'],
-                ]}
+          <section className="mb-3 grid gap-2">
+            {/* One slim bar: search, columns, season; filters as chips under it */}
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                placeholder="Name or position, then Enter"
+                aria-label="Filter players"
+                {...filterField}
+                className="min-h-10 w-full rounded-lg border border-border bg-surface px-3 text-base sm:w-64 md:text-sm"
               />
-            </div>
-            <div
-              className={clsx('flex-wrap gap-2 md:flex', layout === 'table' ? 'flex' : 'hidden')}
-            >
-              <Segmented
-                label="Columns"
-                value={view}
-                onChange={setView}
-                options={[
-                  ['profile', 'Profile'],
-                  ['attributes', 'Attributes'],
-                  ['contract', 'Contract'],
-                  ['stats', 'Stats'],
-                  ['roles', 'Roles'],
-                  ['training', 'Training'],
-                  ['traits', 'Traits'],
-                ]}
-              />
-              {view === 'roles' && (
-                <select
-                  aria-label="Role"
-                  value={selectedRole?.id ?? ''}
-                  onChange={(e) => {
-                    setRoleId(e.target.value)
-                    setSorts([{ col: 'r:sel', asc: false }])
-                  }}
-                  className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
+              <div className="md:hidden">
+                <Segmented
+                  label="Layout"
+                  value={layout}
+                  onChange={setLayout}
+                  options={[
+                    ['cards', 'Cards'],
+                    ['table', 'Table'],
+                  ]}
+                />
+              </div>
+              <div className={clsx(layout === 'table' ? 'block' : 'hidden md:block')}>
+                <Popover
+                  button={(open, toggle) => (
+                    <BarButton active={open} onClick={toggle}>
+                      Columns: {VIEW_LABELS[view]}
+                      {view === 'roles' && selectedRole ? ` · ${selectedRole.name}` : ''}
+                      {view === 'attributes'
+                        ? ` · ${role === 'goalkeepers' ? 'GK' : 'Outfield'}`
+                        : ''}
+                    </BarButton>
+                  )}
                 >
-                  {(['ip', 'oop'] as const).map((phase) => (
-                    <optgroup
-                      key={phase}
-                      label={phase === 'ip' ? 'In possession' : 'Out of possession'}
-                    >
-                      {config.roles
-                        .filter((r) => r.phase === phase)
-                        .map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
+                  <div className="grid gap-3">
+                    <ul className="grid gap-0.5 text-sm">
+                      {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
+                        <li key={v}>
+                          <button
+                            type="button"
+                            aria-pressed={view === v}
+                            onClick={() => setView(v)}
+                            className={clsx(
+                              'flex min-h-10 w-full items-center rounded-md px-2 text-left hover:bg-surface-2',
+                              view === v && 'bg-surface-2 font-semibold text-text',
+                            )}
+                          >
+                            {VIEW_LABELS[v]}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {view === 'roles' && (
+                      <select
+                        aria-label="Role"
+                        value={selectedRole?.id ?? ''}
+                        onChange={(e) => {
+                          setRoleId(e.target.value)
+                          setSorts([{ col: 'r:sel', asc: false }])
+                        }}
+                        className="min-h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm"
+                      >
+                        {(['ip', 'oop'] as const).map((phase) => (
+                          <optgroup
+                            key={phase}
+                            label={phase === 'ip' ? 'In possession' : 'Out of possession'}
+                          >
+                            {config.roles
+                              .filter((r) => r.phase === phase)
+                              .map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  {r.name}
+                                </option>
+                              ))}
+                          </optgroup>
                         ))}
-                    </optgroup>
-                  ))}
-                </select>
-              )}
-              {view === 'traits' && (
+                      </select>
+                    )}
+                    {view === 'attributes' && (
+                      <Segmented
+                        label="Players"
+                        value={role}
+                        onChange={setRole}
+                        options={[
+                          ['outfield', 'Outfield'],
+                          ['goalkeepers', 'Goalkeepers'],
+                        ]}
+                      />
+                    )}
+                  </div>
+                </Popover>
+              </div>
+              {seasonOptions.length > 0 && (
                 <select
-                  aria-label="Trait"
-                  value={trait}
-                  onChange={(e) => setTrait(e.target.value)}
-                  className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
+                  aria-label="Season"
+                  value={season ?? ''}
+                  onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
+                  className="min-h-10 rounded-lg border border-border bg-surface px-3 text-sm"
                 >
-                  <option value="">All traits</option>
-                  {squadTraits.map(([t, n]) => (
-                    <option key={t} value={t}>
-                      {t} ({n})
+                  <option value="">{career.current_season ?? 'Current season'} (current)</option>
+                  {seasonOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {seasonText(y)}
                     </option>
                   ))}
                 </select>
               )}
-              {view === 'attributes' && (
-                <Segmented
-                  label="Players"
-                  value={role}
-                  onChange={setRole}
-                  options={[
-                    ['outfield', 'Outfield'],
-                    ['goalkeepers', 'Goalkeepers'],
-                  ]}
-                />
-              )}
             </div>
-            <Segmented
-              label="Team"
-              value={team}
-              onChange={setTeam}
-              options={[['all', 'All'], ...TEAMS.map(([t, l]) => [t, l] as [Team, string])]}
-            />
-            {seasonOptions.length > 0 && (
-              <select
-                aria-label="Season"
-                value={season ?? ''}
-                onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
-                className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm"
-              >
-                <option value="">{career.current_season ?? 'Current season'} (current)</option>
-                {seasonOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {seasonText(y)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+            <FilterChips filters={filterDefs} />
+          </section>
           {isPast && (
             <p className="mb-3 text-sm text-muted">
               The squad at the end of {seasonText(season)}. Players who left during the season are

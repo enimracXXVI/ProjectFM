@@ -65,6 +65,51 @@ export function ClubLeaguesSettings() {
       .filter(([, name]) => !seen.has(name) && (seen.add(name), true))
   }, [data, form.comps])
 
+  // Duplicates: leagues you added by hand, and named leagues whose names look alike
+  const words = (name: string) =>
+    name
+      .replace(/^[^–-]+\s[–-]\s/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9à-ÿ]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .sort()
+      .join(' ')
+  const handMade = Object.entries(form.comps)
+    .filter(([id]) => Number(id) < 0)
+    .map(([id, c]) => {
+      const clubs = Object.values(form.clubs).filter((l) => String(l) === id).length
+      const same = Object.entries(data?.file.leagues ?? {}).find(
+        ([lid, l]) => words(form.comps[lid]?.name || l.name || '') === words(c.name),
+      )
+      return {
+        id,
+        name: c.name,
+        clubs,
+        same: same ? leagueName(same[0], same[1], form.comps) : null,
+      }
+    })
+  const alike = useMemo(() => {
+    const byWords = new Map<string, { id: string; label: string; clubs: number }[]>()
+    for (const [id, l] of Object.entries(data?.file.leagues ?? {})) {
+      const name = form.comps[id]?.name || l.name
+      if (!name) continue
+      const key = `${l.nation ?? ''}|${words(name)}`
+      byWords.set(key, [
+        ...(byWords.get(key) ?? []),
+        { id, label: leagueName(id, l, form.comps), clubs: l.clubs },
+      ])
+    }
+    return [...byWords.values()].filter((g) => g.length > 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, form.comps])
+  const removeHandMade = (id: string) => {
+    const comps = { ...form.comps }
+    delete comps[id]
+    const clubs = Object.fromEntries(Object.entries(form.clubs).filter(([, l]) => String(l) !== id))
+    setForm({ ...form, comps, clubs })
+  }
+
   // Leagues the save gives no name: their nation and strongest clubs, to name them once
   const unnamed = useMemo(() => {
     const top = new Map<string, string[]>()
@@ -117,6 +162,56 @@ export function ClubLeaguesSettings() {
       onSave={() => save.mutate()}
       onReset={() => reset.mutate()}
     >
+      <SettingsSection id="club-leagues/duplicates" title="Same league twice?" className="mb-4">
+        <div className="grid gap-3 text-sm">
+          {handMade.length === 0 && alike.length === 0 ? (
+            <p className="text-muted">
+              No duplicates: no leagues added by hand, and no two leagues of one nation with the
+              same name.
+            </p>
+          ) : null}
+          {handMade.length > 0 && (
+            <div className="grid gap-1">
+              <p className="text-muted">
+                Leagues you added by hand (from the old settings). The app now places every club by
+                itself, so these are not needed: remove them, then Save.
+              </p>
+              <ul className="grid gap-1">
+                {handMade.map((h) => (
+                  <li key={h.id} className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{h.name}</span>
+                    <span className="text-muted">
+                      {h.clubs} club{h.clubs === 1 ? '' : 's'} put in it
+                      {h.same ? ` · already merged with ${h.same}` : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeHandMade(h.id)}
+                      className="min-h-9 rounded-lg border border-border px-3 text-sm hover:text-red-400"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {alike.length > 0 && (
+            <div className="grid gap-1">
+              <p className="text-muted">
+                Leagues of one nation with the same name (the app shows each as one league):
+              </p>
+              <ul className="grid gap-1">
+                {alike.map((g) => (
+                  <li key={g.map((x) => x.id).join('|')} className="text-muted">
+                    {g.map((x) => `${x.label} (${x.clubs} clubs, #${x.id})`).join(' = ')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </SettingsSection>
       <SettingsSection id="club-leagues/names" title="Leagues to name" className="mb-4">
         <p className="mb-2 text-sm text-muted">
           The app puts clubs in their league by itself: from the league tables, the season&apos;s

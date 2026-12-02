@@ -13,6 +13,7 @@ export function Popover({
   onOpen,
   align = 'left',
   wide = false,
+  className,
 }: {
   button: (open: boolean, toggle: () => void) => ReactNode
   children: ReactNode | ((close: () => void) => ReactNode)
@@ -20,6 +21,7 @@ export function Popover({
   onOpen?: (open: boolean) => void
   align?: 'left' | 'right'
   wide?: boolean
+  className?: string
 }) {
   const [own, setOwn] = useState(false)
   const open = openProp ?? own
@@ -41,7 +43,7 @@ export function Popover({
   }, [open])
   const close = () => set(false)
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className={clsx('relative', className)}>
       {button(open, () => set(!open))}
       {open && (
         <>
@@ -112,7 +114,9 @@ export function FilterChip({
   onOpen,
   children,
   wide,
+  className,
 }: {
+  className?: string
   label: string
   summary: string | null
   onClear: () => void
@@ -126,6 +130,7 @@ export function FilterChip({
       open={open}
       onOpen={onOpen}
       wide={wide}
+      className={className}
       button={(isOpen, toggle) => (
         <span
           className={clsx(
@@ -260,5 +265,64 @@ export function MenuToggle({
         {hint && <span className="text-xs text-muted">{hint}</span>}
       </span>
     </label>
+  )
+}
+
+export interface FilterDef {
+  id: string
+  label: string
+  active: boolean
+  summary: string
+  clear: () => void
+  editor: ReactNode
+  wide?: boolean
+}
+
+/**
+ * Every filter of a list as chips: on wider screens all of them (set or not); on phones only
+ * the ones set, with "Filters" to show the rest. Clear all at the end.
+ */
+export function FilterChips({ filters }: { filters: FilterDef[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const set = filters.filter((f) => f.active).length
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setAll(!all)}
+        aria-expanded={all}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm text-muted md:hidden"
+      >
+        Filters{set ? ` (${set})` : ''}
+        <ChevronDown
+          className={clsx('size-3.5 transition-transform', all && 'rotate-180')}
+          aria-hidden
+        />
+      </button>
+      {filters.map((f) => (
+        <FilterChip
+          key={f.id}
+          label={f.label}
+          summary={f.active ? f.summary : null}
+          wide={f.wide}
+          open={open === f.id}
+          onOpen={(o) => setOpen(o ? f.id : null)}
+          onClear={f.clear}
+          className={f.active || all ? undefined : 'hidden md:block'}
+        >
+          {f.editor}
+        </FilterChip>
+      ))}
+      {set > 0 && (
+        <button
+          type="button"
+          onClick={() => filters.forEach((f) => f.active && f.clear())}
+          className="min-h-9 px-2 text-sm text-muted hover:text-text"
+        >
+          Clear all
+        </button>
+      )}
+    </div>
   )
 }

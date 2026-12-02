@@ -93,10 +93,15 @@ export function mergeSameLeagues(
     const name = competitions[id]?.name || l.name
     if (!name) continue
     // "France – Ligue 1" and "Ligue 1" (a nation written into the name) are the same name
+    // Words in any order, case and punctuation aside ("2. Bundesliga" = "Bundesliga 2")
     const key = name
       .replace(/^[^–-]+\s[–-]\s/, '')
-      .trim()
       .toLowerCase()
+      .replace(/[^a-z0-9à-ÿ]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .sort()
+      .join(' ')
     byName.set(key, [...(byName.get(key) ?? []), id])
   }
   const moveTo = new Map<number, number>()
