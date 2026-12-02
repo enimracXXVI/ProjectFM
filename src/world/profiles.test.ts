@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { METRICS } from './stats'
-import { DEFAULT_STAT_PROFILES, profileScores, type StatProfile } from './profiles'
+import {
+  DEFAULT_STAT_PROFILES,
+  profileRoleNames,
+  profileScores,
+  type StatProfile,
+} from './profiles'
 
 describe('stat profiles', () => {
   it('only uses figures the app knows', () => {
@@ -33,5 +38,25 @@ describe('stat profiles', () => {
     expect([...out.keys()].sort()).toEqual([1, 2]) // centre-back and short minutes left out
     expect(out.get(1)!.score).toBe(75)
     expect(out.get(2)!.score).toBe(25)
+  })
+})
+
+describe('profileRoleNames', () => {
+  it('expands the shorthand names', () => {
+    expect(profileRoleNames('Ball-Playing / Advanced / Overlapping Centre-Back')).toContain(
+      'advanced centre-back',
+    )
+    expect(profileRoleNames('Centre-Back (Stopping, Covering, No-Nonsense, Wide)')).toContain(
+      'stopping centre-back',
+    )
+    expect(profileRoleNames('Inside Winger / Inside Forward / Wide Forward')).toContain(
+      'inside forward',
+    )
+    expect(profileRoleNames('Box-To-Box / Central / Channel / Wide Central Midfielder')).toContain(
+      'box-to-box midfielder',
+    )
+    expect(
+      profileRoleNames('Defensive Midfielder (Screening, Pressing, Dropping, Half Back)'),
+    ).toContain('half back')
   })
 })

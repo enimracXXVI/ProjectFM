@@ -357,3 +357,40 @@ export function profileScores(
 
 /** Minutes a player needs to be compared when no minimum is set. */
 export const DEFAULT_PROFILE_MINUTES = 450
+
+/**
+ * The role names a role stat profile stands for, from its shorthand name:
+ * "Ball-Playing / Advanced / Overlapping Centre-Back" → Ball-Playing Centre-Back, Advanced
+ * Centre-Back, Overlapping Centre-Back; "Centre-Back (Stopping, Covering)" → Centre-Back,
+ * Stopping Centre-Back, Covering Centre-Back.
+ */
+export function profileRoleNames(name: string): string[] {
+  const out = new Set<string>()
+  const paren = name.match(/^(.*?)\s*\(([^)]*)\)\s*$/)
+  if (paren) {
+    const base = paren[1].trim()
+    out.add(base)
+    for (const v of paren[2]
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)) {
+      out.add(v)
+      out.add(`${v} ${base}`)
+    }
+  }
+  const items = (paren ? paren[1] : name)
+    .split('/')
+    .map((x) => x.trim())
+    .filter(Boolean)
+  const last = items.at(-1) ?? ''
+  const suffix = last.split(' ').at(-1) ?? ''
+  for (const item of items) {
+    out.add(item)
+    if (suffix && !item.endsWith(suffix)) out.add(`${item} ${suffix}`)
+  }
+  return [...out].map((n) => n.toLowerCase())
+}
+
+/** Does a role stat profile stand for this role? */
+export const profileFitsRole = (p: StatProfile, roleName: string) =>
+  p.kind === 'role' && profileRoleNames(p.name).includes(roleName.toLowerCase())

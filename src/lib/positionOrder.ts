@@ -52,3 +52,10 @@ export function positionText(code: string): string {
   const m = code.match(/^(WB|AM|D|M)([RLC])$/)
   return m ? `${m[1]} (${m[2]})` : code
 }
+
+/** "AM (L)" → "AML", "ST (C)" → "ST", "D (C)" → "DC", "GK" → "GK" (the codes of the filters). */
+export function positionCode(text: string): string {
+  const m = text.match(/^([A-Z]+)\s*\(([RLC])\)$/)
+  if (!m) return text
+  return m[1] === 'ST' ? 'ST' : m[1] + m[2]
+}

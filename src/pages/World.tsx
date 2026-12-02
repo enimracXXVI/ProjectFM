@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
-import { DEFAULT_PROFILE_MINUTES, profileScores } from '../world/profiles'
+import { DEFAULT_PROFILE_MINUTES, profileFitsRole, profileScores } from '../world/profiles'
 import { PickList } from '../components/PickList'
 import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
@@ -34,7 +34,7 @@ import {
 } from '../components/filters/FilterBar'
 import { ColumnSets } from '../components/world/ColumnSets'
 import { PlayerPreview } from '../components/world/PlayerPreview'
-import { positionText } from '../lib/positionOrder'
+import { positionCode, positionText } from '../lib/positionOrder'
 import { Link } from 'react-router-dom'
 import { PageHeader, Placeholder } from '../components/ui'
 import { useCurrentCareer } from '../lib/career'
@@ -104,7 +104,6 @@ export function World() {
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
   // Ranking by role: only players who can play one of the role's positions
-  const [roleNatural, setRoleNatural] = useUrlState('roleNatural', true, BOOL)
   const [minMinutes, minMinutesField] = useUrlText('minMin')
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
   const [sorts, setSorts] = useUrlState<SortKey[]>('sort', [], SORT_LIST as never)
@@ -113,6 +112,10 @@ export function World() {
   const [limit, setLimit] = useUrlState('shown', PAGE, NUM)
   // Ranking by a stat profile adds its figures as columns (can be switched off)
   const [autoCols, setAutoCols] = useUrlState('autoCols', true, BOOL)
+  // Ranking by a role adds its key and preferred attributes as columns (can be switched off)
+  const [roleCols, setRoleCols] = useUrlState('roleCols', true, BOOL)
+  // Columns added by themselves that were unticked in Columns
+  const [hiddenAuto, setHiddenAuto] = useUrlState<string[]>('hideCols', [])
   // Stat cells: the figure, or its percentile among the players listed
   const [cells, setCells] = useUrlState<'value' | 'pct'>('cells', 'value', TEXT as never)
   // The player shown beside the list (click a row)
@@ -133,7 +136,6 @@ export function World() {
     caMin,
     paMin,
     hideMine,
-    roleNatural,
     statKey,
     profileId,
     statKind,
@@ -199,10 +201,26 @@ export function World() {
   )
   const profile = config.statProfiles.find((p) => p.id === filters.profileId) ?? null
   // Columns shown: the profile's figures (when ranking by one), then the ones picked
+  const rankRole = config.roles.find((r) => r.id === filters.roleId)
+  // Columns that come by themselves: the role's attributes, the profile's figures
+  const autoList = useMemo(
+    () => [
+      ...(roleCols && rankRole
+        ? [...rankRole.key, ...rankRole.preferred].map((a) => `a:${a}`)
+        : []),
+      ...(autoCols && profile ? profile.metrics.map((m) => `s:${m.key}`) : []),
+    ],
+    [roleCols, rankRole, autoCols, profile],
+  )
   const shownCols = useMemo(() => {
-    const auto = autoCols && profile ? profile.metrics.map((m) => `s:${m.key}`) : []
-    return [...auto, ...cols.filter((c) => !auto.includes(c))]
-  }, [autoCols, profile, cols])
+    const auto = autoList.filter((c) => !hiddenAuto.includes(c))
+    return [...new Set([...auto, ...cols.filter((c) => !autoList.includes(c))])]
+  }, [autoList, hiddenAuto, cols])
+  // Ticking and unticking in Columns: an automatic column unticked is hidden, ticked again shown
+  const setShownCols = (next: string[]) => {
+    setHiddenAuto(autoList.filter((c) => !next.includes(c)))
+    setCols(next.filter((c) => !autoList.includes(c)))
+  }
   // Figures where lower is better (as the stat profiles mark them)
   const lowKeys = useMemo(
     () =>
@@ -318,8 +336,6 @@ export function World() {
       if (wanted.size && !parsePositions(r[7]).some((p) => wanted.has(p))) continue
       if (wantedTraits.length && !wantedTraits.every((b) => r[20]?.includes(b))) continue
       if (f.newgens && r[0] < newgenMin) continue
-      if (role && f.roleNatural && !parsePositions(r[7]).some((p) => role.positions.includes(p)))
-        continue
       if (minMin !== null && stats && (stats.get(r[0])?.minutes ?? 0) < minMin) continue
       if (f.leagues.length && !f.leagues.includes(String(r[28] ?? ''))) continue
       const level = levelOf(r, file.leagues)
@@ -535,6 +551,21 @@ export function World() {
       downloadCsv(`world${season}.csv`, toCsv(header, rows, config.csv))
     } finally {
       setExporting(false)
+    }
+  }
+
+  // Picking a role: its positions become the Position filter, and its stat profile (when one
+  // fits and none is picked) the profile ranked by
+  const pickRole = (id: string) => {
+    setRoleId(id)
+    setSorts([])
+    setHiddenAuto([])
+    const r = config.roles.find((x) => x.id === id)
+    if (!r) return
+    if (r.positions.length) setPositions(r.positions.map(positionCode))
+    if (!profileId) {
+      const fit = config.statProfiles.find((p) => profileFitsRole(p, r.name))
+      if (fit) setProfileId(fit.id)
     }
   }
 
@@ -869,7 +900,7 @@ export function World() {
               <PickList
                 value={roleId}
                 placeholder="Role"
-                onChange={(v) => (setRoleId(v), setSorts([]))}
+                onChange={pickRole}
                 options={config.roles.map((r) => ({
                   value: r.id,
                   label: r.name,
@@ -878,18 +909,27 @@ export function World() {
                 }))}
               />
               {role && (
-                <MenuToggle checked={roleNatural} onChange={setRoleNatural}>
-                  Only players who can play {role.positions.join(', ')}
-                </MenuToggle>
+                <p className="text-xs text-muted">
+                  The Position filter is set to {role.positions.join(', ')}: switch positions off
+                  there.
+                </p>
               )}
               <PickList
                 value={profileId}
                 placeholder="Stat profile"
                 onChange={(v) => (setProfileId(v), setSorts([]))}
-                options={config.statProfiles.map((p) => ({
+                options={[
+                  ...(role ? config.statProfiles.filter((p) => profileFitsRole(p, role.name)) : []),
+                  ...config.statProfiles.filter((p) => !role || !profileFitsRole(p, role.name)),
+                ].map((p) => ({
                   value: p.id,
                   label: p.name,
-                  group: p.kind === 'role' ? 'Roles' : 'Positions',
+                  group:
+                    role && profileFitsRole(p, role.name)
+                      ? `For ${role.name}`
+                      : p.kind === 'role'
+                        ? 'Roles'
+                        : 'Positions',
                 }))}
               />
               <PickList
@@ -975,11 +1015,16 @@ export function World() {
             <div className="grid gap-3">
               <CheckList
                 inline
-                value={cols}
+                value={shownCols}
                 placeholder="Columns"
-                onChange={setCols}
+                onChange={setShownCols}
                 options={columnOptions}
               />
+              {rankRole && (
+                <MenuToggle checked={roleCols} onChange={setRoleCols}>
+                  {rankRole.name} key and preferred attributes as columns
+                </MenuToggle>
+              )}
               {profile && (
                 <MenuToggle checked={autoCols} onChange={setAutoCols}>
                   {profile.name} figures as columns
