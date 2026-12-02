@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { CompetitionsFile } from './types'
 import { listSeasons, loadSeason } from './storage'
+import { onlySeason } from './split'
 
 export function useSeasons(careerId: string) {
   return useQuery({
@@ -17,7 +18,9 @@ export function useCompetitions(careerId: string, season: number | null) {
   const chosen = list.find((s) => s.season === season) ?? list[0]
   const file = useQuery({
     queryKey: ['competitions', careerId, chosen?.season, chosen?.updatedAt],
-    queryFn: () => loadSeason(careerId, chosen!.season, chosen!.updatedAt),
+    // Files stored before the split can hold the next season's fixtures too
+    queryFn: async () =>
+      onlySeason(await loadSeason(careerId, chosen!.season, chosen!.updatedAt), chosen!.season),
     enabled: !!chosen,
     staleTime: Infinity,
     retry: 1,
@@ -37,7 +40,7 @@ export function useAllCompetitions(careerId: string) {
   const files = useQueries({
     queries: (seasons.data ?? []).map((s) => ({
       queryKey: ['competitions', careerId, s.season, s.updatedAt],
-      queryFn: () => loadSeason(careerId, s.season, s.updatedAt),
+      queryFn: async () => onlySeason(await loadSeason(careerId, s.season, s.updatedAt), s.season),
       staleTime: Infinity,
     })),
   })

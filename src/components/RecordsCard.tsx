@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useAllCompetitions } from '../competitions/hooks'
+import { seasonLabel } from '../competitions/view'
 import { matchFormations } from '../competitions/formation'
 import { allGames, recordBy, type PlayedGame, type Record3 } from '../competitions/records'
 import { useMatchLog } from '../data/hooks'
@@ -12,7 +14,10 @@ export function RecordsCard() {
   const config = useConfig()
   const { data } = useAllCompetitions(career.id)
   const log = useMatchLog(career.id)
-  const games = allGames(data, config)
+  // One season, or every season together
+  const [season, setSeason] = useState<number | 'all'>('all')
+  const seasons = data.map((f) => f.season).filter((s): s is number => s != null)
+  const games = allGames(season === 'all' ? data : data.filter((f) => f.season === season), config)
   const formations = (g: PlayedGame) => {
     const both = matchFormations(g.file, g.compId, g.f)
     const home = g.f.home === g.file.club
@@ -26,10 +31,25 @@ export function RecordsCard() {
     ],
     ['With your formations', recordBy(games, rows, (_, g) => formations(g).mine)],
   ]
-  if (tables.every(([, t]) => t.length === 0)) return null
+  if (!data.length) return null
   return (
     <Card className="mt-6">
-      <h2 className="mb-1 font-semibold">Your records</h2>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Your records</h2>
+        <select
+          aria-label="Season"
+          value={String(season)}
+          onChange={(e) => setSeason(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+          className="min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm"
+        >
+          <option value="all">All seasons</option>
+          {[...seasons].reverse().map((s) => (
+            <option key={s} value={s}>
+              {seasonLabel(s)}
+            </option>
+          ))}
+        </select>
+      </div>
       <p className="mb-3 text-xs text-muted">
         Formations from the positions the save records for each match (or what you wrote in the
         match log).

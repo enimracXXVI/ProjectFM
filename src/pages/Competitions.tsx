@@ -20,7 +20,7 @@ export function Competitions() {
   return (
     <>
       <PageHeader title="Competitions" subtitle="Updated every time you import your save" />
-      {seasons.length > 1 && (
+      {seasons.length > 0 && (
         <select
           aria-label="Season"
           value={season ?? ''}

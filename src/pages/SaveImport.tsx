@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Button, ErrorText } from '../components/form'
 import { Card } from '../components/ui'
 import { uploadCompetitions } from '../competitions/storage'
+import { splitBySeason } from '../competitions/split'
 import {
   createCareer,
   importFmSave,
@@ -114,7 +115,9 @@ export function SaveImport({
       mark('past seasons')
       let competitions = 0
       if (data.competitions) {
-        await uploadCompetitions(target.id, { version: 1, ...data.competitions })
+        // Last season's fixtures and the new season's go to their own seasons
+        for (const part of splitBySeason({ version: 1, ...data.competitions }))
+          await uploadCompetitions(target.id, part)
         competitions = data.competitions.competitions.length
       }
       // Tactics need the 0006 tables; the rest of the import never depends on them
