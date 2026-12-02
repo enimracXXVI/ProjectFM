@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useConfig } from '../lib/config'
-import { mergeSameLeagues, withClubLeagues } from './leagues'
+import { mergeSameLeagues } from './leagues'
 import type { WorldFile } from './world'
 import {
   listStatsSeasons,
@@ -18,19 +18,16 @@ function oneRowEach(file: WorldFile): WorldFile {
   return rows.length === file.rows.length ? file : { ...file, rows }
 }
 
-/** The world database, with the leagues set by hand in Settings > Club leagues. */
+/** The world database, one row per player, same-named leagues as one. */
 export function useWorld(careerId: string) {
-  const { clubLeagues, competitions } = useConfig()
+  const { competitions } = useConfig()
   const select = useCallback(
     (w: LoadedWorld | null) =>
       w && {
         ...w,
-        file: mergeSameLeagues(
-          withClubLeagues(oneRowEach(w.file), clubLeagues, competitions),
-          competitions,
-        ),
+        file: mergeSameLeagues(oneRowEach(w.file), competitions),
       },
-    [clubLeagues, competitions],
+    [competitions],
   )
   return useQuery({
     queryKey: ['world', careerId],
@@ -41,7 +38,7 @@ export function useWorld(careerId: string) {
   })
 }
 
-/** The world database as the save gave it (Settings > Club leagues lists what it lacks). */
+/** The world database as the save gave it. */
 export function useRawWorld(careerId: string) {
   return useQuery({
     queryKey: ['world', careerId],

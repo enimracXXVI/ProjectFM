@@ -328,9 +328,9 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       {
         to: '/settings/club-leagues',
         label: 'Leagues',
-        hint: 'Name leagues the save does not name; place a club by hand',
+        hint: 'Name leagues the save does not name',
         about:
-          'The app puts every club in its league by itself (league tables, fixtures, or last season’s league from the players’ history). Leagues the save gives no name are listed with their strongest clubs to name once; a club the app could not place can be given a league by hand.',
+          'The app puts every club in its league by itself, from the save. Leagues the save gives no name are listed with their strongest clubs: name each once.',
       },
       {
         to: '/settings/names',

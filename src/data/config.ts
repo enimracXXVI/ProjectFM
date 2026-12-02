@@ -169,7 +169,7 @@ export interface AppConfig {
   positionOrder: string[]
   /** Squad's Playing Time sort: FM's squad statuses, highest first. */
   playingTimeOrder: string[]
-  /** Leagues set by hand for clubs the save gives none (club Unique ID → league id). */
+  /** Removed (clubs placed by hand): emptied once at load, nothing reads it. */
   clubLeagues: Record<string, number>
   /** What the year of an archived season in the save's history is: auto, start or end year. */
   historyYear: HistoryYear

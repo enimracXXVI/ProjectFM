@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 40
+READER_VERSION = 41
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -527,6 +527,26 @@ def _check_player(save, name, season_stats, last_season_rows):
             if getattr(r, "club_uid", None) == club and _plain(r.kind) == "league":
                 k = f"{r.season_year}:{r.competition_reference}"
                 out["historyLeagueLines"][k] = out["historyLeagueLines"].get(k, 0) + 1
+        # The club's history lines side by side: with a number, and empty (65535)
+        def line(r):
+            return {
+                "player": getattr(r, "player_name", None), "year": r.season_year,
+                "kind": _plain(r.kind), "number": r.competition_reference,
+                "team": r.team_id, "slot": getattr(r, "team_slot", None),
+                "starts": getattr(r, "starts", None),
+                "subs": getattr(r, "substitute_appearances", None),
+                "minutes": r.minutes, "goals": getattr(r, "goals", None),
+            }
+        mine = [r for r in history if getattr(r, "club_uid", None) == club]
+        empty = [r for r in mine if r.competition_reference == 65535]
+        full = [r for r in mine if r.competition_reference != 65535]
+        by_kind = {}
+        for r in mine:
+            k = f"{'empty' if r.competition_reference == 65535 else 'number'}:{_plain(r.kind)}"
+            by_kind[k] = by_kind.get(k, 0) + 1
+        out["historyLinesByKind"] = by_kind
+        out["emptyLineExamples"] = [line(r) for r in empty[:15]]
+        out["numberedLineExamples"] = [line(r) for r in full[:8]]
         return out
 
     return {
