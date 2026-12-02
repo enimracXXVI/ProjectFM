@@ -175,7 +175,26 @@ export function Compare() {
         <Placeholder>Pick players above, or use “Compare” on a player's page.</Placeholder>
       ) : (
         <>
-          <div className="mb-6 grid items-stretch gap-4 lg:grid-cols-2">
+          {role && (
+            <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              Attributes for {role.name}:
+              <span className="inline-flex items-center gap-1">
+                <span className={clsx('size-2.5 rounded-sm', KEY_SWATCH)} /> Key
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className={clsx('size-2.5 rounded-sm', PREFERRED_SWATCH)} /> Preferred
+              </span>
+              <span>▲ best · = all the same</span>
+            </p>
+          )}
+          <div className="rounded-xl border border-border bg-surface p-3">
+            <AttributeGrid
+              players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
+              goalkeepers={kind === 'goalkeepers'}
+              role={role}
+            />
+          </div>
+          <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-3">
             <Radar
               title="Attribute areas (average)"
               axes={sections.map((s) => s.label)}
@@ -217,28 +236,6 @@ export function Compare() {
                 values: (role?.key ?? []).map((a) => attrNumber(s.player.attributes[a])),
               }))}
             />
-          </div>
-
-          {role && (
-            <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-              Attributes for {role.name}:
-              <span className="inline-flex items-center gap-1">
-                <span className={clsx('size-2.5 rounded-sm', KEY_SWATCH)} /> Key
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className={clsx('size-2.5 rounded-sm', PREFERRED_SWATCH)} /> Preferred
-              </span>
-              <span>▲ best · = all the same</span>
-            </p>
-          )}
-          <div className="rounded-xl border border-border bg-surface p-3">
-            <AttributeGrid
-              players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
-              goalkeepers={kind === 'goalkeepers'}
-              role={role}
-            />
-          </div>
-          <div className="mt-4 max-w-2xl">
             <ComparePizza series={series} />
           </div>
           <div className="mt-4">
@@ -642,7 +639,7 @@ function ComparePizza({ series }: { series: Series[] }) {
   const select = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal'
   if (!seasons?.length)
     return (
-      <p className="text-sm text-muted">
+      <p className="rounded-xl border border-border bg-surface p-3 text-sm text-muted">
         Pizza: no season stats yet. They are stored for every player from the next save import on.
       </p>
     )
