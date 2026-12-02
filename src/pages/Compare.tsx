@@ -45,7 +45,7 @@ import { useConfig } from '../lib/config'
 import { allRoleFits, roleScore } from '../lib/roleFit'
 import { SERIES_COLORS } from '../lib/seriesColors'
 import { byLastName } from '../lib/names'
-import { footLevel } from '../lib/profile'
+import { footText } from '../lib/profile'
 
 const MAX_PLAYERS = 5
 
@@ -315,8 +315,14 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
       { best: 'none' },
     ),
   )
-  row('Left foot', textCells(players.map((p) => p.left_foot)))
-  row('Right foot', textCells(players.map((p) => p.right_foot)))
+  row(
+    'Left foot',
+    textCells(players.map((p) => footText(p.left_foot, config.footWords, config.footMins))),
+  )
+  row(
+    'Right foot',
+    textCells(players.map((p) => footText(p.right_foot, config.footWords, config.footMins))),
+  )
   row('Personality', textCells(players.map((p) => p.personality)))
   for (const [label, key] of [
     ['Wage', 'Wage'],
@@ -576,8 +582,8 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number], config: AppC
     second_nation: w.secondNation,
     height_cm: w.height,
     // Foot strengths (1–20) as the words the squad shows (Settings > Personality and feet)
-    left_foot: footLevel(w.footLeft, config.footWords, config.footMins)?.word ?? null,
-    right_foot: footLevel(w.footRight, config.footWords, config.footMins)?.word ?? null,
+    left_foot: footText(w.footLeft, config.footWords, config.footMins),
+    right_foot: footText(w.footRight, config.footWords, config.footMins),
     personality: w.personality,
     attributes: w.attributes,
     extra,

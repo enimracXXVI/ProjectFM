@@ -44,7 +44,7 @@ export function footLevel(
   foot: string | number | null | undefined,
   words: string[],
   mins: number[],
-): { level: number; of: number; word: string } | null {
+): { level: number; of: number; word: string; value: number | null } | null {
   if (foot === null || foot === undefined || foot === '') return null
   const n = typeof foot === 'number' ? foot : valueOf(foot)
   const word =
@@ -53,7 +53,20 @@ export function footLevel(
       : (words.find((w) => w.toLowerCase() === wordOf(String(foot)).toLowerCase()) ?? null)
   if (!word) return null
   const i = words.indexOf(word)
-  return i < 0 ? null : { level: i + 1, of: words.length, word }
+  return i < 0
+    ? null
+    : { level: i + 1, of: words.length, word, value: n !== null && n > 0 ? n : null }
+}
+
+/** "Very Strong (18)", or just the word when the number is not known. */
+export function footText(
+  foot: string | number | null | undefined,
+  words: string[],
+  mins: number[],
+): string | null {
+  const f = footLevel(foot, words, mins)
+  if (!f) return foot === null || foot === undefined || foot === '' ? null : String(foot)
+  return f.value !== null ? `${f.word} (${f.value})` : f.word
 }
 
 /** Colour of a foot meter: green for the strong foot, orange/red for a weak one. */

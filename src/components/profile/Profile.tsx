@@ -386,7 +386,7 @@ function PositionsPitch({ data }: { data: ProfileData }) {
 function Foot({ side, value }: { side: 'L' | 'R'; value: string | number | null }) {
   const { footWords, footMins } = useConfig()
   const f = footLevel(value, footWords, footMins)
-  const label = `${side === 'L' ? 'Left' : 'Right'} foot: ${f?.word ?? 'unknown'}`
+  const label = `${side === 'L' ? 'Left' : 'Right'} foot: ${f ? (f.value !== null ? `${f.word} (${f.value})` : f.word) : 'unknown'}`
   return (
     <Tooltip title={label}>
       <span

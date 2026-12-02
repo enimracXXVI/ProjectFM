@@ -16,8 +16,18 @@ describe('foot level', () => {
   const w = DEFAULT_FOOT_WORDS
   const m = DEFAULT_FOOT_MINS
   it('reads stored words with values, plain words and numbers', () => {
-    expect(footLevel('Very Strong (20)', w, m)).toEqual({ level: 6, of: 6, word: 'Very Strong' })
-    expect(footLevel('Reasonable', w, m)).toEqual({ level: 3, of: 6, word: 'Reasonable' })
+    expect(footLevel('Very Strong (20)', w, m)).toEqual({
+      level: 6,
+      of: 6,
+      word: 'Very Strong',
+      value: 20,
+    })
+    expect(footLevel('Reasonable', w, m)).toEqual({
+      level: 3,
+      of: 6,
+      word: 'Reasonable',
+      value: null,
+    })
     expect(footLevel('Strong', w, m)?.level).toBe(5)
     expect(footLevel(5, w, m)?.word).toBe('Weak')
     expect(footLevel(null, w, m)).toBeNull()

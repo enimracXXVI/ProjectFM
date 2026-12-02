@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 43
+READER_VERSION = 44
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1433,6 +1433,18 @@ def _world_stats(save, rows):
     # stats from youth games apart from first-team ones
     names = [n for n in names if n != "reserve_minutes"] + ["reserve_minutes"]
     unique = {p.uid: _pid(p) for p in save.players()}
+    # One line per player, team and competition kind: FM keeps a loan and the permanent
+    # contract that follows it at the same club as two sets of lines carrying the same season
+    # (Garnacho at Aston Villa, 2026/27); the larger copy counts once. Different teams in one
+    # season (a real move) still add up
+    one = {}
+    for r in rows:
+        key = (r.player_uid, getattr(r, "team_id", None), _plain(r.kind))
+        old = one.get(key)
+        if old is None or (r.minutes or 0, getattr(r, "starts", 0) or 0) > (
+                old.minutes or 0, getattr(old, "starts", 0) or 0):
+            one[key] = r
+    rows = list(one.values())
     acc = {}
     for r in rows:
         kind = _plain(r.kind)
