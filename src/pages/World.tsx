@@ -24,6 +24,8 @@ import { SearchInput } from '../components/TextInput'
 import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { useAddClick } from '../lib/addClick'
 import { PositionChips } from '../components/PositionChips'
+import { ColumnSets } from '../components/world/ColumnSets'
+import { PlayerPreview } from '../components/world/PlayerPreview'
 import { positionText } from '../lib/positionOrder'
 import { Link } from 'react-router-dom'
 import { Card, PageHeader, Placeholder } from '../components/ui'
@@ -102,6 +104,12 @@ export function World() {
   const pick = useAddClick()
   const [exporting, setExporting] = useState(false)
   const [limit, setLimit] = useUrlState('shown', PAGE, NUM)
+  // Ranking by a stat profile adds its figures as columns (can be switched off)
+  const [autoCols, setAutoCols] = useUrlState('autoCols', true, BOOL)
+  // Stat cells: the figure, or its percentile among the players listed
+  const [cells, setCells] = useUrlState<'value' | 'pct'>('cells', 'value', TEXT as never)
+  // The player shown beside the list (click a row)
+  const [preview, setPreview] = useState<number | null>(null)
 
   const filters = useDeferredValue({
     name,
@@ -134,10 +142,12 @@ export function World() {
   const statsSeason =
     pickedSeason !== null && seasons?.includes(pickedSeason) ? pickedSeason : (seasons?.[0] ?? null)
   const wantStats = !!(
+    preview !== null ||
     filters.statKey ||
     filters.minMinutes ||
     filters.profileId ||
-    cols.some((c) => c.startsWith('s:'))
+    cols.some((c) => c.startsWith('s:')) ||
+    (autoCols && !!filters.profileId)
   )
   const { data: statsFile, isPending: statsLoading } = useSeasonStats(
     career.id,
@@ -181,6 +191,17 @@ export function World() {
     [config, data],
   )
   const profile = config.statProfiles.find((p) => p.id === filters.profileId) ?? null
+  // Columns shown: the profile's figures (when ranking by one), then the ones picked
+  const shownCols = useMemo(() => {
+    const auto = autoCols && profile ? profile.metrics.map((m) => `s:${m.key}`) : []
+    return [...auto, ...cols.filter((c) => !auto.includes(c))]
+  }, [autoCols, profile, cols])
+  // Figures where lower is better (as the stat profiles mark them)
+  const lowKeys = useMemo(
+    () =>
+      new Set(config.statProfiles.flatMap((p) => p.metrics.filter((m) => m.low).map((m) => m.key))),
+    [config.statProfiles],
+  )
   // Percentile scores against everyone who plays the profile's positions
   const profileScoreMap = useMemo(() => {
     if (!profile || !stats || !data) return null
@@ -375,6 +396,39 @@ export function World() {
     profile,
     extraValue,
   ])
+
+  // Each stat column's percentile among the players listed with enough minutes
+  const pctOf = useMemo(() => {
+    if (!stats) return null
+    const min = filters.minMinutes ? Number(filters.minMinutes) : DEFAULT_PROFILE_MINUTES
+    const pool = results.filter((o) => (stats.get(o.row[0])?.minutes ?? 0) >= min)
+    const sorted = new Map<string, number[]>()
+    for (const c of shownCols) {
+      if (!c.startsWith('s:')) continue
+      sorted.set(
+        c,
+        pool
+          .map((o) => metricValue(stats.get(o.row[0]), c.slice(2)))
+          .filter((v): v is number => v !== null)
+          .sort((a, b) => a - b),
+      )
+    }
+    return (col: string, v: number): number | null => {
+      const list = sorted.get(col)
+      if (!list?.length) return null
+      let lo = 0
+      let hi = list.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (list[mid] < v) lo = mid + 1
+        else hi = mid
+      }
+      let end = lo
+      while (end < list.length && list[end] === v) end++
+      const pct = Math.round(((lo + (end - lo) / 2) / list.length) * 100)
+      return lowKeys.has(col.slice(2)) ? 100 - pct : pct
+    }
+  }, [stats, results, shownCols, filters.minMinutes, lowKeys])
 
   if (isPending)
     return (
@@ -916,13 +970,56 @@ export function World() {
       </ul>
 
       {/* Tablet / desktop */}
-      <div className={clsx('mb-2 max-w-md', layout === 'table' ? 'block' : 'hidden md:block')}>
+      <div
+        className={clsx(
+          'mb-2 flex-wrap items-center gap-x-4 gap-y-2',
+          layout === 'table' ? 'flex' : 'hidden md:flex',
+        )}
+      >
         <CheckList
           value={cols}
           placeholder="Add columns: attributes, stats…"
           onChange={setCols}
           options={columnOptions}
+          className="w-full max-w-md"
         />
+        <ColumnSets cols={cols} onApply={setCols} />
+        {profile && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={autoCols}
+              onChange={(e) => setAutoCols(e.target.checked)}
+            />
+            {profile.name} figures as columns
+          </label>
+        )}
+        <span
+          className="flex rounded-lg border border-border p-0.5 text-sm"
+          role="group"
+          aria-label="Stat cells"
+        >
+          {(
+            [
+              ['value', 'Values'],
+              ['pct', 'Percentiles'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={cells === k}
+              onClick={() => setCells(k)}
+              className={clsx(
+                'min-h-10 rounded-md px-3',
+                cells === k ? 'bg-surface-2 text-text' : 'text-muted',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </span>
+        <span className="text-xs text-muted">Click a player for his pizza beside the list.</span>
       </div>
       <div
         className={clsx(
@@ -992,7 +1089,7 @@ export function World() {
                 icon={sortIcon('value')}
                 onClick={(shift) => toggleSort('value', shift)}
               />
-              {cols.map((c) => (
+              {shownCols.map((c) => (
                 <SortTh
                   key={c}
                   label={colLabel(c)}
@@ -1004,7 +1101,16 @@ export function World() {
           </thead>
           <tbody className="divide-y divide-border bg-surface tabular-nums">
             {shown.map(({ row, score, stat, level, prof }) => (
-              <tr key={row[0]} className="group hover:bg-surface-2">
+              <tr
+                key={row[0]}
+                onClick={(e) =>
+                  !(e.target as HTMLElement).closest('a,button') && setPreview(row[0])
+                }
+                className={clsx(
+                  'group cursor-pointer hover:bg-surface-2',
+                  preview === row[0] && 'bg-surface-2',
+                )}
+              >
                 <td className="sticky left-0 z-[1] bg-surface px-4 py-2 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2">
                   <span className="inline-flex items-center gap-1">
                     <Link
@@ -1076,17 +1182,31 @@ export function World() {
                 {config.showHidden && <td className="px-3 py-2">{row[9] ?? '–'}</td>}
                 {config.showHidden && <td className="px-3 py-2">{row[10] ?? '–'}</td>}
                 <td className="px-3 py-2 whitespace-nowrap">{eur(row[11])}</td>
-                {cols.map((c) => {
+                {shownCols.map((c) => {
                   const v = extraValue(row, c)
+                  const stat = c.startsWith('s:')
+                  const pct = stat && v !== null && pctOf ? pctOf(c, v) : null
                   return (
                     <td
                       key={c}
+                      title={
+                        stat && v !== null
+                          ? `${formatMetric(c.slice(2), v)}${pct !== null ? ` · ${pct}th percentile of the players listed` : ''}`
+                          : undefined
+                      }
                       className={clsx(
                         'px-3 py-2 text-center',
                         c.startsWith('a:') && v !== null && attrColor(v),
+                        pct !== null && clsx('font-semibold', scoreTextColor(pct)),
                       )}
                     >
-                      {v === null ? '–' : c.startsWith('s:') ? formatMetric(c.slice(2), v) : v}
+                      {v === null
+                        ? '–'
+                        : stat
+                          ? cells === 'pct' && pct !== null
+                            ? pct
+                            : formatMetric(c.slice(2), v)
+                          : v}
                     </td>
                   )
                 })}
@@ -1105,6 +1225,21 @@ export function World() {
           Show more ({(results.length - limit).toLocaleString()} left)
         </button>
       )}
+      {preview !== null &&
+        (() => {
+          const row = data.file.rows.find((r) => r[0] === preview)
+          return row ? (
+            <PlayerPreview
+              row={row}
+              file={data.file}
+              stats={stats}
+              seasonLabel={statsSeason !== null ? seasonText(statsSeason) : null}
+              profileId={filters.profileId || null}
+              leagueText={leagueText(row)}
+              onClose={() => setPreview(null)}
+            />
+          ) : null
+        })()}
     </>
   )
 }

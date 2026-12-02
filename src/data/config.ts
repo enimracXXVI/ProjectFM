@@ -139,6 +139,8 @@ export interface AppConfig {
   csv: CsvSettings
   /** Squad plans (sell, loan out, move to, competing with): names and colours. */
   plans: PlanSettings
+  /** World's saved column sets (name and columns). */
+  columnSets: { name: string; cols: string[] }[]
   /** Tactic assistant: rules of thumb switched on (true) or off (false), by id. */
   tacticRules: Record<string, boolean>
   /** Tactic assistant: game ideas (needs, roles, team instructions). */
@@ -242,6 +244,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   pizza: DEFAULT_PIZZA,
   csv: DEFAULT_CSV,
   plans: DEFAULT_PLANS,
+  columnSets: [],
   tacticRules: {},
   gameIdeas: DEFAULT_GAME_IDEAS,
   learned: { morale: {}, knowledge: {}, rounds: {} },
@@ -373,6 +376,7 @@ export function mergeConfig(stored: Stored): AppConfig {
       : DEFAULT_CONFIG.mediaHandling,
     statProfiles: stored.statProfiles ?? DEFAULT_CONFIG.statProfiles,
     csv: { ...DEFAULT_CONFIG.csv, ...stored.csv },
+    columnSets: stored.columnSets ?? DEFAULT_CONFIG.columnSets,
     plans: {
       labels: { ...DEFAULT_CONFIG.plans.labels, ...stored.plans?.labels },
       colors: { ...DEFAULT_CONFIG.plans.colors, ...stored.plans?.colors },
