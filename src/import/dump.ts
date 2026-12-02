@@ -79,6 +79,11 @@ export interface LeagueInfo {
   nation?: number | null
   clubs: number
   rep: number | null
+  /** Clubs the save gives no league, grouped by nation (reader 43). */
+  notInSave?: boolean
+  /** Worked out by the app: squad strength (0–100) and the level shown (Settings > Leagues). */
+  strength?: number | null
+  level?: number | null
 }
 
 export interface Dump {

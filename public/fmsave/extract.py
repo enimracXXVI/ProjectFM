@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 42
+READER_VERSION = 43
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -420,9 +420,12 @@ def _leagues(save, clubs):
             _LEAGUE_DEBUG["how"][u] = "history"
     except Exception as e:  # a bonus: the import never fails over it
         _LEAGUE_DEBUG["historyError"] = str(e)
+    _LEAGUE_MOVES.clear()
     for u, (cid, members, tname) in groups.items():
-        lid = cid if cid >= _HISTORY_LEAGUE_BASE else (comp_db.get(cid) or cid)
+        lid = comp_db.get(cid) or cid
         league_of[u] = lid
+        if _LEAGUE_DEBUG["how"].get(u) == "history":
+            _LEAGUE_MOVES[_HISTORY_LEAGUE_BASE + cid] = lid
         if lid not in leagues:
             reps = [rep.get(m) for m in members if rep.get(m)]
             nats = [nation.get(m) for m in members]
@@ -433,6 +436,27 @@ def _leagues(save, clubs):
                 "clubs": len(members),
                 "rep": round(sum(reps) / len(reps)) if reps else None,
             }
+    # Clubs the save gives no league: one group per nation ("league not in the save"),
+    # women's clubs aside
+    women = {c.uid for c in clubs if getattr(c.gender, "raw", None) == 1}
+    for c in clubs:
+        if c.uid in league_of or c.uid in women or c.nation_id is None:
+            continue
+        ndb = nation_db.get(c.nation_id)
+        if ndb is None:
+            continue
+        lid = _NO_LEAGUE_BASE + ndb
+        league_of[c.uid] = lid
+        _LEAGUE_DEBUG["how"][c.uid] = "nation"
+        d = leagues.setdefault(lid, {"nation": ndb, "name": "League not in the save",
+                                     "clubs": 0, "rep": None, "notInSave": True, "_reps": []})
+        d["clubs"] += 1
+        if rep.get(c.uid):
+            d["_reps"].append(rep[c.uid])
+    for d in leagues.values():
+        reps = d.pop("_reps", None)
+        if reps:
+            d["rep"] = round(sum(reps) / len(reps))
     return league_of, {str(k): v for k, v in leagues.items()}
 
 
@@ -680,8 +704,14 @@ def _check_player(save, name, season_stats, last_season_rows):
     }
 
 
-# League ids made up for a history competition no club with a known league shares (no FM id)
+# League ids readers before 43 made up for history leagues (1,000,000,000 + the number), and the
+# save's empty value
 _HISTORY_LEAGUE_BASE = 1_000_000_000
+_EMPTY_NUMBER = 65535
+# Clubs the save gives no league, grouped by nation: 2,000,000,000 + the nation's FM ID
+_NO_LEAGUE_BASE = 2_000_000_000
+# League ids that changed (an old made-up id → the real one), for the user's league names
+_LEAGUE_MOVES = {}
 
 
 def _leagues_from_history(save, groups, nation):
@@ -696,9 +726,12 @@ def _leagues_from_history(save, groups, nation):
         years[r.season_year] = years.get(r.season_year, 0) + 1
     last = max(years, key=years.get)
     # Each club's competition: the one most of its players' lines name
+    # A club's league is its first team's (a B or youth team's lines must not outvote it),
+    # and 65535 is the save's empty value, not a competition
     votes = {}
     for r in rows:
-        if r.season_year == last:
+        if (r.season_year == last and (getattr(r, "team_slot", 0) or 0) == 0
+                and r.competition_reference != _EMPTY_NUMBER):
             v = votes.setdefault(r.club_uid, {})
             v[r.competition_reference] = v.get(r.competition_reference, 0) + 1
     comp_of = {u: max(v, key=v.get) for u, v in votes.items()}
@@ -727,7 +760,8 @@ def _leagues_from_history(save, groups, nation):
             continue
         if share < 0.8:
             continue
-        cid = known.get(ref, _HISTORY_LEAGUE_BASE + ref)
+        # The number is the competition's id in the save (Ligue 1: 11, FM ID 16)
+        cid = known.get(ref, ref)
         for u in members:
             if u not in groups:
                 out[u] = (cid, members)
@@ -1710,6 +1744,8 @@ def extract(path, check=None, report=False):
             reserve_of = {}
         out["dump"] = _dump(save, club_uid, clubs[0].club_name, extras, frozenset(loaned_out),
                             reserve_of)
+        # League ids that changed since readers before 43 (for the user's league names)
+        out["leagueIdMoves"] = {str(k): v for k, v in _LEAGUE_MOVES.items() if k != v}
         mark("world players and leagues")
         try:
             out["tactics"] = _tactics(save, club_uid)

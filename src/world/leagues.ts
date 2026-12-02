@@ -4,23 +4,99 @@ import { fmNation } from '../import/save'
 import type { WorldFile, WorldRow } from './world'
 
 /**
- * A player's level: his league's strength (average reputation of its clubs) where the save
- * keeps the league's table, otherwise his club's own reputation. 0–100 (reputation / 100).
+ * A player's level (0–100): his league's level (Settings > Leagues: squad strength, reputation
+ * or a mix), or his club's own where the save gives his club no real league.
  */
 export function levelOf(
   row: WorldRow,
   leagues: Record<string, LeagueInfo> | undefined,
+  clubLevels?: Record<string, number>,
 ): { level: number; from: 'league' | 'club' } | null {
   const league = row[28] != null ? leagues?.[String(row[28])] : undefined
-  if (league?.rep) return { level: Math.round(league.rep / 100), from: 'league' }
+  if (league && !league.notInSave) {
+    if (league.level != null) return { level: league.level, from: 'league' }
+    if (league.rep) return { level: Math.round(league.rep / 100), from: 'league' }
+  }
+  const own = row[23] != null ? clubLevels?.[String(row[23])] : undefined
+  if (own != null) return { level: own, from: 'club' }
   if (row[27]) return { level: Math.round(row[27] / 100), from: 'club' }
   return null
 }
 
 /** The strongest league's level, for weighing (the top league counts in full). */
 export function topLevel(file: WorldFile): number {
-  const reps = Object.values(file.leagues ?? {}).map((l) => l.rep ?? 0)
-  return reps.length ? Math.round(Math.max(...reps) / 100) : 100
+  const levels = Object.values(file.leagues ?? {})
+    .filter((l) => !l.notInSave)
+    .map((l) => l.level ?? (l.rep ?? 0) / 100)
+  return levels.length ? Math.round(Math.max(...levels)) : 100
+}
+
+export interface LevelSettings {
+  /** Share of squad strength in the level, 0–100 (the rest is reputation). */
+  strength: number
+  /** How many of a club's best first-team players count for its squad strength. */
+  best: number
+}
+
+export const DEFAULT_LEVEL: LevelSettings = { strength: 100, best: 16 }
+
+/**
+ * Levels: each club's squad strength (the average CA of its best first-team players, as
+ * 0–100) mixed with its reputation as Settings > Leagues says; a league's level is the average
+ * of its clubs'. Stored on the leagues (level, strength) and per club (clubLevels).
+ */
+export function withLevels(file: WorldFile, settings: LevelSettings): WorldFile {
+  const cas = new Map<number, number[]>()
+  const reps = new Map<number, number>()
+  for (const r of file.rows) {
+    if (r[23] == null || (r[31] ?? 0) > 0) continue
+    if (r[27]) reps.set(r[23], r[27])
+    if (r[9] == null) continue
+    const list = cas.get(r[23]) ?? []
+    list.push(r[9])
+    cas.set(r[23], list)
+  }
+  const share = Math.max(0, Math.min(100, settings.strength)) / 100
+  const best = Math.max(1, settings.best)
+  const strengthOf = new Map<number, number>()
+  for (const [club, list] of cas) {
+    const top = list.sort((a, b) => b - a).slice(0, best)
+    strengthOf.set(club, top.reduce((a, b) => a + b, 0) / top.length / 2)
+  }
+  const mix = (strength: number | undefined, rep: number | undefined) =>
+    strength == null
+      ? rep != null
+        ? rep / 100
+        : null
+      : rep == null
+        ? strength
+        : share * strength + (1 - share) * (rep / 100)
+  const clubLevels: Record<string, number> = {}
+  for (const club of new Set([...strengthOf.keys(), ...reps.keys()])) {
+    const v = mix(strengthOf.get(club), reps.get(club))
+    if (v != null) clubLevels[String(club)] = Math.round(v)
+  }
+  // A league: the average of its clubs' strength and of their reputation
+  const members = new Map<string, Set<number>>()
+  for (const r of file.rows) {
+    if (r[28] == null || r[23] == null || (r[31] ?? 0) > 0) continue
+    const set = members.get(String(r[28])) ?? new Set<number>()
+    set.add(r[23])
+    members.set(String(r[28]), set)
+  }
+  const leagues: Record<string, LeagueInfo> = {}
+  for (const [id, l] of Object.entries(file.leagues ?? {})) {
+    const clubs = [...(members.get(id) ?? [])]
+    const st = clubs.map((c) => strengthOf.get(c)).filter((v): v is number => v != null)
+    const strength = st.length ? st.reduce((a, b) => a + b, 0) / st.length : undefined
+    const level = mix(strength, l.rep ?? undefined)
+    leagues[id] = {
+      ...l,
+      strength: strength != null ? Math.round(strength) : null,
+      level: level != null ? Math.round(level) : null,
+    }
+  }
+  return { ...file, leagues, clubLevels }
 }
 
 /**

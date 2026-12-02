@@ -34,10 +34,30 @@ export function ClubLeaguesSettings() {
   const stored = config.competitions
   const [form, setForm] = useState(stored)
   const [prev, setPrev] = useState(JSON.stringify(stored))
+  // Level: share of squad strength (the rest reputation), and how many best players count
+  const storedLevel = config.leagueLevel
+  const [share, setShare] = useState(String(storedLevel.strength))
+  const [best, setBest] = useState(String(storedLevel.best))
+  const [prevLevel, setPrevLevel] = useState(JSON.stringify(storedLevel))
   if (prev !== JSON.stringify(stored)) {
     setPrev(JSON.stringify(stored))
     setForm(stored)
   }
+  if (prevLevel !== JSON.stringify(storedLevel)) {
+    setPrevLevel(JSON.stringify(storedLevel))
+    setShare(String(storedLevel.strength))
+    setBest(String(storedLevel.best))
+  }
+  const level = { strength: Number(share), best: Number(best) }
+  const levelValid =
+    share.trim() !== '' &&
+    best.trim() !== '' &&
+    level.strength >= 0 &&
+    level.strength <= 100 &&
+    level.best >= 1 &&
+    level.best <= 40
+  const levelDirty =
+    levelValid && (level.strength !== storedLevel.strength || level.best !== storedLevel.best)
 
   // Each league's strongest clubs (first teams, no women's clubs)
   const topClubs = useMemo(() => {
@@ -80,11 +100,17 @@ export function ClubLeaguesSettings() {
   }, [data, form])
 
   const save = useMutation({
-    mutationFn: () => saveConfig('competitions', form),
+    mutationFn: async () => {
+      await saveConfig('competitions', form)
+      if (levelDirty) await saveConfig('leagueLevel', level)
+    },
     onSuccess: () => qc.invalidateQueries(),
   })
   const reset = useMutation({
-    mutationFn: () => saveConfig('competitions', DEFAULT_CONFIG.competitions),
+    mutationFn: async () => {
+      await saveConfig('competitions', DEFAULT_CONFIG.competitions)
+      await saveConfig('leagueLevel', DEFAULT_CONFIG.leagueLevel)
+    },
     onSuccess: () => qc.invalidateQueries(),
   })
   const nameLeague = (id: string, name: string) =>
@@ -94,13 +120,46 @@ export function ClubLeaguesSettings() {
     <SettingsShell
       title="Leagues"
       subtitle="The app places every club in its league by itself, from the save. Name each league the save gives no name once (Settings > FM names and words lists every name)."
-      dirty={JSON.stringify(form) !== prev}
+      dirty={JSON.stringify(form) !== prev || levelDirty}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
       error={save.error ?? reset.error}
       onSave={() => save.mutate()}
       onReset={() => reset.mutate()}
     >
+      <SettingsSection id="club-leagues/level" title="Level" className="mb-4">
+        <div className="grid gap-3 text-sm">
+          <p className="text-muted">
+            A league&apos;s level (0–100) is the average of its clubs&apos;. A club&apos;s is its
+            squad strength (the average CA of its best first-team players, out of 100), mixed with
+            its reputation as set here. Clubs the save gives no league show their own level (≈).
+          </p>
+          <label className="flex flex-wrap items-center gap-2">
+            <TextInput
+              inputMode="numeric"
+              maxLength={3}
+              aria-label="Squad strength share"
+              value={share}
+              onChange={(e) => setShare(e.target.value)}
+              className={`${field} w-20`}
+            />
+            <span className="text-muted">
+              % squad strength, {100 - (Number(share) || 0)}% reputation (100 = squad strength only)
+            </span>
+          </label>
+          <label className="flex flex-wrap items-center gap-2">
+            <TextInput
+              inputMode="numeric"
+              maxLength={2}
+              aria-label="Best players counted"
+              value={best}
+              onChange={(e) => setBest(e.target.value)}
+              className={`${field} w-20`}
+            />
+            <span className="text-muted">best first-team players count for squad strength</span>
+          </label>
+        </div>
+      </SettingsSection>
       <SettingsSection id="club-leagues/names" title="Leagues to name" className="mb-4">
         {isPending ? (
           <p className="text-sm text-muted">Opening the world database…</p>

@@ -60,7 +60,7 @@ export function WorldPlayer() {
 
   const mine = squad?.find((s) => s.fm_uid === p.id)
   const row = data?.file.rows.find((r) => r[0] === p.id)
-  const level = row ? levelOf(row, data?.file.leagues) : null
+  const level = row ? levelOf(row, data?.file.leagues, data?.file.clubLevels) : null
   const hasReach = p.height !== null && p.attributes['Jumping Reach'] !== undefined
 
   const profile: ProfileData = {

@@ -96,6 +96,8 @@ export interface WorldFile {
   rows: WorldRow[]
   /** Leagues by FM competition database id (files built from saves, reader 20). */
   leagues?: Record<string, LeagueInfo>
+  /** Worked out by the app: each club's level (0–100) by its Unique ID (Settings > Leagues). */
+  clubLevels?: Record<string, number>
 }
 
 /** FM's "not set" marker for reputation. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mergeSameLeagues } from './leagues'
+import { mergeSameLeagues, withLevels } from './leagues'
 import type { WorldFile } from './world'
 
 const row = (id: number, league: number) => {
@@ -46,5 +46,28 @@ describe('mergeSameLeagues', () => {
     )
     expect(named.rows.map((r) => r[28])).toEqual([20, 20])
     expect(Object.keys(out.leagues!)).toEqual(['20'])
+  })
+})
+
+describe('withLevels', () => {
+  const player = (id: number, club: number, league: number | null, ca: number, rep: number) => {
+    const r = new Array(32).fill(null)
+    r[0] = id
+    r[9] = ca
+    r[23] = club
+    r[27] = rep
+    r[28] = league
+    return r
+  }
+  it('levels by squad strength (best players’ CA), mixed with reputation as set', () => {
+    const file = {
+      rows: [player(1, 7, 16, 160, 8000), player(2, 7, 16, 140, 8000), player(3, 8, 16, 100, 6000)],
+      leagues: { '16': { name: 'Ligue 1', clubs: 2, rep: 7000 } },
+    } as unknown as WorldFile
+    const out = withLevels(file, { strength: 100, best: 16 })
+    // Club 7: (160 + 140) / 2 / 2 = 75; club 8: 50; league 62.5 → 63
+    expect(out.clubLevels).toEqual({ '7': 75, '8': 50 })
+    expect(out.leagues!['16'].level).toBe(63)
+    expect(withLevels(file, { strength: 0, best: 16 }).leagues!['16'].level).toBe(70)
   })
 })

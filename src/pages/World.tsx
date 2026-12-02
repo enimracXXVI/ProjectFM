@@ -260,8 +260,8 @@ export function World() {
       value: id,
       label: leagueName(id, l, config.competitions),
       group: l.nation != null ? fmNation(l.nation) : 'Other',
-      detail: `level ${Math.round((l.rep ?? 0) / 100)}`,
-      rep: l.rep ?? 0,
+      detail: `level ${l.level ?? Math.round((l.rep ?? 0) / 100)}`,
+      rep: l.level ?? (l.rep ?? 0) / 100,
     }))
     return leagueSort === 'level'
       ? list.sort((a, b) => b.rep - a.rep).map((o) => ({ ...o, group: undefined }))
@@ -279,7 +279,9 @@ export function World() {
         ? 'No league'
         : leagueName(id, data?.file.leagues?.[String(id)], config.competitions)
     const leagueRep = (id: number | null) =>
-      id == null ? -1 : (data?.file.leagues?.[String(id)]?.rep ?? 0)
+      id == null
+        ? -1
+        : (data?.file.leagues?.[String(id)]?.level ?? data?.file.leagues?.[String(id)]?.rep ?? 0)
     return [...clubs]
       .filter(([, c]) => !picked.size || picked.has(String(c.league ?? '')))
       .sort(
@@ -338,7 +340,7 @@ export function World() {
       if (f.newgens && r[0] < newgenMin) continue
       if (minMin !== null && stats && (stats.get(r[0])?.minutes ?? 0) < minMin) continue
       if (f.leagues.length && !f.leagues.includes(String(r[28] ?? ''))) continue
-      const level = levelOf(r, file.leagues)
+      const level = levelOf(r, file.leagues, file.clubLevels)
       if (lvlMin !== null && (level?.level ?? 0) < lvlMin) continue
       const stat = metric && stats ? metricValue(stats.get(r[0]), metric.key) : null
       // A stat profile only ranks the players it compares
@@ -838,11 +840,13 @@ export function World() {
   const leagueCell = (row: WorldRow, level: ReturnType<typeof levelOf>) => (
     <span
       className="inline-flex max-w-56 items-center gap-1.5"
-      title={
-        level?.from === 'club'
-          ? 'No table for this league in the save: level from the club’s reputation'
-          : 'Level: average reputation of the league’s clubs'
-      }
+      title={(() => {
+        const l = row[28] != null ? data.file.leagues?.[String(row[28])] : undefined
+        const how = `${config.leagueLevel.strength}% squad strength (best ${config.leagueLevel.best}), ${100 - config.leagueLevel.strength}% reputation`
+        if (level?.from === 'club')
+          return `The save gives this club no league: its own level ${level.level} (${how})`
+        return `League level ${level?.level ?? '–'} (${how}) · squad strength ${l?.strength ?? '–'} · reputation ${l?.rep != null ? Math.round(l.rep / 100) : '–'}`
+      })()}
     >
       <span className="truncate">{leagueText(row) ?? '–'}</span>
       {row[30] === 1 && (

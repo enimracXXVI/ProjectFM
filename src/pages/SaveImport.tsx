@@ -19,6 +19,7 @@ import type { DumpSummary } from '../import/dump'
 import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
+import { saveConfig } from '../data/config'
 import { uploadSeasonStats, uploadWorld, uploadWorldStaff } from '../world/storage'
 import type { ReadSaveResult } from '../import/readSave'
 import { storeHistory } from '../world/history'
@@ -64,7 +65,7 @@ export function SaveImport({
 }) {
   const career = useCurrentCareer()
   const { setCurrentId } = useCareer()
-  const { seasonStartMonth, historyYear } = useConfig()
+  const { seasonStartMonth, historyYear, competitions: leagueNames } = useConfig()
   const qc = useQueryClient()
   const [into, setInto] = useState<Career | null>(null)
 
@@ -113,6 +114,23 @@ export function SaveImport({
         await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
       }
       mark('past seasons')
+      // League names follow their leagues to their real FM IDs (reader 43)
+      const moves = Object.entries(data.leagueIdMoves ?? {})
+      if (moves.length) {
+        const comps = { ...leagueNames }
+        let moved = 0
+        for (const [from, to] of moves) {
+          const named = comps[from]
+          if (!named) continue
+          if (!comps[String(to)]?.name) comps[String(to)] = named
+          delete comps[from]
+          moved++
+        }
+        if (moved) {
+          await saveConfig('competitions', comps)
+          await qc.invalidateQueries({ queryKey: ['settings'] })
+        }
+      }
       let competitions = 0
       if (data.competitions) {
         // Last season's fixtures and the new season's go to their own seasons

@@ -1,3 +1,4 @@
+import { DEFAULT_LEVEL, type LevelSettings } from '../world/leagues'
 import type { HistoryYear } from '../world/history'
 import { DEFAULT_PLANS, type PlanSettings } from '../lib/plans'
 import { DEFAULT_CSV, type CsvSettings } from '../lib/csv'
@@ -169,6 +170,8 @@ export interface AppConfig {
   positionOrder: string[]
   /** Squad's Playing Time sort: FM's squad statuses, highest first. */
   playingTimeOrder: string[]
+  /** How a league's level is worked out: squad strength and reputation (Settings > Leagues). */
+  leagueLevel: LevelSettings
   /** Removed (clubs placed by hand): emptied once at load, nothing reads it. */
   clubLeagues: Record<string, number>
   /** What the year of an archived season in the save's history is: auto, start or end year. */
@@ -268,6 +271,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   // FM27's history year is the season's start year (Brescianini: FM's 2026/27 = year 2026)
   historyYear: 'start',
   clubLeagues: {},
+  leagueLevel: DEFAULT_LEVEL,
   positionOrder: DEFAULT_POSITION_ORDER,
   // fmsave's squad status codes, the goalkeeper statuses beside their outfield level (?)
   playingTimeOrder: [
@@ -410,6 +414,7 @@ export function mergeConfig(stored: Stored): AppConfig {
     seasonStartMonth: stored.seasonStartMonth ?? DEFAULT_CONFIG.seasonStartMonth,
     historyYear: stored.historyYear ?? DEFAULT_CONFIG.historyYear,
     clubLeagues: stored.clubLeagues ?? DEFAULT_CONFIG.clubLeagues,
+    leagueLevel: { ...DEFAULT_CONFIG.leagueLevel, ...stored.leagueLevel },
     positionOrder: stored.positionOrder?.length
       ? stored.positionOrder
       : DEFAULT_CONFIG.positionOrder,
