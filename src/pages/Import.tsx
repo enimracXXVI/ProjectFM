@@ -52,6 +52,14 @@ export function Import() {
     })().catch(() => {})
   }, [imports.data, hasPairs, career.id, qc])
 
+  // Closing or reloading the tab while importing asks first
+  useEffect(() => {
+    if (!stage) return
+    const stay = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', stay)
+    return () => window.removeEventListener('beforeunload', stay)
+  }, [stage])
+
   const load = async (f: File | undefined) => {
     if (!f) return
     setError(null)
@@ -90,7 +98,18 @@ export function Import() {
       <PageHeader title="Import" subtitle={`Into ${career.name} · ${career.club}`} />
 
       {stage ? (
-        <ImportProgress stage={stage} fileName={fileName} />
+        // While importing, the whole app is covered: leaving this page would stop the save
+        // from being written
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+          aria-modal="true"
+          role="dialog"
+          aria-label="Importing"
+        >
+          <div className="w-full max-w-lg">
+            <ImportProgress stage={stage} fileName={fileName} />
+          </div>
+        </div>
       ) : (
         <label
           onDragOver={(e) => (e.preventDefault(), setDragging(true))}
@@ -176,7 +195,9 @@ function ImportProgress({ stage, fileName }: { stage: Stage; fileName: string })
       aria-live="polite"
     >
       <p className="font-semibold">Importing {fileName}</p>
-      <p className="mt-1 text-xs text-muted">Keep this page open until it finishes.</p>
+      <p className="mt-1 text-xs text-muted">
+        Keep this tab open until it finishes: the rest of the app is locked meanwhile.
+      </p>
       {/* One segment per step: done, running (moving stripe), still to come */}
       <div className="mt-4 grid grid-cols-3 gap-1.5" aria-hidden>
         {STEPS.map(([s], i) => (
