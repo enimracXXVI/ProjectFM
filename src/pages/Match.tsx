@@ -163,10 +163,6 @@ export function Match() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">
-            The save records when an injury happened and how serious it was, not how long it lasts:
-            an injury within 120 days before the match is shown.
-          </p>
         </Card>
       )}
 

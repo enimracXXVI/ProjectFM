@@ -138,10 +138,6 @@ export function AttributeGrid({
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted">
-        Green rows: the role&apos;s key attributes; blue: preferred. ▲ the best of the players
-        shown, = all the same.
-      </p>
     </div>
   )
 }

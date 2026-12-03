@@ -416,7 +416,7 @@ export function Squad() {
       : []),
   ]
 
-  if (isPending) return <PageHeader title="Squad" subtitle="Loading…" />
+  if (isPending) return <PageHeader title="Squad" />
   if (error) return <Placeholder>{error.message}</Placeholder>
 
   const total = data.filter((p) => p.in_squad).length
@@ -428,7 +428,7 @@ export function Squad() {
       {editing && <PlanDialog player={editing} squad={data} onClose={() => setEditing(null)} />}
       <PageHeader
         title="Squad"
-        subtitle={`${total} players · ${isPast ? seasonText(season) : (career.current_season ?? '')}`}
+        count={total}
         actions={
           <div className="flex flex-wrap gap-2">
             {(
@@ -569,12 +569,6 @@ export function Squad() {
             </div>
             <FilterChips filters={filterDefs} />
           </section>
-          {isPast && (
-            <p className="mb-3 text-sm text-muted">
-              The squad at the end of {seasonText(season)}. Players who left during the season are
-              listed dimmed after it.
-            </p>
-          )}
 
           {/* Phones: cards */}
           <ul
@@ -1404,7 +1398,6 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
         <div className="flex items-start justify-between gap-2 border-b border-border p-3">
           <div>
             <p className="font-semibold">Which focus for {player.name}?</p>
-            <p className="text-xs text-muted">Tap a focus to set it.</p>
           </div>
           <button
             type="button"
@@ -1418,10 +1411,6 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
         <div className="grid content-start gap-3 overflow-y-auto p-2">
           {role ? (
             <section className="grid gap-1">
-              <p className="px-1 text-xs text-muted">
-                For the role he trains, <b className="text-text">{role.name}</b>: focuses on its key
-                attributes first, then its preferred ones; his weakest count most.
-              </p>
               {helping.length === 0 && (
                 <p className="px-1 text-sm text-muted">
                   No focus works on this role&apos;s attributes (Settings &gt; Training focuses).
@@ -1464,12 +1453,7 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
                 ))}
               </ul>
             </section>
-          ) : (
-            <p className="px-1 text-xs text-muted">
-              The role he trains is not known here (playing position, or a role not named yet in
-              Settings &gt; Training roles), so the focuses are listed by his weakest attributes.
-            </p>
-          )}
+          ) : null}
           <section className="grid gap-1">
             {role && rows.length > 0 && (
               <p className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">

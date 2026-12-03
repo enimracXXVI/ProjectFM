@@ -134,7 +134,7 @@ export function Compare() {
 
   return (
     <>
-      <PageHeader title="Compare" subtitle={`Up to ${MAX_PLAYERS} players side by side`} />
+      <PageHeader title="Compare" />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {series.map((s) => (

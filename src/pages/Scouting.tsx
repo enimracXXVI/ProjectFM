@@ -37,7 +37,6 @@ export function Scouting() {
     <>
       <PageHeader
         title="Scouting network"
-        subtitle={`Season ${season}`}
         actions={
           <Link
             to="/world"
@@ -80,9 +79,6 @@ export function Scouting() {
             )}
           </div>
         </div>
-        <p className="mt-2 text-xs text-muted">
-          Counts staff with the role Scout (heads of region included, Chief Scout not).
-        </p>
         <ErrorText error={save.error} />
       </Card>
 

@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/ChartFrame'
 import { SearchInput } from '../components/TextInput'
 import { ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -60,8 +61,10 @@ export function SettingsPage() {
           if (!items.length) return null
           return (
             <Card key={g.title}>
-              <h2 className="font-semibold">{g.title}</h2>
-              <p className="mb-2 text-xs text-muted">{g.intro}</p>
+              <h2 className="mb-2 flex items-center gap-1 font-semibold">
+                {g.title}
+                {g.intro && <InfoTip text={g.intro} />}
+              </h2>
               <ul className="grid">
                 {items.map((it) => (
                   <li key={it.to}>
@@ -96,10 +99,6 @@ export function SettingsPage() {
 
         <Card>
           <h2 className="font-semibold">Password</h2>
-          <p className="mt-1 mb-3 text-sm text-muted">
-            Set a password to sign in on any device, including the installed app, without waiting
-            for an email.
-          </p>
           <form onSubmit={submit} className="grid gap-3">
             <Field
               label="New password"

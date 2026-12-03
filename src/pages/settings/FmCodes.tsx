@@ -71,10 +71,8 @@ export function FmCodesSettings() {
           id="fm-codes/mentalities"
           title="Mentalities"
           aside={`${form.mentalities.length}`}
+          hint={<>In FM&apos;s order: the first is stored as 1, the next as 2, and so on.</>}
         >
-          <p className="mb-2 text-xs text-muted">
-            In FM&apos;s order: the first is stored as 1, the next as 2, and so on.
-          </p>
           <ul className="grid gap-1">
             {form.mentalities.map((m, i) => (
               <li key={i} className="flex items-center gap-1">
@@ -127,10 +125,11 @@ export function FmCodesSettings() {
           </button>
         </SettingsSection>
 
-        <SettingsSection id="fm-codes/mentality-texts" title="Mentality texts">
-          <p className="mb-2 text-xs text-muted">
-            FM&apos;s explanation of each mentality, shown on the Tactics page.
-          </p>
+        <SettingsSection
+          id="fm-codes/mentality-texts"
+          title="Mentality texts"
+          hint={<>FM&apos;s explanation of each mentality, shown on the Tactics page.</>}
+        >
           <div className="grid gap-3">
             {form.mentalities.filter(Boolean).map((m) => (
               <div key={m} className="grid gap-1">
@@ -150,11 +149,13 @@ export function FmCodesSettings() {
           id="fm-codes/role-tags"
           title="Role tags"
           aside={`${Object.keys(form.roleTags).length}`}
+          hint={
+            <>
+              What each role tag means (shown when you tap a tag on the Tactics page). Which tags a
+              role has is set in Settings &gt; Roles.
+            </>
+          }
         >
-          <p className="mb-2 text-xs text-muted">
-            What each role tag means (shown when you tap a tag on the Tactics page). Which tags a
-            role has is set in Settings &gt; Roles.
-          </p>
           <ul className="grid gap-2">
             {Object.entries(form.roleTags).map(([tag, text]) => (
               <li key={tag} className="grid gap-1">
@@ -199,11 +200,13 @@ export function FmCodesSettings() {
           id="fm-codes/positions"
           title="Positions"
           aside={`${form.positions.length}`}
+          hint={
+            <>
+              Each FM tactic position: its name, the app position it is, its side when FM uses two
+              or three of the same (left, centre, right), and the number FM stores for it.
+            </>
+          }
         >
-          <p className="mb-2 text-xs text-muted">
-            Each FM tactic position: its name, the app position it is, its side when FM uses two or
-            three of the same (left, centre, right), and the number FM stores for it.
-          </p>
           <ul className="grid gap-1">
             {form.positions.map((p, i) => (
               <li key={i} className="grid grid-cols-[1fr_1fr_1fr_1fr_auto] items-center gap-1">
@@ -285,11 +288,16 @@ export function FmCodesSettings() {
           </label>
         </SettingsSection>
 
-        <SettingsSection id="fm-codes/hidden" title="Hidden team instruction codes">
-          <p className="mb-2 text-xs text-muted">
-            Codes FM&apos;s styles set but no FM27 screen shows, with a name for each.
-            &quot;(?)&quot; marks a name worked out from FM&apos;s files but not confirmed.
-          </p>
+        <SettingsSection
+          id="fm-codes/hidden"
+          title="Hidden team instruction codes"
+          hint={
+            <>
+              Codes FM&apos;s styles set but no FM27 screen shows, with a name for each.
+              &quot;(?)&quot; marks a name worked out from FM&apos;s files but not confirmed.
+            </>
+          }
+        >
           <ul className="grid gap-1">
             {Object.entries(form.hiddenTeamCodes ?? DEFAULT_FM_CODES.hiddenTeamCodes ?? {}).map(
               ([code, name], _, all) => (

@@ -211,7 +211,7 @@ export function Tactics() {
     <>
       <PageHeader
         title="Tactics"
-        subtitle="Your tactics from the save, with roles and your preferred XI"
+        info="Your tactics from the save, with roles and your preferred XI"
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {tactics.map((t) => (
@@ -1763,11 +1763,6 @@ function SquadFit({
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-muted">
-        Fit: the player&apos;s role scores in this slot (both phases), 0–100. Pick best XI fills
-        every unlocked slot with the best players who can play the position. Cover: the best player
-        outside the XI for that position.
-      </p>
     </Section>
   )
 }

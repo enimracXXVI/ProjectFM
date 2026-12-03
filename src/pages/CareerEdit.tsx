@@ -88,10 +88,6 @@ export function CareerEdit({ career, onDone }: { career: Career; onDone: () => v
           <ImageSlot career={career} slot="kit_away_url" label="Away kit" />
           <ImageSlot career={career} slot="kit_third_url" label="Third kit" />
         </div>
-        <p className="mt-2 text-xs text-muted">
-          PNG, JPG, WebP, SVG or GIF. Pictures are resized to 512px; transparent backgrounds are
-          kept.
-        </p>
       </section>
 
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">

@@ -15,7 +15,7 @@ export function SettingsGuide() {
       </Link>
       <PageHeader
         title="Settings guide"
-        subtitle="What each settings page is for and when you would change it. Most pages only need changing after an FM update; every page has a Reset button that brings back the defaults."
+        info="What each settings page is for and when you would change it. Most pages only need changing after an FM update; every page has a Reset button that brings back the defaults."
       />
       <div className="gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
         {SETTINGS_GROUPS.map((g) => (

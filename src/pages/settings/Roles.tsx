@@ -1,6 +1,7 @@
+import { InfoTip } from '../../components/ChartFrame'
 import { SearchInput, TextInput } from '../../components/TextInput'
 import { clsx } from 'clsx'
-import { KEY_CHIP, KEY_TEXT, PREFERRED_CHIP, PREFERRED_TEXT } from '../../lib/roleMarks'
+import { KEY_CHIP, PREFERRED_CHIP } from '../../lib/roleMarks'
 import { Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useConfirm } from '../../components/confirm'
@@ -131,10 +132,6 @@ export function RolesSettings() {
           className={`${input} bg-surface sm:max-w-xs`}
         />
       </div>
-      <p className="mb-3 text-sm text-muted">
-        Tap an attribute to cycle it: <span className={KEY_TEXT}>key</span> →{' '}
-        <span className={PREFERRED_TEXT}>preferred</span> → not used.
-      </p>
 
       <ul className="grid gap-2">
         {shown.map((r) => {
@@ -416,9 +413,9 @@ function RoleFmEditor({ role, onChange }: { role: RoleDef; onChange: (fm: RoleFm
           </label>
         )}
         <div>
-          <p className="mb-1 text-xs text-muted">
-            Where FM offers the role (FM positions; left, centre and right of a pair or trio count
-            separately). With none, the positions above are used.
+          <p className="mb-1 flex items-center gap-1 text-xs text-muted">
+            FM positions
+            <InfoTip text="Where FM offers the role (FM positions; left, centre and right of a pair or trio count separately). With none, the positions above are used." />
           </p>
           <ul className="grid gap-1">
             {where.map((w, i) => (
@@ -478,11 +475,6 @@ function RoleFmEditor({ role, onChange }: { role: RoleDef; onChange: (fm: RoleFm
                 </button>
                 {open === w.pos && (
                   <div className="mt-1 grid w-full gap-2 rounded-lg bg-surface-2/50 p-2">
-                    <p className="text-xs text-muted">
-                      Tap an option: <span className="text-text">not offered</span> →{' '}
-                      <span className="text-accent">offered</span> →{' '}
-                      <span className="text-sky-300">always on for this role</span>.
-                    </p>
                     {defs.map((d) => (
                       <div key={d.name}>
                         <p className="mb-1 text-xs text-muted">{d.name}</p>

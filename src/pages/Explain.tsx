@@ -26,7 +26,7 @@ export function Explain() {
   const { staffScale, staffScaleMin } = useConfig()
   return (
     <>
-      <PageHeader title="How it works" subtitle="Where each value comes from, in pictures." />
+      <PageHeader title="How it works" info="Where each value comes from, in pictures." />
       <nav className="mb-6 flex flex-wrap gap-2 text-sm">
         {[
           ['sources', 'Where data comes from'],

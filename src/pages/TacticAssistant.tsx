@@ -271,7 +271,7 @@ export function TacticAssistant() {
       </Link>
       <PageHeader
         title="Tactic assistant"
-        subtitle="Start from how you want to play. The assistant checks your squad against it, builds the shapes, XI and roles that idea needs, then team instructions that go together and player instructions for each player. Everything stays editable afterwards on the Tactics page."
+        info="Start from how you want to play. The assistant checks your squad against it, builds the shapes, XI and roles that idea needs, then team instructions that go together and player instructions for each player. Everything stays editable afterwards on the Tactics page."
       />
       <ol className="mb-4 flex flex-wrap gap-1.5 text-sm">
         {STEPS.map(([s, label], i) => (
@@ -301,11 +301,6 @@ export function TacticAssistant() {
             <h2 className="flex items-center gap-2 font-semibold">
               How do you want to play? <Tag fm={false} />
             </h2>
-            <p className="text-sm text-muted">
-              Each idea says what it needs from each line of the team. The number is how well your
-              squad has it (0–100): the best players for each line in the attributes that idea
-              needs. Edit the ideas in Settings → Game ideas.
-            </p>
             <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
               {checks.map(({ idea: x, fit }) => (
                 <li key={x.id}>
@@ -422,12 +417,6 @@ export function TacticAssistant() {
           <h2 className="mb-1 flex items-center gap-2 font-semibold">
             Which shape for {idea.name}? <Tag fm={false} />
           </h2>
-          <p className="mb-3 text-sm text-muted">
-            The formations that suit {idea.name}, each with the XI that fits it best: players picked
-            for their role fit and for what the idea needs from their line, in the roles the idea
-            wants where they suit them, then roles paired so they cover each other and FM&apos;s
-            warnings avoided. &ldquo;Idea&rdquo; is how well the XI has what the idea needs (0–100).
-          </p>
           <ul className="grid gap-2">
             {built.map((b) => (
               <li key={b.shape.key}>
@@ -516,12 +505,6 @@ export function TacticAssistant() {
               </span>
             )}
           </h2>
-          <p className="mb-3 text-sm text-muted">
-            Change any player or role. Role lists show only the roles FM offers at that position,
-            with the player&apos;s fit; ★ marks the roles {idea?.name} wants. {formationOf(slots)}{' '}
-            in possession, {formationLabel(slots.map((s) => s.positionOop ?? s.position))} out of
-            possession.
-          </p>
           {(warnings.length > 0 || unpaired.length > 0) && (
             <ul className="mb-3 grid gap-1 rounded-lg border border-amber-400/40 p-2 text-sm text-amber-200">
               {unpaired.map((w) => (
@@ -668,9 +651,6 @@ export function TacticAssistant() {
             <h2 className="flex items-center gap-2 font-semibold">
               From your players <Tag fm={false} />
             </h2>
-            <p className="text-sm text-muted">
-              Instructions the idea leaves open, worked out from the XI&apos;s attributes.
-            </p>
             {squadOpen.length === 0 ? (
               <p className="text-sm text-muted">Nothing to add.</p>
             ) : (
@@ -713,11 +693,6 @@ export function TacticAssistant() {
           <h2 className="flex items-center gap-2 font-semibold">
             Player instructions <Tag fm={false} />
           </h2>
-          <p className="text-sm text-muted">
-            From each player&apos;s attributes and what {idea?.name} asks, never against his role or
-            the idea, and only where FM offers the instruction for his role at that position{' '}
-            <Tag fm />. Untick any you disagree with.
-          </p>
           {playerTips.length === 0 ? (
             <p className="text-sm text-muted">Nothing to suggest for this XI.</p>
           ) : (
@@ -780,9 +755,6 @@ export function TacticAssistant() {
               together (see Team instructions).
             </p>
           )}
-          <p className="text-sm text-muted">
-            It opens on the Tactics page, with the briefing, best XI and FM file export.
-          </p>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end">
             <button

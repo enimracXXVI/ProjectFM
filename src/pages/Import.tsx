@@ -98,7 +98,7 @@ export function Import() {
 
   return (
     <>
-      <PageHeader title="Import" subtitle={`Into ${career.name} · ${career.club}`} />
+      <PageHeader title="Import" />
 
       {stage ? (
         // While importing, the whole app is covered: leaving this page would stop the save
@@ -210,9 +210,6 @@ function ImportProgress({ stage, fileName }: { stage: Stage; fileName: string })
       aria-live="polite"
     >
       <p className="font-semibold">Importing {fileName}</p>
-      <p className="mt-1 text-xs text-muted">
-        Keep this tab open until it finishes: the rest of the app is locked meanwhile.
-      </p>
       {/* One segment per step: done, running (moving stripe), still to come */}
       <div className="mt-4 grid grid-cols-3 gap-1.5" aria-hidden>
         {STEPS.map(([s], i) => (

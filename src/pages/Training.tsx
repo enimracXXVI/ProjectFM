@@ -67,7 +67,7 @@ export function Training() {
     <>
       <PageHeader
         title="Training"
-        subtitle="Weekly schedules: build them here or upload FM's, then load them in FM"
+        info="Weekly schedules: build them here or upload FM's, then load them in FM"
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {schedules.map((s) => (
@@ -174,11 +174,6 @@ function TacticalTraining() {
           aria-hidden
         />
       </button>
-      <p className="text-xs text-muted">
-        From FM&apos;s match data. One tactic gets {t.split.one}% of tactical training; with two,
-        the main one gets {t.split.twoMain}% and the other {t.split.twoOther}%; with three,{' '}
-        {t.split.threeMain}% and {t.split.threeOther}% each for the others.
-      </p>
       {open && (
         <div className="grid gap-2 text-xs">
           <p>
@@ -242,12 +237,6 @@ function TraitGuide() {
           aria-hidden
         />
       </button>
-      <p className="text-xs text-muted">
-        What each trait does (FM&apos;s own text) and what FM&apos;s staff look for before advising
-        a player to learn it (or to drop it when he lacks it), from FM&apos;s own advice rules.
-        Teach traits in FM from the player&apos;s training screen. Edit in Settings &gt; Trait
-        guide.
-      </p>
       {open && (
         <>
           <TextInput
@@ -287,9 +276,6 @@ function Focuses({ focuses }: { focuses: TrainingFocus[] }) {
     <Card className="mt-4 grid gap-3">
       <div>
         <h2 className="text-base font-semibold">Individual training focuses</h2>
-        <p className="text-xs text-muted">
-          What each focus trains, in FM&apos;s order. Edit in Settings &gt; Training focuses.
-        </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {lists.map(([title, list]) => (
@@ -461,12 +447,7 @@ function ScheduleEditor({
                 ))}
                 {problems.length > 5 && <li>and {problems.length - 5} more</li>}
               </ul>
-            ) : (
-              <p className="text-xs text-muted">
-                Save the file in FM&apos;s schedules folder, then in FM&apos;s Training Calendar
-                choose Create New Schedule, Custom Schedules, Load.
-              </p>
-            )}
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button

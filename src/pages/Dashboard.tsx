@@ -30,11 +30,6 @@ export function Dashboard() {
         <Crest url={career.crest_url} className="size-16" />
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl font-bold tracking-tight">{career.club}</h1>
-          <p className="mt-1 text-sm text-muted">
-            {[career.name, career.current_season && `Season ${career.current_season}`]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
         </div>
         {kits.length > 0 && (
           <div className="flex gap-2">

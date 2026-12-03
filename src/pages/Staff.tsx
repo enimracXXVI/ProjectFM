@@ -59,7 +59,7 @@ export function Staff() {
     <>
       <PageHeader
         title="Staff"
-        subtitle={data ? `${all.length} members` : 'Loading…'}
+        count={data ? all.length : undefined}
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <Link

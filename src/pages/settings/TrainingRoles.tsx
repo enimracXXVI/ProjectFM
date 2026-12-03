@@ -48,12 +48,18 @@ export function TrainingRolesSettings() {
       onSave={() => save.mutate(form)}
       onReset={() => reset.mutate()}
     >
-      <SettingsSection id="training-roles/ip" title="In possession" className="mb-4">
-        <p className="mb-2 text-sm text-muted">
-          The save keeps a role number (and the position). Only the roles seen in your saves are
-          known; a player training another one shows its number on Squad &gt; Training, and you can
-          name it here.
-        </p>
+      <SettingsSection
+        id="training-roles/ip"
+        title="In possession"
+        className="mb-4"
+        hint={
+          <>
+            The save keeps a role number (and the position). Only the roles seen in your saves are
+            known; a player training another one shows its number on Squad &gt; Training, and you
+            can name it here.
+          </>
+        }
+      >
         <ul className="grid gap-2">
           {ipCodes.map((c) => (
             <li key={c} className="flex items-center gap-3">
@@ -131,11 +137,16 @@ export function TrainingRolesSettings() {
         </div>
       </SettingsSection>
 
-      <SettingsSection id="training-roles/oop" title="Out of possession">
-        <p className="mb-2 text-sm text-muted">
-          FM&apos;s own list of out-of-possession roles, in its order: the save stores the place in
-          this list minus 32 (and {form.oopNone} for None).
-        </p>
+      <SettingsSection
+        id="training-roles/oop"
+        title="Out of possession"
+        hint={
+          <>
+            FM&apos;s own list of out-of-possession roles, in its order: the save stores the place
+            in this list minus 32 (and {form.oopNone} for None).
+          </>
+        }
+      >
         <ol className="grid gap-2">
           {form.oop.map((id, k) => (
             <li key={k} className="flex items-center gap-3">

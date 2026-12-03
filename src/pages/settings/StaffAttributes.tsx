@@ -109,10 +109,8 @@ export function StaffAttributesSettings() {
         id="staff-attributes/staff-categories"
         title="Staff categories"
         className="mb-6"
+        hint={<>Where each job is listed on the Staff page and in job pickers.</>}
       >
-        <p className="mb-2 text-xs text-muted">
-          Where each job is listed on the Staff page and in job pickers.
-        </p>
         <ul className="grid gap-y-2">
           {JOB_TITLES.map(([t]) => (
             <li key={t} className="grid gap-1 sm:flex sm:items-center sm:gap-2">
@@ -277,10 +275,11 @@ export function StaffAttributesSettings() {
           </button>
         </SettingsSection>
 
-        <SettingsSection id="staff-attributes/key-attributes-by-job" title="Key Attributes by job">
-          <p className="mb-2 text-xs text-muted">
-            Marked with a green bar on the staff profile, as FM does.
-          </p>
+        <SettingsSection
+          id="staff-attributes/key-attributes-by-job"
+          title="Key Attributes by job"
+          hint={<>Marked with a green bar on the staff profile, as FM does.</>}
+        >
           <select
             aria-label="Job"
             value={job}

@@ -17,7 +17,6 @@ export function Careers() {
     <>
       <PageHeader
         title="Careers"
-        subtitle="All your saves"
         actions={!adding && <Button onClick={() => setAdding(true)}>New career</Button>}
       />
       {adding && (

@@ -19,7 +19,7 @@ export function Achievements() {
 
   return (
     <>
-      <PageHeader title="Achievements" subtitle="Trophies and final standings, from your results" />
+      <PageHeader title="Achievements" info="Trophies and final standings, from your results" />
       {isPending ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : error ? (
@@ -87,11 +87,6 @@ export function Achievements() {
               </Card>
             </section>
           ))}
-          <p className="text-xs text-muted">
-            Worked out from the results in your saves: a league counts as finished when every game
-            is played; a cup when its final is played. Cup ties decided on penalties are not read
-            from the save yet.
-          </p>
         </>
       )}
     </>

@@ -107,11 +107,6 @@ export function LayoutSettings({ tabs }: { tabs?: ReactNode }) {
           <Plus className="size-4" aria-hidden /> Add column
         </button>
       </div>
-      <p className="mb-4 text-sm text-muted">
-        The player screen shows these columns side by side; the squad table shows the sections left
-        to right. Hidden values (consistency, ambition…) appear only with Show hidden values on.
-        Empty sections and attributes without data are left out automatically.
-      </p>
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-4">
         {columns.map((column, col) => (

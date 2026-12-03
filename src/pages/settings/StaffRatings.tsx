@@ -74,10 +74,16 @@ export function StaffRatingsSettings() {
       }}
     >
       <div className="grid gap-6">
-        <SettingsSection id="staff-ratings/attribute-ratings-1-20" title="Attribute ratings (1–20)">
-          <p className="mb-2 text-xs text-muted">
-            Worst at the top. Each word starts at the value on its right; colours follow this order.
-          </p>
+        <SettingsSection
+          id="staff-ratings/attribute-ratings-1-20"
+          title="Attribute ratings (1–20)"
+          hint={
+            <>
+              Worst at the top. Each word starts at the value on its right; colours follow this
+              order.
+            </>
+          }
+        >
           <ul className="grid gap-1">
             {rows.map((r, i) => (
               <li key={i} className="flex items-center gap-1">
@@ -128,12 +134,18 @@ export function StaffRatingsSettings() {
           </button>
         </SettingsSection>
 
-        <SettingsSection id="staff-ratings/scouting-knowledge" title="Scouting knowledge">
-          <p className="mb-2 text-xs text-muted">
-            Levels, lowest at the top. The save stores knowledge as a number (0–100): each level
-            starts at its &ldquo;From&rdquo; value and runs up to the next level. &ldquo;Seen&rdquo;
-            are values checked in FM with that level; a level never seen has no start yet (?).
-          </p>
+        <SettingsSection
+          id="staff-ratings/scouting-knowledge"
+          title="Scouting knowledge"
+          hint={
+            <>
+              Levels, lowest at the top. The save stores knowledge as a number (0–100): each level
+              starts at its &ldquo;From&rdquo; value and runs up to the next level.
+              &ldquo;Seen&rdquo; are values checked in FM with that level; a level never seen has no
+              start yet (?).
+            </>
+          }
+        >
           <ul className="grid gap-2">
             {form.know.map((w, i) => {
               const from = form.from[i] ?? ''

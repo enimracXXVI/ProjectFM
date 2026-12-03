@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
+import { InfoTip } from './ChartFrame'
 
 const KEY = 'projectfm:settings-closed'
 
@@ -74,32 +75,43 @@ export function SettingsSection({
         className,
       )}
     >
-      <button
-        type="button"
-        aria-expanded={shown}
-        aria-controls={bodyId}
-        onClick={toggle}
-        className={clsx(
-          'flex min-h-12 w-full items-center gap-2 text-left',
-          variant === 'plain' ? 'px-0' : 'px-3',
+      <div className={clsx('flex min-h-12 items-center', variant === 'plain' ? 'px-0' : 'px-3')}>
+        <button
+          type="button"
+          aria-expanded={shown}
+          aria-controls={bodyId}
+          onClick={toggle}
+          className="flex min-h-12 min-w-0 items-center gap-2 text-left"
+        >
+          <ChevronDown
+            className={clsx(
+              'size-4 shrink-0 text-muted transition-transform',
+              !shown && '-rotate-90',
+            )}
+            aria-hidden
+          />
+          <h2 className="min-w-0 font-semibold">{title}</h2>
+        </button>
+        {/* What the section is for, behind an (i) instead of a line of text */}
+        {hint && (
+          <span className="ml-1">
+            <InfoTip text={hint} />
+          </span>
         )}
-      >
-        <ChevronDown
-          className={clsx(
-            'size-4 shrink-0 text-muted transition-transform',
-            !shown && '-rotate-90',
-          )}
+        {/* The rest of the row opens and closes too */}
+        <span
           aria-hidden
-        />
-        <h2 className="min-w-0 flex-1 font-semibold">{title}</h2>
-        {aside && <span className="shrink-0 text-xs text-muted">{aside}</span>}
-      </button>
+          onClick={toggle}
+          className="flex min-h-12 flex-1 cursor-pointer items-center justify-end"
+        >
+          {aside && <span className="shrink-0 text-xs text-muted">{aside}</span>}
+        </span>
+      </div>
       {shown && (
         <div
           id={bodyId}
           className={clsx(variant === 'plain' ? 'pb-2' : 'px-3 pb-3', bodyClassName)}
         >
-          {hint && <div className="mb-2 text-xs text-muted">{hint}</div>}
           {children}
         </div>
       )}

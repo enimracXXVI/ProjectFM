@@ -12,7 +12,7 @@ import { useConfig } from '../lib/config'
 import { shortName } from '../lib/names'
 import { TEXT, useUrlState } from '../lib/urlState'
 import { useSaveConfig } from '../lib/useSaveConfig'
-import { formationLabel, pitchPlaces } from '../tactics/positions'
+import { pitchPlaces } from '../tactics/positions'
 import type { PositionCode } from '../tactics/types'
 
 const ratingColor = (r: number) =>
@@ -66,7 +66,7 @@ export function BestXI() {
       </Link>
       <PageHeader
         title="Best XI"
-        subtitle={`${season === 'all' ? 'All seasons' : seasonLabel(Number(season))} · league and cups · ${formationLabel(formation)}`}
+        info="From league and cup matches."
         actions={
           <select
             aria-label="Season"
@@ -137,10 +137,6 @@ export function BestXI() {
           </div>
           <Card>
             <h2 className="mb-2 font-semibold">Ranking</h2>
-            <p className="mb-2 text-xs text-muted">
-              Score: average rating above the baseline × matches played (by minutes). Playing often
-              counts, so regulars beat short bursts. Players who left the club count too.
-            </p>
             <BaselineField />
             <RankTable
               rows={[...xi.flatMap((s) => (s.player ? [s.player] : [])), ...rest]}

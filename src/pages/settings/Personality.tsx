@@ -117,10 +117,8 @@ export function PersonalitySettings() {
         id="personality/foot-strength-1-20"
         title="Foot strength (1–20)"
         className="mb-6"
+        hint={<>Weakest at the top. Each word starts at the value on its right.</>}
       >
-        <p className="mb-2 text-xs text-muted">
-          Weakest at the top. Each word starts at the value on its right.
-        </p>
         <ul className="grid max-w-xl gap-1">
           {form.feet.map((r, i) => (
             <li key={i} className="flex items-center gap-1">
@@ -175,13 +173,18 @@ export function PersonalitySettings() {
         </button>
       </SettingsSection>
 
-      <SettingsSection id="personality/personalities" title="Personalities">
-        <p className="mb-3 text-xs text-muted">
-          The values (1–20) each personality needs: "15-20" for a range, one number for an exact
-          value, blank for any. When a player fits more than one, the one that beats the most of the
-          others wins; ties go to the one higher in this list. Staff have no Leadership, so only
-          rows starting Leadership at 1 can match them.
-        </p>
+      <SettingsSection
+        id="personality/personalities"
+        title="Personalities"
+        hint={
+          <>
+            The values (1–20) each personality needs: "15-20" for a range, one number for an exact
+            value, blank for any. When a player fits more than one, the one that beats the most of
+            the others wins; ties go to the one higher in this list. Staff have no Leadership, so
+            only rows starting Leadership at 1 can match them.
+          </>
+        }
+      >
         <ul className="grid gap-3">
           {form.rules.map((r, i) => (
             <li key={i} className="rounded-lg border border-border">

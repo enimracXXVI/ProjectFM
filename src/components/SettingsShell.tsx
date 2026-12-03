@@ -40,7 +40,7 @@ export function SettingsShell({
       >
         <ArrowLeft className="size-4" aria-hidden /> Settings
       </Link>
-      <PageHeader title={title} subtitle={subtitle} />
+      <PageHeader title={title} info={subtitle} />
       {tabs}
       {children}
       {/* Pinned to the bottom only while there is something to save */}

@@ -26,7 +26,6 @@ import {
 import { useSeasonStats, useStatsSeasons, useWorld } from '../world/hooks'
 import { statsIndex } from '../world/stats'
 import { useMemo } from 'react'
-import { seasonLabel } from '../competitions/view'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { SERIES_COLORS } from '../lib/seriesColors'
@@ -55,10 +54,7 @@ export function Competition() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Competitions
       </Link>
-      <h1 className="text-2xl font-bold tracking-tight">{compLabel(config, comp)}</h1>
-      <p className="mb-4 text-sm text-muted">
-        {data.season ? seasonLabel(data.season) : ''} · ID {comp.databaseId}
-      </p>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">{compLabel(config, comp)}</h1>
       {kind === 'league' ? (
         <League file={data} comp={comp} />
       ) : kind === 'cup' ? (
@@ -180,10 +176,7 @@ function LeagueTable({ file, comp }: { file: CompetitionsFile; comp: SaveCompeti
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-muted">
-        Level on points: results between those teams, then goal difference, then goals scored (FM’s
-        Serie A rules). {matchCountLabel(comp.fixtures)}
-      </p>
+      <p className="mt-2 text-xs text-muted">{matchCountLabel(comp.fixtures)}</p>
     </>
   )
 }
@@ -410,14 +403,7 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
   if (comp.databaseId != null && (isPending || !world) && season !== null)
     return <Placeholder>Loading the season stats…</Placeholder>
   if (!all) return <Players file={file} comp={comp} />
-  return (
-    <Players
-      file={file}
-      comp={comp}
-      list={all}
-      note="From FM's season stats of every player at this league's clubs (league games), as of your last import."
-    />
-  )
+  return <Players file={file} comp={comp} list={all} />
 }
 
 type LeaderSort = 'goals' | 'assists' | 'rating'
@@ -426,13 +412,11 @@ function Players({
   file,
   comp,
   list,
-  note,
 }: {
   file: CompetitionsFile
   comp: SaveCompetition
   /** The players to rank (default: FM's per-match records for the competition). */
   list?: Leader[]
-  note?: string
 }) {
   const [sort, setSort] = useUrlState<LeaderSort>('sort', 'goals', TEXT as never)
   const all = list ?? leaders(file, comp.id)
@@ -493,10 +477,6 @@ function Players({
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-muted">
-        {note ??
-          'From FM’s per-match player stats, which FM keeps for the teams it follows closely.'}
-      </p>
     </>
   )
 }

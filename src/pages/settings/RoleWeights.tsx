@@ -71,10 +71,14 @@ export function RoleWeightsSettings() {
       onSave={() => save.mutate(w)}
       onReset={() => reset.mutate()}
     >
-      <SettingsSection id="role-weights/role-factors" title="Role factors" className="mb-6">
-        <p className="mb-2 text-xs text-muted">
-          Multiply an attribute's weight when it is key, preferred, or neither for the role.
-        </p>
+      <SettingsSection
+        id="role-weights/role-factors"
+        title="Role factors"
+        className="mb-6"
+        hint={
+          <>Multiply an attribute's weight when it is key, preferred, or neither for the role.</>
+        }
+      >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {(
             [

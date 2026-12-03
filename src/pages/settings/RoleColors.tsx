@@ -1,3 +1,4 @@
+import { InfoTip } from '../../components/ChartFrame'
 import { clsx } from 'clsx'
 import { useState } from 'react'
 import { useConfig } from '../../lib/config'
@@ -18,11 +19,17 @@ export function RoleColorsEditor() {
   const preview = { '--role-key': form.key, '--role-pref': form.preferred } as React.CSSProperties
   return (
     <section className="mb-6 grid gap-3 rounded-xl border border-border bg-surface p-4">
-      <h2 className="font-semibold">Role attribute highlight</h2>
-      <p className="text-sm text-muted">
-        The colours marking a role&apos;s key and preferred attributes on player pages, Compare,
-        Tactics and Settings &gt; Roles. FM27 uses green and blue.
-      </p>
+      <h2 className="flex items-center gap-1 font-semibold">
+        Role attribute highlight
+        <InfoTip
+          text={
+            <>
+              The colours marking a role&apos;s key and preferred attributes on player pages,
+              Compare, Tactics and Settings &gt; Roles. FM27 uses green and blue.
+            </>
+          }
+        />
+      </h2>
       <div className="flex flex-wrap items-center gap-4">
         {(
           [

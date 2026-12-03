@@ -143,12 +143,10 @@ export function WorldStaff() {
     <>
       <PageHeader
         title="World Staff"
-        subtitle={
+        count={
           data
-            ? `${filtered.length.toLocaleString()} of ${people.length.toLocaleString()} people · in-game ${data.gameDate ?? '?'}`
-            : isPending
-              ? 'Loading…'
-              : undefined
+            ? `${filtered.length.toLocaleString()} of ${people.length.toLocaleString()}`
+            : undefined
         }
         actions={
           <Link
@@ -269,13 +267,6 @@ export function WorldStaff() {
               ]}
             />
           </section>
-          {keys.length > 0 && (
-            <p className="mb-2 text-sm text-muted">
-              Key Attributes of a {job}: {keys.join(', ')}. KEY is their average (editable in
-              Settings › Staff attributes). Free agents have no job in the save, so they show under
-              every job.
-            </p>
-          )}
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-[2] bg-surface-2 text-left text-xs text-muted">

@@ -1,3 +1,4 @@
+import { InfoTip } from '../../components/ChartFrame'
 import { useState } from 'react'
 import { DEFAULT_LOAN_COLORS, type LoanColors } from '../../data/config'
 import { useConfig } from '../../lib/config'
@@ -23,10 +24,10 @@ export function LoanColorsEditor() {
   const dirty = JSON.stringify(form) !== prev
   return (
     <section className="mb-6 grid gap-3 rounded-xl border border-border bg-surface p-4">
-      <h2 className="font-semibold">Players on loan</h2>
-      <p className="text-sm text-muted">
-        How Squad marks players you have on loan from another club.
-      </p>
+      <h2 className="flex items-center gap-1 font-semibold">
+        Players on loan
+        <InfoTip text={<>How Squad marks players you have on loan from another club.</>} />
+      </h2>
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex rounded-lg border border-border p-1" role="radiogroup">
           {MODES.map(([m, label]) => (

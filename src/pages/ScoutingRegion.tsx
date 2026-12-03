@@ -93,7 +93,7 @@ export function ScoutingRegion() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Scouting network
       </Link>
-      <PageHeader title={region.name} subtitle={`${region.countries.length} countries`} />
+      <PageHeader title={region.name} count={region.countries.length} />
 
       <Card className="mb-5">
         <label className="grid gap-1 text-sm md:flex md:items-center md:gap-3">
@@ -114,9 +114,6 @@ export function ScoutingRegion() {
           </select>
         </label>
         {byId.get(headId) && <KeyAttributes staff={byId.get(headId)!} />}
-        <p className="mt-2 text-xs text-muted">
-          A head can lead several regions only if they border each other.
-        </p>
         <ErrorText error={problem ?? save.error} />
       </Card>
 

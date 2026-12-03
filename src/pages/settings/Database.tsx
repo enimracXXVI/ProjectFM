@@ -18,7 +18,7 @@ export function DatabaseSettings() {
       </Link>
       <PageHeader
         title="Database"
-        subtitle="Where everything is stored, read from the database updates you ran."
+        info="Where everything is stored, read from the database updates you ran."
       />
 
       <Card className="mb-4">

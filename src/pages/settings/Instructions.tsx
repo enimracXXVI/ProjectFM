@@ -183,10 +183,6 @@ function InstructionList({
                           </button>
                         </div>
                         <div>
-                          <p className="mb-1 text-xs text-muted">
-                            Options in FM&apos;s order, each with its code and its complexity points
-                            {team ? '. The ticked one is what a new tactic starts with.' : '.'}
-                          </p>
                           <ul className="grid gap-1">
                             {d.options.map((o, k) => (
                               <li key={k} className="grid gap-1">

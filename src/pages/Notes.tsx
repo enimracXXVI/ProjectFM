@@ -6,7 +6,7 @@ import { useCurrentCareer } from '../lib/career'
 
 /** Every note of the current career. */
 export function Notes() {
-  const career = useCurrentCareer()
+  useCurrentCareer()
   return (
     <>
       <Link
@@ -15,7 +15,7 @@ export function Notes() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Dashboard
       </Link>
-      <PageHeader title="Notes" subtitle={`${career.name} · ${career.club}`} />
+      <PageHeader title="Notes" />
       <NotesPanel />
     </>
   )

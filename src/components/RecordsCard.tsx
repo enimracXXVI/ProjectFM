@@ -50,10 +50,6 @@ export function RecordsCard() {
           ))}
         </select>
       </div>
-      <p className="mb-3 text-xs text-muted">
-        Formations from the positions the save records for each match (or what you wrote in the
-        match log).
-      </p>
       <div className="grid gap-4 md:grid-cols-2">
         {tables.map(([title, rows]) => (
           <section key={title}>

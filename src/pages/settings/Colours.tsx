@@ -36,14 +36,18 @@ export function ColoursSettings() {
       </Link>
       <PageHeader
         title="Colours"
-        subtitle="Every colour the app uses. Tap a HEX code to copy it. The role highlight colours can be changed."
+        info="Every colour the app uses. Tap a HEX code to copy it. The role highlight colours can be changed."
       />
       <RoleColorsEditor />
       <LoanColorsEditor />
       <div className="grid gap-4">
         {PALETTE.map((group) => (
-          <SettingsSection key={group.title} id={`colours/${group.title}`} title={group.title}>
-            <p className="mb-3 text-sm text-muted">{group.note}</p>
+          <SettingsSection
+            key={group.title}
+            id={`colours/${group.title}`}
+            title={group.title}
+            hint={group.note}
+          >
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {group.swatches.map((s) => {
                 const key = `${group.title}/${s.name}`

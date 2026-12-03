@@ -872,9 +872,12 @@ export function World() {
     <>
       <PageHeader
         title="World"
-        subtitle={`${data.file.rows.length.toLocaleString()} players · FM date ${data.file.meta.gameDate ?? '?'} · ${
-          data.fromCache ? 'copy on this device' : 'just downloaded'
-        }`}
+        count={
+          results.length === data.file.rows.length
+            ? results.length.toLocaleString()
+            : `${results.length.toLocaleString()} of ${data.file.rows.length.toLocaleString()}`
+        }
+        info="Attributes are FM's exact values; money in € at FM's rate."
       />
 
       <section className="mb-4 grid gap-2">
@@ -898,9 +901,6 @@ export function World() {
             )}
           >
             <div className="grid gap-3">
-              <p className="text-xs text-muted">
-                Rank the list by a role score, a stat profile (percentiles) or one stat.
-              </p>
               <PickList
                 value={roleId}
                 placeholder="Role"
@@ -912,12 +912,6 @@ export function World() {
                   detail: r.positions.join(', ') || '–',
                 }))}
               />
-              {role && (
-                <p className="text-xs text-muted">
-                  The Position filter is set to {role.positions.join(', ')}: switch positions off
-                  there.
-                </p>
-              )}
               <PickList
                 value={profileId}
                 placeholder="Stat profile"
@@ -982,9 +976,6 @@ export function World() {
                   ))}
                 </select>
               </label>
-              <p className="text-xs text-muted">
-                Stat rankings, stat columns, the minutes filter and the CSV use this season.
-              </p>
             </div>
           </Popover>
           <Popover
@@ -1063,18 +1054,14 @@ export function World() {
 
         <FilterChips filters={filterDefs} />
 
-        <p className="text-xs text-muted">
-          {results.length.toLocaleString()} players
-          {wantStats && statsSeason !== null
-            ? statsLoading
-              ? ' · opening the season stats…'
-              : ` · stats ${seasonText(statsSeason)}${filters.minMinutes ? `, at least ${filters.minMinutes} minutes` : ''}`
-            : ''}
-          {' · '}attributes are FM&apos;s exact values; money in € at FM&apos;s rate.
-          {!women && (data?.file.meta.reader ?? 0) < 26
-            ? ' Import your save again to tell women’s clubs apart.'
-            : ''}
-        </p>
+        {wantStats && statsSeason !== null && statsLoading && (
+          <p className="text-xs text-muted">Opening the season stats…</p>
+        )}
+        {!women && (data?.file.meta.reader ?? 0) < 26 && (
+          <p className="text-xs text-amber-300">
+            Import your save again to tell women’s clubs apart.
+          </p>
+        )}
       </section>
 
       {/* Phones */}

@@ -35,7 +35,7 @@ export function Development() {
     [snapshots, window, byId],
   )
 
-  if (isPending) return <PageHeader title="Development" subtitle="Loading…" />
+  if (isPending) return <PageHeader title="Development" />
   if (error) return <Placeholder>{error.message}</Placeholder>
 
   const improved = rows.filter((r) => r.gain > 0).length
@@ -48,7 +48,7 @@ export function Development() {
     <>
       <PageHeader
         title="Development"
-        subtitle="Attribute changes between imports. Import your squad attributes regularly to track growth."
+        info="Attribute changes between imports. Import your squad attributes regularly to track growth."
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">

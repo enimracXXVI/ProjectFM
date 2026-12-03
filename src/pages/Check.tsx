@@ -1,3 +1,4 @@
+import { InfoTip } from '../components/ChartFrame'
 import { TextInput } from '../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
@@ -31,7 +32,7 @@ export function Check() {
     <>
       <PageHeader
         title="Check in game"
-        subtitle="Things the app could not work out by itself. Look them up in FM and tell the app: it remembers for every future import."
+        info="Things the app could not work out by itself. Look them up in FM and tell the app: it remembers for every future import."
       />
       {checks.total === 0 && (
         <Card className="flex items-center gap-3">
@@ -133,13 +134,6 @@ export function Check() {
           )}
         </Section>
       )}
-
-      <p className="mt-6 text-sm text-muted">
-        How each value is worked out:{' '}
-        <Link to="/explain" className="text-accent underline">
-          How it works
-        </Link>
-      </p>
     </>
   )
 }
@@ -155,8 +149,10 @@ function Section({
 }) {
   return (
     <section className="mb-6">
-      <h2 className="font-semibold">{title}</h2>
-      <p className="mb-2 text-sm text-muted">{hint}</p>
+      <h2 className="mb-2 flex items-center gap-1 font-semibold">
+        {title}
+        <InfoTip text={hint} />
+      </h2>
       <ul className="grid gap-2">{children}</ul>
     </section>
   )
