@@ -504,8 +504,20 @@ function Pic({
           referrerPolicy="no-referrer"
           draggable={false}
           onError={() => setFailed(true)}
-          className={kind === 'flag' ? 'h-4 w-auto' : 'size-6 object-contain'}
+          className={kind === 'flag' ? 'h-3 w-auto rounded-[2px]' : 'size-4 object-contain'}
         />
+      </button>
+    </Tooltip>
+  )
+}
+
+/** A short name with its full name on hover, focus or tap. */
+function Named({ title, children }: { title?: string; children: ReactNode }) {
+  if (!title) return <>{children}</>
+  return (
+    <Tooltip text={title}>
+      <button type="button" className="min-w-0 cursor-help text-left">
+        {children}
       </button>
     </Tooltip>
   )
@@ -530,6 +542,11 @@ const MARK = {
   key: `${KEY_ROW} text-text`,
   preferred: `${PREFERRED_ROW} text-text`,
 }
+
+/** Wide comparison: which blocks go in each column, and their order when stacked. */
+const LEFT = ['Profile', 'Hidden']
+const RIGHT = ['Positions', 'Roles']
+const ORDER = ['Profile', 'Positions', 'Roles', 'Hidden']
 
 /** Rows split at their group headings. */
 function groupsOf(rows: Row[]) {
@@ -582,19 +599,15 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
               key={i}
               className={clsx('border-b border-border/60 px-1 py-0.5', r.mark && MARK[r.mark])}
             >
-              <div className="text-xs text-muted" title={r.title}>
-                {r.label}
+              <div className="text-xs text-muted">
+                <Named title={r.title}>{r.label}</Named>
               </div>
               <div className="grid gap-1 text-center text-sm tabular-nums" style={cols}>
                 {r.cells.map((c, j) => (
-                  <span
-                    key={j}
-                    title={c.title}
-                    className={clsx('truncate', c.className, c.best && 'font-bold')}
-                  >
+                  <span key={j} className={clsx('truncate', c.className, c.best && 'font-bold')}>
                     {/* The marker hangs off the right so the value stays centred */}
                     <span className="relative inline-block">
-                      {c.node ?? c.text}
+                      <Named title={c.title}>{c.node ?? c.text}</Named>
                       {(c.best || c.equal) && (
                         <span className="absolute top-0 left-full">
                           {c.best ? <Best /> : <Equal />}
@@ -612,61 +625,82 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
       {/* Tablet and desktop: one block per group (Profile, Positions, Roles, Hidden), styled like
           the attribute card, flowing into as many columns as fit */}
       <div className="@container hidden h-full rounded-xl border border-border bg-surface p-3 md:block">
-        <div className="gap-x-4 @2xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid">
-          {groupsOf(rows).map((g) => (
-            <section key={g.label} className="grid content-start text-sm">
-              <div
-                className="grid items-end gap-x-2 border-b border-border pb-1 text-xs"
-                style={grid}
-              >
-                <span className="font-semibold tracking-wide text-muted uppercase">{g.label}</span>
-                {series.map((s) => (
-                  <span key={s.player.id} className="flex justify-end" title={s.name}>
-                    <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  </span>
-                ))}
-              </div>
-              {g.rows.map((r, i) => (
-                <div
-                  key={i}
-                  className={clsx(
-                    'grid items-center gap-x-2 border-b border-border/30 py-0.5 pl-1.5',
-                    r.mark === 'key' && KEY_ROW,
-                    r.mark === 'preferred' && PREFERRED_ROW,
-                  )}
-                  style={grid}
-                >
-                  <span
-                    title={r.title}
-                    className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}
+        {/* One column: Profile, Positions, Roles, Hidden. Two: Profile and Hidden on the left,
+            Positions with Roles under them on the right. */}
+        <div className="flex flex-col gap-3 @2xl:grid @2xl:grid-cols-2 @2xl:items-start @2xl:gap-x-4">
+          {[LEFT, RIGHT].map((side, n) => (
+            <div key={n} className="contents @2xl:flex @2xl:flex-col @2xl:gap-3">
+              {groupsOf(rows)
+                .filter(
+                  (g) =>
+                    side.includes(g.label) ||
+                    (n === 0 && !LEFT.includes(g.label) && !RIGHT.includes(g.label)),
+                )
+                .map((g) => (
+                  <section
+                    key={g.label}
+                    style={{ order: ORDER.indexOf(g.label) }}
+                    className="grid content-start text-sm"
                   >
-                    {r.label}
-                  </span>
-                  {r.cells.map((c, j) => (
-                    <span
-                      key={j}
-                      title={c.title}
-                      className={clsx(
-                        'flex items-center justify-end text-right leading-tight break-words tabular-nums',
-                        c.className,
-                        c.best && 'font-semibold',
-                      )}
+                    <div
+                      className="grid items-end gap-x-2 border-b border-border pb-1 text-xs"
+                      style={grid}
                     >
-                      <span className="min-w-0">{c.node ?? c.text}</span>
-                      {/* Same fixed slot as the attribute card, so every value lines up */}
-                      {series.length > 1 && (
-                        <span
-                          className="inline-block w-2.5 shrink-0 text-center text-[10px] font-normal text-muted"
-                          aria-label={c.best ? 'best' : c.equal ? 'all the same' : undefined}
-                        >
-                          {c.best ? '▲' : c.equal ? '=' : ''}
+                      <span className="font-semibold tracking-wide text-muted uppercase">
+                        {g.label}
+                      </span>
+                      {series.map((s) => (
+                        <span key={s.player.id} className="flex justify-end" title={s.name}>
+                          <span
+                            className="size-2 rounded-full"
+                            style={{ backgroundColor: s.color }}
+                          />
                         </span>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </section>
+                      ))}
+                    </div>
+                    {g.rows.map((r, i) => (
+                      <div
+                        key={i}
+                        className={clsx(
+                          'grid items-center gap-x-2 border-b border-border/30 py-0.5 pl-1.5',
+                          r.mark === 'key' && KEY_ROW,
+                          r.mark === 'preferred' && PREFERRED_ROW,
+                        )}
+                        style={grid}
+                      >
+                        <span
+                          className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}
+                        >
+                          <Named title={r.title}>{r.label}</Named>
+                        </span>
+                        {r.cells.map((c, j) => (
+                          <span
+                            key={j}
+                            className={clsx(
+                              'flex items-center justify-end text-right leading-tight break-words tabular-nums',
+                              c.className,
+                              c.best && 'font-semibold',
+                            )}
+                          >
+                            <span className="min-w-0">
+                              <Named title={c.title}>{c.node ?? c.text}</Named>
+                            </span>
+                            {/* Same fixed slot as the attribute card, so every value lines up */}
+                            {series.length > 1 && (
+                              <span
+                                className="inline-block w-2.5 shrink-0 text-center text-[10px] font-normal text-muted"
+                                aria-label={c.best ? 'best' : c.equal ? 'all the same' : undefined}
+                              >
+                                {c.best ? '▲' : c.equal ? '=' : ''}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    ))}
+                  </section>
+                ))}
+            </div>
           ))}
         </div>
       </div>
