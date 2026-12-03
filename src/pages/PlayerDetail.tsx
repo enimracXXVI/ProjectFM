@@ -306,20 +306,14 @@ function ContractAndStats({
     ])
   }
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <InfoCard title="Personal" rows={personal} />
-        <InfoCard title="Contract" rows={contract} />
-      </div>
+    // Personal, contract and stat cards flow into the columns, no gaps under short cards
+    <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
+      <InfoCard title="Personal" rows={personal} />
+      <InfoCard title="Contract" rows={contract} />
       {groups.size > 0 ? (
-        <>
-          <h2 className="text-sm font-semibold">Stats{season ? ` · ${season}` : ''}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[...groups].map(([g, rows]) => (
-              <InfoCard key={g} title={g} rows={rows} />
-            ))}
-          </div>
-        </>
+        [...groups].map(([g, rows]) => (
+          <InfoCard key={g} title={season ? `${g} · ${season}` : g} rows={rows} />
+        ))
       ) : (
         <p className="text-sm text-muted">No stats yet: import a save or a stats view.</p>
       )}

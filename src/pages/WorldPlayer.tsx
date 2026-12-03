@@ -196,7 +196,7 @@ export function WorldPlayer() {
       {tab === 'profile' && <ProfileTab data={profile} />}
 
       {tab === 'contract' && (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
           <InfoCard
             title="Personal"
             rows={[

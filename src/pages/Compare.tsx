@@ -235,12 +235,25 @@ export function Compare() {
               <span>▲ best · = all the same</span>
             </p>
           )}
-          <div className="rounded-xl border border-border bg-surface p-3">
-            <AttributeGrid
-              players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
-              goalkeepers={kind === 'goalkeepers'}
-              role={role}
-            />
+          {/* Attributes and the profile / positions / roles / hidden blocks */}
+          <div
+            className={clsx(
+              'grid items-stretch gap-4',
+              // Side by side when every value fits; with four players the attributes take the
+              // full width (full names) and the other blocks go below in columns
+              series.length <= 3 && 'min-[1760px]:grid-cols-[44rem_minmax(0,1fr)]',
+            )}
+          >
+            <div className="min-w-0 rounded-xl border border-border bg-surface p-3">
+              <AttributeGrid
+                players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
+                goalkeepers={kind === 'goalkeepers'}
+                role={role}
+              />
+            </div>
+            <div className="min-w-0">
+              <CompareRows rows={rows} series={series} />
+            </div>
           </div>
           <div className="mt-4 grid items-stretch gap-4 lg:grid-cols-3">
             <Radar
@@ -262,9 +275,6 @@ export function Compare() {
               }))}
             />
             {pizza.chart}
-          </div>
-          <div className="mt-4">
-            <CompareRows rows={rows} series={series} />
           </div>
         </>
       )}
@@ -454,9 +464,23 @@ const MARK = {
   preferred: `${PREFERRED_ROW} text-text`,
 }
 
+/** Rows split at their group headings. */
+function groupsOf(rows: Row[]) {
+  const out: { label: string; rows: Extract<Row, { type: 'row' }>[] }[] = []
+  for (const r of rows) {
+    if (r.type === 'group') out.push({ label: r.label, rows: [] })
+    else if (out.length) out[out.length - 1].rows.push(r)
+    else out.push({ label: '', rows: [r] })
+  }
+  return out.filter((g) => g.rows.length)
+}
+
 /** Phones: names stay on top, every row shows all players side by side. Wider: a table. */
-function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
+export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
   const cols = { gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }
+  const grid = {
+    gridTemplateColumns: `minmax(6rem, 1fr) repeat(${series.length}, minmax(0, 1fr))`,
+  }
   return (
     <>
       {/* Phone */}
@@ -506,64 +530,41 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
         )}
       </div>
 
-      {/* Tablet and desktop */}
-      <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
-        <table className="w-full text-sm leading-tight">
-          <thead className="bg-surface-2 text-left text-xs text-muted">
-            <tr>
-              <th className="sticky left-0 z-[1] bg-surface-2 px-3 py-1.5 shadow-[inset_-1px_0_0_var(--color-border)]" />
-              {series.map((s) => (
-                <th key={s.player.id} className="min-w-32 px-3 py-1.5 font-semibold text-text">
-                  <span className="inline-flex items-center gap-2">
-                    <span
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: s.color }}
-                    />
-                    {s.name}
+      {/* Tablet and desktop: one block per group (Profile, Positions, Roles, Hidden), styled like
+          the attribute card, flowing into as many columns as fit */}
+      <div className="@container hidden h-full rounded-xl border border-border bg-surface p-3 md:block">
+        <div className="gap-x-4 @2xl:columns-2 [&>*]:mb-3 [&>*]:break-inside-avoid">
+          {groupsOf(rows).map((g) => (
+            <section key={g.label} className="grid content-start text-sm">
+              <div
+                className="grid items-end gap-x-2 border-b border-border pb-1 text-xs"
+                style={grid}
+              >
+                <span className="font-semibold tracking-wide text-muted uppercase">{g.label}</span>
+                {series.map((s) => (
+                  <span key={s.player.id} className="flex justify-end" title={s.name}>
+                    <span className="size-2 rounded-full" style={{ backgroundColor: s.color }} />
                   </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="bg-surface tabular-nums">
-            {rows.map((r, i) =>
-              r.type === 'group' ? (
-                <tr key={i} className="border-t border-border bg-surface-2/50">
-                  <th
-                    colSpan={series.length + 1}
-                    className="px-3 py-1 text-left text-xs font-semibold tracking-wide text-muted uppercase"
-                  >
-                    {/* Only the text sticks, so the heading stays put when scrolling sideways */}
-                    <span className="sticky left-3">{r.label}</span>
-                  </th>
-                </tr>
-              ) : (
-                <tr
+                ))}
+              </div>
+              {g.rows.map((r, i) => (
+                <div
                   key={i}
                   className={clsx(
-                    'border-t border-border',
-                    r.type === 'row' &&
-                      r.mark === 'key' &&
-                      'bg-[color-mix(in_srgb,var(--role-key)_10%,transparent)]',
-                    r.type === 'row' &&
-                      r.mark === 'preferred' &&
-                      'bg-[color-mix(in_srgb,var(--role-pref)_7%,transparent)]',
+                    'grid items-center gap-x-2 border-b border-border/30 py-0.5 pl-1.5',
+                    r.mark === 'key' && KEY_ROW,
+                    r.mark === 'preferred' && PREFERRED_ROW,
                   )}
+                  style={grid}
                 >
-                  <th
-                    scope="row"
-                    className={clsx(
-                      'sticky left-0 z-[1] bg-surface px-3 py-0.5 text-left font-normal whitespace-nowrap text-muted shadow-[inset_-1px_0_0_var(--color-border)]',
-                      r.mark && MARK_LABEL[r.mark],
-                    )}
-                  >
+                  <span className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}>
                     {r.label}
-                  </th>
+                  </span>
                   {r.cells.map((c, j) => (
-                    <td
+                    <span
                       key={j}
                       className={clsx(
-                        'px-3 py-0.5 whitespace-nowrap',
+                        'text-right leading-tight break-words tabular-nums',
                         c.className,
                         c.best && 'font-semibold',
                       )}
@@ -571,13 +572,13 @@ function CompareRows({ rows, series }: { rows: Row[]; series: Series[] }) {
                       {c.text}
                       {c.best && <Best />}
                       {c.equal && <Equal />}
-                    </td>
+                    </span>
                   ))}
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
       </div>
     </>
   )

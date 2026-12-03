@@ -192,23 +192,24 @@ export function SeasonStatsPanel({
               </a>
             ))}
           </nav>
-          {pizza && pizzaProfile && (
-            <div className="max-w-xl">
-              <PizzaChart
-                action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
-                slices={pizzaSlices(pizzaProfile)}
-                series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
-                colors={config.pizza.colors}
-                note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
-              />
-            </div>
-          )}
-          {profiles.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {profiles.map(({ p, score }) => (
+          {/* Pizza first, then the profile and stat cards fill the columns beside and below it */}
+          <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
+            {pizza && pizzaProfile && (
+              <div>
+                <PizzaChart
+                  action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
+                  slices={pizzaSlices(pizzaProfile)}
+                  series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
+                  colors={config.pizza.colors}
+                  note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
+                />
+              </div>
+            )}
+            {profiles.length > 0 &&
+              profiles.map(({ p, score }) => (
                 <section
                   key={p.id}
-                  className="min-w-0 self-start rounded-xl border border-border bg-surface p-4"
+                  className="min-w-0 rounded-xl border border-border bg-surface p-4"
                 >
                   <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
                     <span className="truncate">
@@ -254,14 +255,11 @@ export function SeasonStatsPanel({
                   )}
                 </section>
               ))}
-            </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {groups.map((g) => (
               <section
                 key={g.name}
                 id={`stats-${slug(g.name)}`}
-                className="min-w-0 scroll-mt-24 self-start rounded-xl border border-border bg-surface p-4"
+                className="min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4"
               >
                 <table className="w-full text-sm tabular-nums">
                   <thead>

@@ -501,7 +501,7 @@ function Cup({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) 
         ]}
       />
       {tab === 'rounds' && (
-        <div className="grid gap-4">
+        <div className="columns-1 gap-4 xl:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
           {rounds.map((r) => {
             const mineFirst = [...r.ties].sort(
               (a, b) =>

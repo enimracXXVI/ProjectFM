@@ -31,6 +31,10 @@ export function AttributeGrid({
   const config = useConfig()
   const [roleOnly, setRoleOnly] = useState(false)
   const many = players.length > 1
+  // Full names on one column, or wherever they fit beside the values (two players need less room)
+  const fullAt =
+    players.length <= 2 ? 'hidden @max-lg:inline @2xl:inline' : 'hidden @max-lg:inline @4xl:inline'
+  const shortAt = players.length <= 2 ? '@max-lg:hidden @2xl:hidden' : '@max-lg:hidden @4xl:hidden'
   const key = new Set(role?.key ?? [])
   const pref = new Set(role?.preferred ?? [])
   const columns = config.layout[goalkeepers ? 'goalkeepers' : 'outfield']
@@ -64,7 +68,7 @@ export function AttributeGrid({
     }))
   }
   return (
-    <div className="grid gap-3">
+    <div className="@container grid gap-3">
       {role && (
         <label className="flex min-h-9 items-center gap-2 text-sm text-muted">
           <input
@@ -75,7 +79,7 @@ export function AttributeGrid({
           Only {roleShort(role)} key and preferred attributes
         </label>
       )}
-      <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-x-4 gap-y-3 @lg:grid-cols-2 @2xl:grid-cols-3">
         {columns.map((col, ci) => (
           <div key={ci} className="grid content-start gap-3">
             {col.map((sec) => (
@@ -107,9 +111,9 @@ export function AttributeGrid({
                     style={grid}
                   >
                     <span className="truncate" title={attributeLabel(config, a)}>
-                      {/* Full names when one player fits, short ones beside others */}
-                      <span className={clsx(many && 'sm:hidden')}>{attributeLabel(config, a)}</span>
-                      {many && <span className="hidden sm:inline">{abbr(a)}</span>}
+                      {/* Full names when they fit beside every player's value, short ones otherwise */}
+                      <span className={clsx(many && fullAt)}>{attributeLabel(config, a)}</span>
+                      {many && <span className={shortAt}>{abbr(a)}</span>}
                     </span>
                     {cell(a).map((v, k) => (
                       <span
