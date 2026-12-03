@@ -1,3 +1,4 @@
+import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { useMemo } from 'react'
@@ -174,23 +175,47 @@ export function SeasonStatsPanel({
               the pizzas.
             </p>
           )}
-          {/* Jump to a box */}
-          <nav className="flex flex-wrap gap-1.5" aria-label="Stat boxes">
-            {groups.map((g) => (
+          {/* Jump to a card: profiles (violet) then full stats (sky), like the cards */}
+          <nav className="flex flex-wrap items-center gap-1.5" aria-label="Stat cards">
+            {[
+              ...profiles.map(({ p }) => ({
+                id: `stats-profile-${p.id}`,
+                label: p.name,
+                type: 'profile' as const,
+              })),
+              ...groups.map((g) => ({
+                id: `stats-${slug(g.name)}`,
+                label: g.name,
+                type: 'full' as const,
+              })),
+            ].map((c) => (
               <a
-                key={g.name}
-                href={`#stats-${slug(g.name)}`}
+                key={c.id}
+                href={`#${c.id}`}
                 onClick={(e) => {
                   e.preventDefault()
-                  document
-                    .getElementById(`stats-${slug(g.name)}`)
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  jumpTo(c.id, c.type)
                 }}
-                className="min-h-8 rounded-full border border-border px-3 py-1 text-xs text-muted hover:text-text"
+                className={clsx(
+                  'min-h-8 rounded-full border px-3 py-1 text-xs hover:text-text',
+                  CARD_TYPE[c.type].chip,
+                )}
               >
-                {g.name}
+                {c.label}
               </a>
             ))}
+            <InfoTip
+              label="About the stat cards"
+              text={
+                <>
+                  <span className="font-semibold text-violet-300">Violet</span>: profile cards, his
+                  percentiles against players of that position or role (Settings › Stat profiles).
+                  <br />
+                  <span className="font-semibold text-sky-300">Blue</span>: full stats, his totals
+                  and per 90.
+                </>
+              }
+            />
           </nav>
           {/* Pizza first, then the profile and stat cards fill the columns beside and below it */}
           <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
@@ -209,7 +234,11 @@ export function SeasonStatsPanel({
               profiles.map(({ p, score }) => (
                 <section
                   key={p.id}
-                  className="min-w-0 rounded-xl border border-border bg-surface p-4"
+                  id={`stats-profile-${p.id}`}
+                  className={clsx(
+                    'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
+                    CARD_TYPE.profile.card,
+                  )}
                 >
                   <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
                     <span className="truncate">
@@ -259,7 +288,10 @@ export function SeasonStatsPanel({
               <section
                 key={g.name}
                 id={`stats-${slug(g.name)}`}
-                className="min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4"
+                className={clsx(
+                  'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
+                  CARD_TYPE.full.card,
+                )}
               >
                 <table className="w-full text-sm tabular-nums">
                   <thead>
@@ -285,5 +317,37 @@ export function SeasonStatsPanel({
         </>
       )}
     </div>
+  )
+}
+
+/** The two kinds of stat card: profile percentiles and full stats, each with its colour. */
+const CARD_TYPE = {
+  profile: {
+    chip: 'border-violet-400/50 text-violet-300',
+    card: 'border-t-2 border-t-violet-400/70',
+    flash: 'rgb(167 139 250 / 0.9)',
+  },
+  full: {
+    chip: 'border-sky-400/50 text-sky-300',
+    card: 'border-t-2 border-t-sky-400/70',
+    flash: 'rgb(56 189 248 / 0.9)',
+  },
+}
+
+/** Scrolls to a card and flashes its outline, so it is clear which one was picked. */
+function jumpTo(id: string, type: keyof typeof CARD_TYPE) {
+  const el = document.getElementById(id)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  const glow = CARD_TYPE[type].flash
+  el.animate(
+    [
+      { boxShadow: `0 0 0 0 ${glow}` },
+      { boxShadow: `0 0 0 4px ${glow}`, offset: 0.15 },
+      { boxShadow: `0 0 0 0 ${glow}`, offset: 0.4 },
+      { boxShadow: `0 0 0 4px ${glow}`, offset: 0.55 },
+      { boxShadow: '0 0 0 0 transparent' },
+    ],
+    { duration: 1400, easing: 'ease-out' },
   )
 }
