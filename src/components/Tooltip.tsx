@@ -118,3 +118,15 @@ export function Tooltip({
     </span>
   )
 }
+
+/** A short name (or a value) with its full name on hover, keyboard focus or tap. */
+export function TipText({ title, children }: { title?: string; children: ReactNode }) {
+  if (!title) return <>{children}</>
+  return (
+    <Tooltip text={title}>
+      <button type="button" className="min-w-0 cursor-help text-left">
+        {children}
+      </button>
+    </Tooltip>
+  )
+}

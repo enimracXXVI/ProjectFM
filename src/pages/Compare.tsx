@@ -8,8 +8,9 @@ import {
   PREFERRED_SWATCH,
 } from '../lib/roleMarks'
 import { X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
-import { Tooltip } from '../components/Tooltip'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { TipText, Tooltip } from '../components/Tooltip'
+import { InfoTip } from '../components/ChartFrame'
 import { nationId, pictureUrl, type PictureKind } from '../lib/pictures'
 import { ATTRIBUTE_INFO } from '../data/attributeInfo'
 import { TEXT, useUrlState } from '../lib/urlState'
@@ -49,7 +50,7 @@ import { useConfig } from '../lib/config'
 import { allRoleFits, roleScore } from '../lib/roleFit'
 import { SERIES_COLORS } from '../lib/seriesColors'
 import { byLastName } from '../lib/names'
-import { footText } from '../lib/profile'
+import { footLevel, footText } from '../lib/profile'
 import { eur, eurWagePerYear } from '../lib/money'
 
 const MAX_PLAYERS = 5
@@ -225,19 +226,27 @@ export function Compare() {
                 {pizza.controls}
               </span>
             )}
+            <InfoTip
+              label="How to read the comparison"
+              text={
+                <span className="grid gap-1">
+                  {role && (
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      Attributes for {role.name}:
+                      <span className="inline-flex items-center gap-1">
+                        <span className={clsx('size-2.5 rounded-sm', KEY_SWATCH)} /> Key
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className={clsx('size-2.5 rounded-sm', PREFERRED_SWATCH)} /> Preferred
+                      </span>
+                    </span>
+                  )}
+                  <span>▲ best · = all the same</span>
+                  <span>Wages are per year. Hover or tap a short name for the full one.</span>
+                </span>
+              }
+            />
           </div>
-          {role && (
-            <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-              Attributes for {role.name}:
-              <span className="inline-flex items-center gap-1">
-                <span className={clsx('size-2.5 rounded-sm', KEY_SWATCH)} /> Key
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className={clsx('size-2.5 rounded-sm', PREFERRED_SWATCH)} /> Preferred
-              </span>
-              <span>▲ best · = all the same</span>
-            </p>
-          )}
           {/* Attributes and the profile / positions / roles / hidden blocks */}
           <div
             className={clsx(
@@ -293,13 +302,15 @@ type Cell = {
   className?: string
   best?: boolean
   equal?: boolean
+  /** Words: the font shrinks so a long word fits instead of breaking. */
+  fit?: boolean
 }
 type Row =
   | { type: 'group'; label: string }
   | { type: 'row'; label: string; title?: string; cells: Cell[]; mark?: 'key' | 'preferred' }
 
 const textCells = (values: (string | null | undefined)[]): Cell[] =>
-  values.map((v) => ({ text: v ?? '–' }))
+  values.map((v) => ({ text: v ?? '–', fit: true }))
 
 /** Number cells; the best value is marked. `color` colours each value. */
 function numCells(
@@ -370,13 +381,21 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
       { best: 'none' },
     ),
   )
+  // Both feet on one row as numbers (left/right); the words on hover
   row(
-    'Left foot',
-    textCells(players.map((p) => footText(p.left_foot, config.footWords, config.footMins))),
-  )
-  row(
-    'Right foot',
-    textCells(players.map((p) => footText(p.right_foot, config.footWords, config.footMins))),
+    'L/R foot',
+    players.map((p) => {
+      const feet = [p.left_foot, p.right_foot].map((f) =>
+        footLevel(f, config.footWords, config.footMins),
+      )
+      const short = feet.map((f) => (f ? (f.value ?? f.word) : '–'))
+      const long = [p.left_foot, p.right_foot].map(
+        (f) => footText(f, config.footWords, config.footMins) ?? '–',
+      )
+      return { text: short.join('/'), title: `Left: ${long[0]} · Right: ${long[1]}` }
+    }),
+    undefined,
+    'Left foot / right foot',
   )
   row('Personality', textCells(players.map((p) => p.personality)))
   for (const [label, key] of [
@@ -384,7 +403,8 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
     ['Transfer value', 'Transfer Value'],
     ['Contract expires', 'Expires'],
   ])
-    if (players.some((p) => p.extra[key])) row(label, textCells(players.map((p) => p.extra[key])))
+    if (players.some((p) => p.extra[key]))
+      row(label, textCells(players.map((p) => shortMoneyOrDate(p.extra[key]))))
 
   const ratings = players.map((p) => parsePositionRatings(p.extra['Reader positions']))
   const positions = POSITION_ORDER.filter((pos) => ratings.some((r) => (r[pos] ?? 0) >= 10))
@@ -511,17 +531,6 @@ function Pic({
 }
 
 /** A short name with its full name on hover, focus or tap. */
-function Named({ title, children }: { title?: string; children: ReactNode }) {
-  if (!title) return <>{children}</>
-  return (
-    <Tooltip text={title}>
-      <button type="button" className="min-w-0 cursor-help text-left">
-        {children}
-      </button>
-    </Tooltip>
-  )
-}
-
 const Best = () => (
   <span className="ml-1 text-xs text-muted" aria-label="best">
     ▲
@@ -599,14 +608,14 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
               className={clsx('border-b border-border/60 px-1 py-0.5', r.mark && MARK[r.mark])}
             >
               <div className="text-xs text-muted">
-                <Named title={r.title}>{r.label}</Named>
+                <TipText title={r.title}>{r.label}</TipText>
               </div>
               <div className="grid gap-1 text-center text-sm tabular-nums" style={cols}>
                 {r.cells.map((c, j) => (
                   <span key={j} className={clsx('truncate', c.className, c.best && 'font-bold')}>
                     {/* The marker hangs off the right so the value stays centred */}
                     <span className="relative inline-block">
-                      <Named title={c.title}>{c.node ?? c.text}</Named>
+                      <TipText title={c.title}>{c.node ?? c.text}</TipText>
                       {(c.best || c.equal) && (
                         <span className="absolute top-0 left-full">
                           {c.best ? <Best /> : <Equal />}
@@ -670,19 +679,21 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
                         <span
                           className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}
                         >
-                          <Named title={r.title}>{r.label}</Named>
+                          <TipText title={r.title}>{r.label}</TipText>
                         </span>
                         {r.cells.map((c, j) => (
                           <span
                             key={j}
                             className={clsx(
-                              'flex items-center justify-end text-right leading-tight break-words tabular-nums',
+                              'flex min-w-0 items-center justify-end text-right leading-tight tabular-nums',
                               c.className,
                               c.best && 'font-semibold',
                             )}
                           >
-                            <span className="min-w-0">
-                              <Named title={c.title}>{c.node ?? c.text}</Named>
+                            <span data-fit-cell className="min-w-0">
+                              <TipText title={c.title}>
+                                {c.fit && !c.node ? <FitText text={c.text} /> : (c.node ?? c.text)}
+                              </TipText>
                             </span>
                             {/* Same fixed slot as the attribute card, so every value lines up */}
                             {series.length > 1 && (
@@ -863,4 +874,42 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
       />
     ),
   }
+}
+
+/** Wage without "p/a" (the (i) says wages are per year) and dates as dd/mm/yy. */
+function shortMoneyOrDate(v: string | undefined): string | undefined {
+  if (!v) return v
+  const date = v.match(/^(\d{1,2})\/(\d{1,2})\/\d{2}(\d{2})$/)
+  if (date) return `${date[1].padStart(2, '0')}/${date[2].padStart(2, '0')}/${date[3]}`
+  return v.replace(/\s*p\/a$/, '')
+}
+
+/**
+ * Text that wraps only between words; when one word is still wider than its cell, the font
+ * shrinks (down to 70%) until it fits, instead of breaking the word or cutting it with "…".
+ */
+function FitText({ text }: { text: string }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const span = ref.current
+    const cell = span?.closest('[data-fit-cell]') as HTMLElement | null
+    if (!span || !cell) return
+    const fit = () => {
+      let s = 1
+      span.style.fontSize = '1em'
+      while (s > 0.7 && span.scrollWidth > cell.clientWidth + 0.5) {
+        s -= 0.05
+        span.style.fontSize = `${s}em`
+      }
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(cell)
+    return () => ro.disconnect()
+  }, [text])
+  return (
+    <span ref={ref} className="inline-block max-w-full [overflow-wrap:normal] break-keep">
+      {text}
+    </span>
+  )
 }

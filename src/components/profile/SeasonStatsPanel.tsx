@@ -1,3 +1,4 @@
+import { Masonry } from '../Masonry'
 import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
 import { TEXT, useUrlState } from '../../lib/urlState'
@@ -217,8 +218,8 @@ export function SeasonStatsPanel({
               }
             />
           </nav>
-          {/* Pizza first, then the profile and stat cards fill the columns beside and below it */}
-          <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
+          {/* Pizza first, then the profile cards, then the full stats, left to right */}
+          <Masonry>
             {pizza && pizzaProfile && (
               <div>
                 <PizzaChart
@@ -313,7 +314,7 @@ export function SeasonStatsPanel({
                 </table>
               </section>
             ))}
-          </div>
+          </Masonry>
         </>
       )}
     </div>

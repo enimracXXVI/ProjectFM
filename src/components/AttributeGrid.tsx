@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { TipText } from './Tooltip'
 import { useState } from 'react'
 import { ATTRIBUTE_INFO } from '../data/attributeInfo'
 import { attributeLabel } from '../data/config'
@@ -116,7 +117,11 @@ export function AttributeGrid({
                     <span className="truncate" title={attributeLabel(config, a)}>
                       {/* Full names when they fit beside every player's value, short ones otherwise */}
                       <span className={clsx(many && fullAt)}>{attributeLabel(config, a)}</span>
-                      {many && <span className={shortAt}>{abbr(a)}</span>}
+                      {many && (
+                        <span className={shortAt}>
+                          <TipText title={attributeLabel(config, a)}>{abbr(a)}</TipText>
+                        </span>
+                      )}
                     </span>
                     {cell(a).map((v, k) => (
                       <span
