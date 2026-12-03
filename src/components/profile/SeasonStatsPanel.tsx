@@ -218,8 +218,13 @@ export function SeasonStatsPanel({
               }
             />
           </nav>
-          {/* Pizza first, then the profile cards, then the full stats, left to right */}
-          <Masonry>
+          {/* Row 1: the pizza, centred beside the profile cards (as many columns as fit) */}
+          <div
+            className={clsx(
+              'grid items-center gap-4',
+              pizza && profiles.length > 0 && 'lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]',
+            )}
+          >
             {pizza && pizzaProfile && (
               <div>
                 <PizzaChart
@@ -231,60 +236,71 @@ export function SeasonStatsPanel({
                 />
               </div>
             )}
-            {profiles.length > 0 &&
-              profiles.map(({ p, score }) => (
-                <section
-                  key={p.id}
-                  id={`stats-profile-${p.id}`}
-                  className={clsx(
-                    'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
-                    CARD_TYPE.profile.card,
-                  )}
-                >
-                  <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                    <span className="truncate">
-                      {p.kind === 'position' ? 'Position' : 'Role'} · {p.name}
-                    </span>
-                    {score && (
-                      <span className={clsx('text-base', scoreTextColor(score.score))}>
-                        {score.score}
-                      </span>
-                    )}
-                  </h2>
-                  {!score ? (
-                    <p className="text-sm text-muted">
-                      Fewer than {minMinutes} minutes: not compared yet.
-                    </p>
-                  ) : (
-                    <table className="w-full text-sm tabular-nums">
-                      <tbody>
-                        {score.parts.map((x) => (
-                          <tr key={x.key} className="border-t border-border/40">
-                            <td className="py-1.5 pr-2 text-muted">{metricLabel(x.key)}</td>
-                            <td className="py-1.5 text-right">{formatMetric(x.key, x.value)}</td>
-                            <td className="w-24 py-1.5 pl-2">
-                              {x.pct !== null && (
-                                <span className="flex items-center gap-1.5">
-                                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                                    <span
-                                      className={clsx(
-                                        'block h-full rounded-full',
-                                        scoreColor(x.pct),
-                                      )}
-                                      style={{ width: `${x.pct}%` }}
-                                    />
-                                  </span>
-                                  <span className="w-6 text-right text-xs text-muted">{x.pct}</span>
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </section>
-              ))}
+            {profiles.length > 0 && (
+              <Masonry minWidth={300} max={3}>
+                {profiles.length > 0 &&
+                  profiles.map(({ p, score }) => (
+                    <section
+                      key={p.id}
+                      id={`stats-profile-${p.id}`}
+                      className={clsx(
+                        'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
+                        CARD_TYPE.profile.card,
+                      )}
+                    >
+                      <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                        <span className="truncate">
+                          {p.kind === 'position' ? 'Position' : 'Role'} · {p.name}
+                        </span>
+                        {score && (
+                          <span className={clsx('text-base', scoreTextColor(score.score))}>
+                            {score.score}
+                          </span>
+                        )}
+                      </h2>
+                      {!score ? (
+                        <p className="text-sm text-muted">
+                          Fewer than {minMinutes} minutes: not compared yet.
+                        </p>
+                      ) : (
+                        <table className="w-full text-sm tabular-nums">
+                          <tbody>
+                            {score.parts.map((x) => (
+                              <tr key={x.key} className="border-t border-border/40">
+                                <td className="py-1.5 pr-2 text-muted">{metricLabel(x.key)}</td>
+                                <td className="py-1.5 text-right">
+                                  {formatMetric(x.key, x.value)}
+                                </td>
+                                <td className="w-24 py-1.5 pl-2">
+                                  {x.pct !== null && (
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                                        <span
+                                          className={clsx(
+                                            'block h-full rounded-full',
+                                            scoreColor(x.pct),
+                                          )}
+                                          style={{ width: `${x.pct}%` }}
+                                        />
+                                      </span>
+                                      <span className="w-6 text-right text-xs text-muted">
+                                        {x.pct}
+                                      </span>
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </section>
+                  ))}
+              </Masonry>
+            )}
+          </div>
+          {/* Row 2: the full stats, left to right */}
+          <Masonry>
             {groups.map((g) => (
               <section
                 key={g.name}
