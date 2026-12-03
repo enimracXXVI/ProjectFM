@@ -242,9 +242,8 @@ export function Compare() {
           <div
             className={clsx(
               'grid items-stretch gap-4',
-              // Side by side when every value fits; with four players the attributes take the
-              // full width (full names) and the other blocks go below in columns
-              series.length <= 3 && 'min-[1760px]:grid-cols-[44rem_minmax(0,1fr)]',
+              // Side by side on wide screens, whatever the number of players
+              'min-[1760px]:grid-cols-[44rem_minmax(0,1fr)]',
             )}
           >
             <div className="min-w-0 rounded-xl border border-border bg-surface p-3">
@@ -544,8 +543,8 @@ const MARK = {
 }
 
 /** Wide comparison: which blocks go in each column, and their order when stacked. */
-const LEFT = ['Profile', 'Hidden']
-const RIGHT = ['Positions', 'Roles']
+const LEFT = ['Profile', 'Positions', 'Roles']
+const RIGHT = ['Hidden']
 const ORDER = ['Profile', 'Positions', 'Roles', 'Hidden']
 
 /** Rows split at their group headings. */
@@ -625,8 +624,8 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
       {/* Tablet and desktop: one block per group (Profile, Positions, Roles, Hidden), styled like
           the attribute card, flowing into as many columns as fit */}
       <div className="@container hidden h-full rounded-xl border border-border bg-surface p-3 md:block">
-        {/* One column: Profile, Positions, Roles, Hidden. Two: Profile and Hidden on the left,
-            Positions with Roles under them on the right. */}
+        {/* One column: Profile, Positions, Roles, Hidden. Two: Profile, Positions and Roles on the
+            left, Hidden on its own on the right. */}
         <div className="flex flex-col gap-3 @2xl:grid @2xl:grid-cols-2 @2xl:items-start @2xl:gap-x-4">
           {[LEFT, RIGHT].map((side, n) => (
             <div key={n} className="contents @2xl:flex @2xl:flex-col @2xl:gap-3">

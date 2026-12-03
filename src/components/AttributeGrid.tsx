@@ -52,7 +52,9 @@ export function AttributeGrid({
         .filter((x) => x.attributes.length),
     )
     .filter((col) => col.length)
-  const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${players.length}, 2.6rem)` }
+  // Narrower values with four or more players, so the card still fits beside the other blocks
+  const valueWidth = players.length >= 5 ? '1.75rem' : players.length === 4 ? '2rem' : '2.6rem'
+  const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${players.length}, ${valueWidth})` }
   const abbr = (a: string) =>
     config.attributes[a]?.abbr || ATTRIBUTE_INFO[a]?.abbr || attributeLabel(config, a).slice(0, 3)
   const cell = (a: string) => {
