@@ -57,7 +57,7 @@ export function GlobalSearch() {
   }
 
   return (
-    <div ref={box} className="relative ml-auto hidden flex-1 md:block md:max-w-sm">
+    <div ref={box} className="relative ml-auto hidden min-w-32 flex-1 md:block md:max-w-sm">
       <Search
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
         aria-hidden

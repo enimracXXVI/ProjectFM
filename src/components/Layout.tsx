@@ -1,35 +1,35 @@
 import { clsx } from 'clsx'
 import { applyRoleColors } from '../lib/roleMarks'
-import { ArrowUp, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ArrowUp } from 'lucide-react'
+import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useConfig } from '../lib/config'
-import { useChecks } from '../lib/useChecks'
-import { navItems, sections } from './nav'
+import { sections } from './nav'
 import { TopBar } from './TopBar'
-import { Logo } from './Logo'
-
-const COLLAPSED_KEY = 'projectfm.sidebarCollapsed'
-
-function readCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
 
 export function Layout() {
-  const [collapsed, setCollapsed] = useState(readCollapsed)
   // The page scrolls inside <main>: a new page (not a filter change) starts at the top
   const mainRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0
   }, [pathname])
-  // "Back to top" once the page has been scrolled a screen down
-  const [scrolled, setScrolled] = useState(false)
-  const checks = useChecks()
+  // "Back to top": only while scrolling up, a screen or more down; it fades out after 2 s
+  // without scrolling, so it never sits over what is being read.
+  const [showTop, setShowTop] = useState(false)
+  const lastTop = useRef(0)
+  const hideTimer = useRef<number | undefined>(undefined)
+  const onScroll = (e: UIEvent<HTMLElement>) => {
+    const top = e.currentTarget.scrollTop
+    const up = top < lastTop.current
+    lastTop.current = top
+    window.clearTimeout(hideTimer.current)
+    if (up && top > 400) {
+      setShowTop(true)
+      hideTimer.current = window.setTimeout(() => setShowTop(false), 2000)
+    } else setShowTop(false)
+  }
+  useEffect(() => () => window.clearTimeout(hideTimer.current), [])
   const { mobileBar, roleColors } = useConfig()
   // Role highlight colours (Settings > Colours)
   useEffect(() => applyRoleColors(roleColors), [roleColors])
@@ -37,125 +37,54 @@ export function Layout() {
     .map((to) => sections.find((n) => n.to === to))
     .filter((n): n is (typeof sections)[number] => !!n)
 
-  const toggle = () =>
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1')
-      } catch {
-        // ignore
-      }
-      return !c
-    })
-
-  // Desktop shortcut: "[" toggles the sidebar
+  // Home jumps to the top of the page (the top bar's logo does the same)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (e.key === '[' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) toggle()
+      if (e.key !== 'Home' || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
+      if (t.isContentEditable) return
+      e.preventDefault()
+      mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
-
   return (
     <div className="flex h-full">
-      {/* Desktop / tablet sidebar */}
-      <aside
-        className={clsx(
-          'hidden shrink-0 flex-col border-r border-border bg-surface transition-[width] duration-200 md:flex',
-          collapsed ? 'w-16' : 'w-60',
-        )}
-      >
-        <div
-          className={clsx(
-            'flex h-16 items-center pt-safe text-lg font-bold tracking-tight',
-            collapsed ? 'justify-center' : 'px-5',
-          )}
-        >
-          {collapsed ? (
-            <Logo className="h-8 w-auto" />
-          ) : (
-            <Logo wide className="h-auto max-h-10 w-full object-contain object-left" />
-          )}
-        </div>
-        <nav
-          aria-label="Main"
-          className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2"
-        >
-          {navItems.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              title={collapsed ? label : undefined}
-              aria-label={collapsed ? label : undefined}
-              className={({ isActive }) =>
-                clsx(
-                  'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
-                  collapsed && 'justify-center',
-                  isActive
-                    ? 'bg-accent/15 text-accent'
-                    : 'text-muted hover:bg-surface-2 hover:text-text',
-                )
-              }
-            >
-              <span className="relative">
-                <Icon className="size-5 shrink-0" aria-hidden />
-                {to === '/settings' && checks.total > 0 && collapsed && (
-                  <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-amber-400" />
-                )}
-              </span>
-              {!collapsed && label}
-              {!collapsed && to === '/settings' && checks.total > 0 && (
-                <span
-                  className="ml-auto rounded-full bg-amber-400 px-2 text-xs font-bold text-black"
-                  aria-label={`${checks.total} to check`}
-                >
-                  {checks.total}
-                </span>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!collapsed}
-          title={`${collapsed ? 'Expand' : 'Collapse'} sidebar ( [ )`}
-          className={clsx(
-            'm-3 flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text',
-            collapsed && 'justify-center',
-          )}
-        >
-          <ToggleIcon className="size-5 shrink-0" aria-hidden />
-          {!collapsed && 'Collapse'}
-        </button>
-      </aside>
-
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
+        <TopBar onTop={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
         {/* Never wider than the screen; a new page starts at the top */}
         <main
           ref={mainRef}
-          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 400)}
+          onScroll={onScroll}
           className="flex-1 overflow-x-clip overflow-y-auto px-4 py-4 pb-24 md:px-8 md:py-6 md:pb-8"
         >
           <Outlet />
         </main>
-        {scrolled && (
-          <button
-            type="button"
-            aria-label="Back to top"
-            title="Back to top"
-            onClick={() => mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="fixed right-4 bottom-20 z-30 grid size-12 place-items-center rounded-full border border-border bg-surface/95 text-text shadow-lg backdrop-blur hover:border-accent hover:text-accent md:right-8 md:bottom-8"
-          >
-            <ArrowUp className="size-5" aria-hidden />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label="Back to top"
+          title="Back to top"
+          tabIndex={showTop ? 0 : -1}
+          // Stays while the mouse is on it
+          onPointerEnter={() => window.clearTimeout(hideTimer.current)}
+          onPointerLeave={() => {
+            hideTimer.current = window.setTimeout(() => setShowTop(false), 2000)
+          }}
+          aria-hidden={!showTop}
+          onClick={() => {
+            setShowTop(false)
+            mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          className={clsx(
+            'fixed right-4 bottom-20 z-30 grid size-12 place-items-center rounded-full border border-border bg-surface/95 text-text shadow-lg backdrop-blur hover:border-accent hover:text-accent md:right-8 md:bottom-8',
+            'transition-opacity duration-300',
+            showTop ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+        >
+          <ArrowUp className="size-5" aria-hidden />
+        </button>
       </div>
 
       {/* Mobile bottom bar */}

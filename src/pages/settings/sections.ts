@@ -32,7 +32,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'Careers',
         hint: 'Your saves: new, edit, clear or delete',
         about:
-          'One career per FM save: its name, club, crest, kits and current season. Create a new one, edit or clear one here; switch between them with the club picker at the top (its last entry also opens this page).',
+          'One career per FM save: its name, club, crest, kits and current season. Create a new one, edit or clear one here; switch between them here (on the phone also with the club picker at the top).',
       },
       {
         to: '/settings/seasons',

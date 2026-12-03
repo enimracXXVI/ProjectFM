@@ -49,9 +49,9 @@ export const sections: NavItem[] = [
 ]
 
 /**
- * The sidebar and the phone's More sections: Development and Compare open from the Squad
+ * The desktop top bar and the phone's More sections: Development and Compare open from the Squad
  * page; World Staff from the Staff page; Notes from the Dashboard; Import, Check in game, How it works and Careers from Settings
- * (Careers also from the club picker).
+ * (Careers also from the phone's club picker).
  * All of them can still go in the phone's bottom bar.
  */
 const IN_PAGES = new Set([
