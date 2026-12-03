@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Masonry } from '../Masonry'
 import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
@@ -221,21 +222,23 @@ export function SeasonStatsPanel({
               }
             />
           </nav>
-          {/* Row 1: the pizza in the first column, centred against the profile cards; same
-              columns as the full stats below, so the pizza is exactly one card wide */}
+          {/* Row 1: the pizza in the first column, about two cards tall; the profile cards
+              balanced in the other columns (same columns as the full stats below), and the gaps
+              filled with his profile ranks and how he was used */}
           <Masonry
+            leadWeight={16}
+            weights={profiles.map(({ score }) => (score ? score.parts.length : 1) + 2)}
+            fillers={fillers(profiles, s)}
             lead={
               pizza &&
               pizzaProfile && (
-                <div>
-                  <PizzaChart
-                    action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
-                    slices={pizzaSlices(pizzaProfile)}
-                    series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
-                    colors={config.pizza.colors}
-                    note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
-                  />
-                </div>
+                <PizzaChart
+                  action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
+                  slices={pizzaSlices(pizzaProfile)}
+                  series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
+                  colors={config.pizza.colors}
+                  note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
+                />
               )
             }
           >
@@ -402,4 +405,76 @@ function fixedLayout(names: string[]) {
   const all = FOUR_COLUMNS.flat()
   if (names.length !== all.length || !names.every((n) => all.includes(n))) return undefined
   return { 4: FOUR_COLUMNS.map((col) => col.map((n) => names.indexOf(n))) }
+}
+
+/** A small violet card of label / value lines, for the gaps beside the profile cards. */
+function MiniCard({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
+  return (
+    <section
+      className={clsx(
+        'min-w-0 rounded-xl border border-border bg-surface p-4',
+        CARD_TYPE.profile.card,
+      )}
+    >
+      <h2 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+        {title}
+      </h2>
+      <table className="w-full text-sm tabular-nums">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label} className="border-t border-border/40">
+              <td className="py-1.5 pr-2 text-muted">{label}</td>
+              <td className="py-1.5 text-right font-medium">{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+/** The cards that fill the gaps: his profile scores best first, then how he was used. */
+function fillers(
+  profiles: { p: { id: string; name: string }; score?: { score: number } }[],
+  s: PlayerStats | undefined,
+) {
+  const out: { node: ReactNode; weight: number }[] = []
+  const ranked = profiles.filter((x) => x.score).sort((a, b) => b.score!.score - a.score!.score)
+  if (ranked.length >= 2)
+    out.push({
+      weight: ranked.length + 2,
+      node: (
+        <MiniCard
+          key="ranks"
+          title="Profile ranks"
+          rows={ranked.map(({ p, score }) => [
+            p.name,
+            <span key={p.id} className={scoreTextColor(score!.score)}>
+              {score!.score}
+            </span>,
+          ])}
+        />
+      ),
+    })
+  if (s) {
+    const starts = s.starts ?? 0
+    const subs = s.substitute_appearances ?? 0
+    const apps = starts + subs
+    const mins = s.minutes ?? 0
+    out.push({
+      weight: 5,
+      node: (
+        <MiniCard
+          key="usage"
+          title="How he was used"
+          rows={[
+            ['Appearances', apps],
+            ['Started', apps ? `${Math.round((starts / apps) * 100)}%` : '–'],
+            ['Minutes per appearance', apps && mins ? `${Math.round(mins / apps)}'` : '–'],
+          ]}
+        />
+      ),
+    })
+  }
+  return out
 }

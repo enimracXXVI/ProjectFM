@@ -86,7 +86,8 @@ export function PizzaChart({
         <p className="text-sm text-muted">This profile has too few figures for a pizza.</p>
       ) : (
         <>
-          <div className={CHART_BOX}>
+          {/* my-auto: centred when the card is stretched taller than the chart */}
+          <div className={clsx(CHART_BOX, 'my-auto')}>
             <svg
               viewBox={`${-PAD} ${-PAD} ${SIZE + 2 * PAD} ${SIZE + 2 * PAD}`}
               className="size-full overflow-visible select-none"
