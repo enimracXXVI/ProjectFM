@@ -53,7 +53,8 @@ export function AttributeGrid({
     )
     .filter((col) => col.length)
   const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${players.length}, 2.6rem)` }
-  const abbr = (a: string) => ATTRIBUTE_INFO[a]?.abbr ?? attributeLabel(config, a).slice(0, 3)
+  const abbr = (a: string) =>
+    config.attributes[a]?.abbr || ATTRIBUTE_INFO[a]?.abbr || attributeLabel(config, a).slice(0, 3)
   const cell = (a: string) => {
     const vals = players.map((c) => attrNumber(c.p.attributes[a]))
     const known = vals.filter((v): v is number => v !== null)

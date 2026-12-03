@@ -8,7 +8,10 @@ import {
   PREFERRED_SWATCH,
 } from '../lib/roleMarks'
 import { X } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Tooltip } from '../components/Tooltip'
+import { nationId, pictureUrl, type PictureKind } from '../lib/pictures'
+import { ATTRIBUTE_INFO } from '../data/attributeInfo'
 import { TEXT, useUrlState } from '../lib/urlState'
 import { PizzaChart } from '../components/PizzaChart'
 import { ChartCard } from '../components/ChartFrame'
@@ -28,7 +31,7 @@ import { AttributeGrid } from '../components/AttributeGrid'
 import { PageHeader, Placeholder } from '../components/ui'
 import { isGoalkeeper } from '../data/attributeInfo'
 import { attributeLabel, tableSections, type AppConfig } from '../data/config'
-import type { RoleDef } from '../data/roles'
+import { roleShort, type RoleDef } from '../data/roles'
 import { HIDDEN_PLAYER_ATTRS, PERSONALITY_KEYS } from '../import/dump'
 import type { PlayerRow } from '../data/db'
 import { usePlayers } from '../data/hooks'
@@ -282,10 +285,19 @@ export function Compare() {
   )
 }
 
-type Cell = { text: string; className?: string; best?: boolean; equal?: boolean }
+type Cell = {
+  text: string
+  /** Shown instead of the text (a flag or crest); the text is then its name on hover / tap. */
+  node?: ReactNode
+  /** Hover text, e.g. a role's full name. */
+  title?: string
+  className?: string
+  best?: boolean
+  equal?: boolean
+}
 type Row =
   | { type: 'group'; label: string }
-  | { type: 'row'; label: string; cells: Cell[]; mark?: 'key' | 'preferred' }
+  | { type: 'row'; label: string; title?: string; cells: Cell[]; mark?: 'key' | 'preferred' }
 
 const textCells = (values: (string | null | undefined)[]): Cell[] =>
   values.map((v) => ({ text: v ?? '–' }))
@@ -325,11 +337,10 @@ function numCells(
 function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppConfig): Row[] {
   const rows: Row[] = []
   const group = (label: string) => rows.push({ type: 'group', label })
-  const row = (label: string, cells: Cell[], mark?: 'key' | 'preferred') =>
-    rows.push({ type: 'row', label, cells, mark })
+  const row = (label: string, cells: Cell[], mark?: 'key' | 'preferred', title?: string) =>
+    rows.push({ type: 'row', label, cells, mark, title })
 
   group('Profile')
-  row('Position', textCells(players.map((p) => p.positions)))
   row(
     'Age',
     numCells(
@@ -337,9 +348,22 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
       { best: 'none' },
     ),
   )
-  row('Nation', textCells(players.map((p) => p.nation)))
-  if (players.some((p) => p.extra.Club))
-    row('Club', textCells(players.map((p) => p.extra.Club ?? 'Your squad')))
+  // Flag and crest; the name shows on hover / tap
+  row(
+    'Nation',
+    players.map((p) =>
+      p.nation
+        ? { text: p.nation, node: <Pic kind="flag" id={nationId(p.nation)} name={p.nation} /> }
+        : { text: '–' },
+    ),
+  )
+  row(
+    'Club',
+    players.map((p) => {
+      const name = p.extra.Club ?? 'Your squad'
+      return { text: name, node: <Pic kind="club" id={p.extra['Club ID']} name={name} /> }
+    }),
+  )
   row(
     'Height (cm)',
     numCells(
@@ -380,11 +404,13 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
   group('Roles')
   if (role)
     row(
-      role.name,
+      roleShort(role),
       numCells(
         players.map((p) => roleScore(p.attributes, role, config.roleWeights)),
         { color: scoreTextColor },
       ),
+      undefined,
+      role.name,
     )
   for (const phase of ['ip', 'oop'] as const) {
     const fits = players.map(
@@ -394,12 +420,18 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
         ) ?? null,
     )
     row(
-      phase === 'ip' ? 'Best role in possession' : 'Best role out of possession',
+      phase === 'ip' ? 'Best IP role' : 'Best OOP role',
       fits.map((f) =>
         f
-          ? { text: `${f.role.name} (${f.score})`, className: scoreTextColor(f.score) }
+          ? {
+              text: `${roleShort(f.role)} (${f.score})`,
+              title: f.role.name,
+              className: scoreTextColor(f.score),
+            }
           : { text: '–' },
       ),
+      undefined,
+      phase === 'ip' ? 'Best role in possession' : 'Best role out of possession',
     )
   }
 
@@ -411,12 +443,16 @@ function buildRows(players: PlayerRow[], role: RoleDef | undefined, config: AppC
       for (const k of shown) {
         const nums = players.map((p) => (p.extra[k] ? Number(p.extra[k]) : null))
         const scale20 = k !== 'CA' && k !== 'PA'
+        // Short name from Settings > Attributes, the full one on hover
+        const short = config.attributes[k]?.abbr || ATTRIBUTE_INFO[k]?.abbr || k
         row(
-          k,
+          short,
           numCells(nums, {
             best: HIGH_IS_BAD.has(k) ? 'low' : 'high',
             color: scale20 ? (v) => valueColor(k, v) : (v) => attrColor(v / 10),
           }),
+          undefined,
+          short !== k ? attributeLabel(config, k) : undefined,
         )
       }
     }
@@ -443,6 +479,37 @@ const POSITION_ORDER = [
 ]
 
 type Series = { name: string; color: string; player: PlayerRow }
+
+/** A flag or crest with its name on hover, focus or tap; the name itself when there is no picture. */
+function Pic({
+  kind,
+  id,
+  name,
+}: {
+  kind: PictureKind
+  id: string | number | null | undefined
+  name: string
+}) {
+  const { pictures } = useConfig()
+  const url = pictureUrl(pictures, kind, id ?? null)
+  const [failed, setFailed] = useState(false)
+  if (!url || failed) return <>{name}</>
+  return (
+    <Tooltip text={name}>
+      <button type="button" aria-label={name} className="inline-flex cursor-help">
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setFailed(true)}
+          className={kind === 'flag' ? 'h-4 w-auto' : 'size-6 object-contain'}
+        />
+      </button>
+    </Tooltip>
+  )
+}
 
 const Best = () => (
   <span className="ml-1 text-xs text-muted" aria-label="best">
@@ -515,13 +582,25 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
               key={i}
               className={clsx('border-b border-border/60 px-1 py-0.5', r.mark && MARK[r.mark])}
             >
-              <div className="text-xs text-muted">{r.label}</div>
+              <div className="text-xs text-muted" title={r.title}>
+                {r.label}
+              </div>
               <div className="grid gap-1 text-center text-sm tabular-nums" style={cols}>
                 {r.cells.map((c, j) => (
-                  <span key={j} className={clsx('truncate', c.className, c.best && 'font-bold')}>
-                    {c.text}
-                    {c.best && <Best />}
-                    {c.equal && <Equal />}
+                  <span
+                    key={j}
+                    title={c.title}
+                    className={clsx('truncate', c.className, c.best && 'font-bold')}
+                  >
+                    {/* The marker hangs off the right so the value stays centred */}
+                    <span className="relative inline-block">
+                      {c.node ?? c.text}
+                      {(c.best || c.equal) && (
+                        <span className="absolute top-0 left-full">
+                          {c.best ? <Best /> : <Equal />}
+                        </span>
+                      )}
+                    </span>
                   </span>
                 ))}
               </div>
@@ -557,21 +636,32 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
                   )}
                   style={grid}
                 >
-                  <span className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}>
+                  <span
+                    title={r.title}
+                    className={clsx('leading-tight text-muted', r.mark && MARK_LABEL[r.mark])}
+                  >
                     {r.label}
                   </span>
                   {r.cells.map((c, j) => (
                     <span
                       key={j}
+                      title={c.title}
                       className={clsx(
-                        'text-right leading-tight break-words tabular-nums',
+                        'flex items-center justify-end text-right leading-tight break-words tabular-nums',
                         c.className,
                         c.best && 'font-semibold',
                       )}
                     >
-                      {c.text}
-                      {c.best && <Best />}
-                      {c.equal && <Equal />}
+                      <span className="min-w-0">{c.node ?? c.text}</span>
+                      {/* Same fixed slot as the attribute card, so every value lines up */}
+                      {series.length > 1 && (
+                        <span
+                          className="inline-block w-2.5 shrink-0 text-center text-[10px] font-normal text-muted"
+                          aria-label={c.best ? 'best' : c.equal ? 'all the same' : undefined}
+                        >
+                          {c.best ? '▲' : c.equal ? '=' : ''}
+                        </span>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -593,6 +683,7 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number], config: AppC
   if (w.ca != null) extra.CA = String(w.ca)
   if (w.pa != null) extra.PA = String(w.pa)
   extra.Club = w.club ?? 'Free agent'
+  if (w.clubId) extra['Club ID'] = String(w.clubId)
   // Contract and value as the squad import writes them, and FM's position ratings
   if (w.wage != null) extra.Wage = eurWagePerYear(w.wage)
   if (w.expires) {
