@@ -27,6 +27,7 @@ import {
   formatMetric,
   metricValue,
   statsIndex,
+  type PlayerStats,
   type StatKind,
 } from '../../world/stats'
 
@@ -117,7 +118,9 @@ export function SeasonStatsPanel({
         // Goalkeeping only for players with goalkeeping figures
         empty: totals.every(([key]) => !s[key]),
       }
-    }).filter((g) => !(g.name === 'Goalkeeping' && g.empty))
+    })
+      .filter((g) => !(g.name === 'Goalkeeping' && g.empty))
+      .concat(output(s))
   }, [s])
 
   if (listing) return <p className="text-sm text-muted">Loading…</p>
@@ -292,7 +295,10 @@ export function SeasonStatsPanel({
               ))}
           </Masonry>
           {/* Row 2: the full stats, balanced so every column ends on the same line */}
-          <Masonry weights={groups.map((g) => g.rows.length + 2)}>
+          <Masonry
+            weights={groups.map((g) => g.rows.length + 2)}
+            fixed={fixedLayout(groups.map((g) => g.name))}
+          >
             {groups.map((g) => (
               <section
                 key={g.name}
@@ -359,4 +365,41 @@ function jumpTo(id: string, type: keyof typeof CARD_TYPE) {
     ],
     { duration: 1400, easing: 'ease-out' },
   )
+}
+
+/**
+ * Goal involvement worked out from his own figures, the card that fills the fourth column
+ * (plain sums and divisions).
+ */
+function output(s: PlayerStats) {
+  const v = (k: string) => metricValue(s, k) ?? 0
+  const mins = s.minutes ?? 0
+  const per90 = (x: number) => (mins ? ((x / mins) * 90).toFixed(2) : '–')
+  const every = (x: number) => (x > 0 && mins ? `${Math.round(mins / x)}'` : '–')
+  const ga = v('goals') + v('assists')
+  const xgxa = v('expected_goals') + v('expected_assists')
+  return {
+    name: 'Output',
+    per90: true,
+    empty: false,
+    rows: [
+      { key: 'g+a', label: 'Goals + assists', total: String(ga), per90: per90(ga) },
+      { key: 'xg+xa', label: 'xG + xA', total: xgxa.toFixed(2), per90: per90(xgxa) },
+      { key: 'min/g', label: 'Minutes per goal', total: every(v('goals')), per90: '' },
+      { key: 'min/ga', label: 'Minutes per goal or assist', total: every(ga), per90: '' },
+    ],
+  }
+}
+
+/** Four columns: the cards placed by hand, every column ending on the same line. */
+const FOUR_COLUMNS = [
+  ['Shooting', 'Discipline'],
+  ['Defending', 'Aerial'],
+  ['Passing', 'Ball carrying', 'Physical'],
+  ['General', 'Creating', 'Output'],
+]
+function fixedLayout(names: string[]) {
+  const all = FOUR_COLUMNS.flat()
+  if (names.length !== all.length || !names.every((n) => all.includes(n))) return undefined
+  return { 4: FOUR_COLUMNS.map((col) => col.map((n) => names.indexOf(n))) }
 }

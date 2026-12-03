@@ -14,12 +14,15 @@ import { Children, useLayoutEffect, useRef, useState, type ReactNode } from 'rea
 export function Masonry({
   children,
   weights,
+  fixed,
   lead,
   minWidth = 340,
   max = 4,
 }: {
   children: ReactNode
   weights?: number[]
+  /** Hand-placed columns for a given number of columns (item indexes per column). */
+  fixed?: Record<number, number[][]>
   lead?: ReactNode
   /** Narrowest a column may be, in pixels. */
   minWidth?: number
@@ -40,7 +43,9 @@ export function Masonry({
   const items = Children.toArray(children)
   const leadCol = lead && cols > 1 ? 1 : 0
   const n = Math.max(1, Math.min(cols - leadCol, items.length || 1))
-  const columns = pack(items.length, n, weights).map((col) => col.map((i) => items[i]))
+  const columns = (fixed?.[n] ?? pack(items.length, n, weights)).map((col) =>
+    col.map((i) => items[i]),
+  )
   return (
     <div
       ref={ref}
