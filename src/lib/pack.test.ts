@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pack } from './Masonry'
+import { pack } from './pack'
 
 describe('pack', () => {
   it('goes left to right without weights', () => {
