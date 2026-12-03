@@ -35,50 +35,55 @@ function DesktopBar({ onTop }: { onTop: () => void }) {
   const { current } = useCareer()
   const checks = useChecks()
   return (
-    <div className="hidden h-16 items-center gap-2 px-4 md:flex lg:gap-3 lg:px-8">
+    <div className="hidden h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:grid lg:gap-3 lg:px-8">
       <button
         type="button"
         onClick={onTop}
         title="Back to top (Home)"
         aria-label="ProjectFM, back to top"
-        className="shrink-0"
+        className="shrink-0 justify-self-start"
       >
         <Logo wide className="h-8 w-auto lg:h-9" />
       </button>
-      {current?.crest_url && <Crest url={current.crest_url} className="size-8 shrink-0" />}
-      <nav aria-label="Main" className="flex min-w-0 items-center gap-0.5">
-        {desktopItems.map(({ to, label, icon: Icon }) => (
-          <Tooltip key={to} text={label}>
-            <NavLink
-              to={to}
-              end={to === '/'}
-              aria-label={label}
-              className={({ isActive }) =>
-                clsx(
-                  'relative flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors lg:px-2.5',
-                  isActive
-                    ? 'bg-accent/15 text-accent'
-                    : 'text-muted hover:bg-surface-2 hover:text-text',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <Icon className="size-5 shrink-0" aria-hidden />
-                  {isActive && <span className="hidden lg:inline">{label}</span>}
-                  {to === '/settings' && checks.total > 0 && (
-                    <span
-                      className="absolute top-1 right-1 size-2.5 rounded-full bg-amber-400"
-                      aria-label={`${checks.total} to check`}
-                    />
-                  )}
-                </>
-              )}
-            </NavLink>
-          </Tooltip>
-        ))}
-      </nav>
-      <GlobalSearch />
+      {/* Crest and sections in the middle */}
+      <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+        {current?.crest_url && <Crest url={current.crest_url} className="size-8 shrink-0" />}
+        <nav aria-label="Main" className="flex min-w-0 items-center gap-0.5">
+          {desktopItems.map(({ to, label, icon: Icon }) => (
+            <Tooltip key={to} text={label}>
+              <NavLink
+                to={to}
+                end={to === '/'}
+                aria-label={label}
+                className={({ isActive }) =>
+                  clsx(
+                    'relative flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors lg:px-2.5',
+                    isActive
+                      ? 'bg-accent/15 text-accent'
+                      : 'text-muted hover:bg-surface-2 hover:text-text',
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className="size-5 shrink-0" aria-hidden />
+                    {isActive && <span className="hidden lg:inline">{label}</span>}
+                    {to === '/settings' && checks.total > 0 && (
+                      <span
+                        className="absolute top-1 right-1 size-2.5 rounded-full bg-amber-400"
+                        aria-label={`${checks.total} to check`}
+                      />
+                    )}
+                  </>
+                )}
+              </NavLink>
+            </Tooltip>
+          ))}
+        </nav>
+      </div>
+      <div className="flex min-w-0 justify-end">
+        <GlobalSearch />
+      </div>
     </div>
   )
 }
