@@ -195,7 +195,6 @@ export function SeasonStatsPanel({
           {pizza && pizzaProfile && (
             <div className="max-w-xl">
               <PizzaChart
-                title="Pizza"
                 action={<ProfileSelect value={pizzaProfile.id} onChange={setPizzaId} />}
                 slices={pizzaSlices(pizzaProfile)}
                 series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}

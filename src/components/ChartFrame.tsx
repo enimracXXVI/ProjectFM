@@ -28,7 +28,8 @@ export function ChartCard({
   children,
   className,
 }: {
-  title: ReactNode
+  /** Left out when the control (e.g. the profile picker) already says what the chart shows. */
+  title?: ReactNode
   info?: ReactNode
   action?: ReactNode
   children: ReactNode
@@ -42,11 +43,20 @@ export function ChartCard({
       }
     >
       <figcaption className="mb-1 flex min-h-10 items-center justify-between gap-2 text-sm font-semibold">
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate">{title}</span>
-          {info && <InfoTip text={info} />}
-        </span>
-        {action && <span className="min-w-0 shrink">{action}</span>}
+        {title ? (
+          <>
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="truncate">{title}</span>
+              {info && <InfoTip text={info} />}
+            </span>
+            {action && <span className="min-w-0 shrink">{action}</span>}
+          </>
+        ) : (
+          <>
+            {action && <span className="min-w-0 flex-1">{action}</span>}
+            {info && <InfoTip text={info} />}
+          </>
+        )}
       </figcaption>
       {children}
     </figure>

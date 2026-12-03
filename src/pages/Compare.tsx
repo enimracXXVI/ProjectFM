@@ -14,7 +14,7 @@ import { PizzaChart } from '../components/PizzaChart'
 import { ChartCard } from '../components/ChartFrame'
 import { ProfileSelect } from '../components/ProfileSelect'
 import { pizzaParts, pizzaScore, pizzaSlices } from '../world/pizza'
-import { fitsProfile } from '../world/profiles'
+import { fitsProfile, profileFitsRole } from '../world/profiles'
 import { useSeasonStats, useStatsSeasons } from '../world/hooks'
 import { STAT_KINDS, statsIndex, type StatKind } from '../world/stats'
 import { seasonText } from '../data/seasons'
@@ -47,6 +47,7 @@ import { allRoleFits, roleScore } from '../lib/roleFit'
 import { SERIES_COLORS } from '../lib/seriesColors'
 import { byLastName } from '../lib/names'
 import { footText } from '../lib/profile'
+import { eur, eurWagePerYear } from '../lib/money'
 
 const MAX_PLAYERS = 5
 
@@ -69,7 +70,11 @@ export function Compare() {
 
   const setIds = (next: string[]) => {
     saveCompareIds(next)
-    setParams(next.length ? { ids: next.join(',') } : {}, { replace: true })
+    // Keep the role, pizza, season and competitions picked: only the players change
+    const live = new URLSearchParams(window.location.search)
+    if (next.length) live.set('ids', next.join(','))
+    else live.delete('ids')
+    setParams(live, { replace: true })
   }
 
   // Keepers compare on the keeper layout only when everyone selected is a keeper
@@ -95,6 +100,15 @@ export function Compare() {
     : undefined
   const [roleChoice, setRoleChoice] = useUrlState<string | null>('roleId', null)
   const role = config.roles.find((r) => r.id === (roleChoice ?? firstBest)) ?? config.roles[0]
+  // A role also switches the pizza to the stat profile with that role (as World does);
+  // the pizza can still be changed by hand afterwards.
+  const [, setPizzaId] = useUrlState<string | null>('pizza', null)
+  const pickRole = (id: string) => {
+    setRoleChoice(id)
+    const r = config.roles.find((x) => x.id === id)
+    const fit = r && config.statProfiles.find((p) => profileFitsRole(p, r.name))
+    if (fit) setPizzaId(fit.id)
+  }
 
   const series = players.map((p, i) => ({ name: p.name, color: SERIES_COLORS[i], player: p }))
   const avg = (p: PlayerRow, names: string[]) => {
@@ -183,7 +197,7 @@ export function Compare() {
               <select
                 aria-label="Role"
                 value={role?.id ?? ''}
-                onChange={(e) => setRoleChoice(e.target.value)}
+                onChange={(e) => pickRole(e.target.value)}
                 className="min-h-9 max-w-full min-w-0 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal"
               >
                 {(['ip', 'oop'] as const).map((phase) => (
@@ -578,6 +592,15 @@ function fromWorld(file: WorldFile, row: WorldFile['rows'][number], config: AppC
   if (w.ca != null) extra.CA = String(w.ca)
   if (w.pa != null) extra.PA = String(w.pa)
   extra.Club = w.club ?? 'Free agent'
+  // Contract and value as the squad import writes them, and FM's position ratings
+  if (w.wage != null) extra.Wage = eurWagePerYear(w.wage)
+  if (w.expires) {
+    const [y, m, d] = w.expires.split('-').map(Number)
+    extra.Expires = d ? `${d}/${m}/${y}` : w.expires
+  }
+  if (w.value != null) extra['Transfer Value'] = eur(w.value)
+  const ratings = Object.entries(w.ratings)
+  if (ratings.length) extra['Reader positions'] = ratings.map(([k, v]) => `${k}:${v}`).join(' ')
   return {
     id: `w${w.id}`,
     career_id: '',
@@ -652,7 +675,7 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
     return {
       controls: null,
       chart: (
-        <ChartCard title="Pizza">
+        <ChartCard title="Season stats">
           <p className="text-sm text-muted">
             No season stats yet. They are stored for every player from the next save import on.
           </p>
@@ -703,7 +726,7 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
     ),
     chart: (
       <PizzaChart
-        title="Pizza"
+        title={profile.name}
         slices={pizzaSlices(profile)}
         series={pizzaSeries}
         colors={config.pizza.colors}

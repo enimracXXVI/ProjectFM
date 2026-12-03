@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClubCrest, Face, Flag } from '../Pictures'
 import { PizzaChart } from '../PizzaChart'
@@ -68,8 +68,25 @@ export function PlayerPreview({
   const s = stats?.get(row[0])
   const slices = profile ? pizzaSlices(profile) : []
 
+  // Esc or a click anywhere outside the panel closes it (a click on another row then opens that one)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node
+      if (panel.current && !panel.current.contains(t) && document.body.contains(t)) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onDown)
+    }
+  }, [onClose])
+
   return (
     <aside
+      ref={panel}
       aria-label={`${row[1]} preview`}
       className="fixed inset-y-0 right-0 z-40 w-full overflow-y-auto border-l border-border bg-surface p-4 shadow-2xl shadow-black/50 sm:w-[30rem]"
     >
@@ -133,7 +150,6 @@ export function PlayerPreview({
       ) : profile && result ? (
         <>
           <PizzaChart
-            title="Pizza"
             action={<ProfileSelect value={profile.id} onChange={setPicked} />}
             slices={slices}
             series={[{ name: row[1], color: '#4aa3ff', parts: result.parts, score: result.score }]}

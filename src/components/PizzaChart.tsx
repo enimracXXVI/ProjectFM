@@ -52,7 +52,8 @@ export function PizzaChart({
   colors,
   note,
 }: {
-  title: ReactNode
+  /** Left out when the profile picker is shown instead. */
+  title?: ReactNode
   action?: ReactNode
   slices: PizzaSlice[]
   series: PizzaSeries[]
@@ -75,7 +76,8 @@ export function PizzaChart({
   const info = (
     <>
       {note && <span className="mb-1 block">{note}</span>}
-      Slice length is the percentile (0–100). Hover or tap a slice for the values.
+      Slice length is the percentile (0–100); the number in the middle is the average of them. Hover
+      or tap a slice for the values.
     </>
   )
   return (
