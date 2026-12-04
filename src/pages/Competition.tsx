@@ -23,6 +23,7 @@ import {
   isInternational,
   leaders,
   myFixtures,
+  seasonLabel,
   type Leader,
 } from '../competitions/view'
 import { useSeasonStats, useStatsSeasons, useWorld } from '../world/hooks'
@@ -34,6 +35,7 @@ import { SERIES_COLORS } from '../lib/seriesColors'
 import { PlayerLink } from '../components/PlayerLink'
 import { FixtureRow, ResultBadge, Tabs } from './competitionParts'
 import { CupRounds } from './cupParts'
+import { ordinal } from '../competitions/season'
 import { Emblem } from '../components/Emblem'
 import { Face } from '../components/Pictures'
 
@@ -50,6 +52,8 @@ export function Competition() {
   if (error) return <Placeholder>{error.message}</Placeholder>
   if (!data || !comp) return <Placeholder>Competition not found in this season.</Placeholder>
   const kind = compInfo(config, comp)?.kind ?? 'cup'
+  const myRow =
+    kind === 'league' ? leagueTable(comp.fixtures).find((r) => r.club === data.club) : undefined
 
   return (
     <>
@@ -59,10 +63,38 @@ export function Competition() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Competitions
       </Link>
-      <h1 className="mb-4 flex items-center gap-3 text-2xl font-bold tracking-tight">
-        <Emblem kind="comp" id={comp.databaseId} className="size-12 object-contain" />
-        {compLabel(config, comp)}
-      </h1>
+      <section className="relative mb-4 overflow-hidden card p-4 sm:p-5">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgb(34_197_94/0.14),transparent_60%)]"
+          aria-hidden
+        />
+        <div className="relative flex items-center gap-4">
+          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-white/[0.05] sm:size-20">
+            <Emblem
+              kind="comp"
+              id={comp.databaseId}
+              className="size-12 object-contain sm:size-14"
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold tracking-widest text-accent uppercase">
+              {data.season ? `Season ${seasonLabel(data.season)}` : kind}
+            </p>
+            <h1 className="truncate text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {compLabel(config, comp)}
+            </h1>
+            <p className="text-sm text-muted capitalize">{kind}</p>
+          </div>
+          {myRow && (
+            <span className="text-right">
+              <span className="block text-4xl leading-none font-black text-accent tabular-nums">
+                {ordinal(myRow.position)}
+              </span>
+              <span className="text-xs text-muted tabular-nums">{myRow.points} pts</span>
+            </span>
+          )}
+        </div>
+      </section>
       {kind === 'league' ? (
         <League file={data} comp={comp} />
       ) : kind === 'cup' ? (

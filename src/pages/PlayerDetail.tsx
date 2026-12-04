@@ -18,6 +18,7 @@ import { StatusChip } from '../components/StatusChip'
 import { TeamSelect } from '../components/TeamSelect'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Face, Flag } from '../components/Pictures'
+import { PositionPills } from '../components/PositionPills'
 import { InfoCard, type InfoRow } from '../components/profile/InfoCard'
 import { isoDate } from '../lib/format'
 import { Placeholder } from '../components/ui'
@@ -133,40 +134,60 @@ export function PlayerDetail() {
         <ArrowLeft className="size-4" aria-hidden /> Squad
       </Link>
 
-      <div className="mb-3 flex items-center gap-3">
-        <Face id={p.fm_uid} className="size-14 lg:size-16" />
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-lg font-bold text-accent lg:size-14 lg:text-xl">
-          {p.squad_number ?? '–'}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="flex flex-wrap items-center gap-x-2 text-xl font-bold tracking-tight lg:text-2xl">
-            {p.name} <CopyName name={p.name} /> <StatusChip code={p.extra.status} />
-          </h1>
-          {p.extra['Full name'] && (
-            <p className="truncate text-sm text-muted" title="Full name">
-              {p.extra['Full name']}
-            </p>
-          )}
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-            {[p.positions, p.age != null ? `${p.age} years` : null].filter(Boolean).join(' · ')}
-            {p.nation && (
-              <>
-                <span>·</span>
-                <Flag nation={p.nation} />
-                {p.nation}
-              </>
-            )}
-            {!p.in_squad && <span>· Left the club</span>}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate(compareUrlWith(p.id))}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-2"
+      {/* Player banner: face, shirt number as a watermark, name, positions, age, nation */}
+      <section className="relative mb-4 overflow-hidden card p-4 sm:p-5">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgb(34_197_94/0.14),transparent_60%)]"
+          aria-hidden
+        />
+        <span
+          className="pointer-events-none absolute -top-6 right-24 text-[9rem] leading-none font-black text-white/[0.04] tabular-nums select-none sm:right-32 sm:text-[11rem]"
+          aria-hidden
         >
-          <Scale className="size-4" aria-hidden /> <span className="hidden sm:inline">Compare</span>
-        </button>
-      </div>
+          {p.squad_number ?? ''}
+        </span>
+        <div className="relative flex items-center gap-4">
+          <span className="relative shrink-0">
+            <span className="grid size-16 place-items-center overflow-hidden rounded-full bg-surface-2 ring-2 ring-accent/50 sm:size-24">
+              <Face id={p.fm_uid} className="size-full object-cover" />
+            </span>
+            {p.squad_number != null && (
+              <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-lg bg-accent text-sm font-black text-slate-950 shadow sm:size-8 sm:text-base">
+                {p.squad_number}
+              </span>
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="flex flex-wrap items-center gap-x-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              {p.name} <CopyName name={p.name} /> <StatusChip code={p.extra.status} />
+            </h1>
+            {p.extra['Full name'] && (
+              <p className="truncate text-sm text-muted" title="Full name">
+                {p.extra['Full name']}
+              </p>
+            )}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted">
+              <PositionPills text={p.positions} />
+              {p.age != null && <span>{p.age} years</span>}
+              {p.nation && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Flag nation={p.nation} />
+                  {p.nation}
+                </span>
+              )}
+              {!p.in_squad && <span>Left the club</span>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(compareUrlWith(p.id))}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
+          >
+            <Scale className="size-4" aria-hidden />{' '}
+            <span className="hidden sm:inline">Compare</span>
+          </button>
+        </div>
+      </section>
 
       <ProfileStrip data={data} />
       <ProfileTabs tabs={tabs} value={tab} onChange={setTab} />
