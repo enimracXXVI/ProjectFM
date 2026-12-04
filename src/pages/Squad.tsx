@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
 import { ConesIcon } from '../components/ConesIcon'
-import { Face } from '../components/Pictures'
+import { Face, Flag } from '../components/Pictures'
 import { ChevronDown, ChevronUp, Scale, TrendingUp, Trophy, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { BOOL, SORT, TEXT, useUrlState, useUrlText } from '../lib/urlState'
@@ -621,7 +621,8 @@ export function Squad() {
                     </span>
                   </div>
                   <p className="mt-0.5 pl-8 text-xs text-muted">
-                    {p.positions} · {p.nation}
+                    {p.positions} · <Flag nation={p.nation} className="mr-1 inline align-[-1px]" />
+                    {p.nation}
                   </p>
                 </Link>
               </li>
@@ -906,7 +907,12 @@ export function Squad() {
                       ].concat(
                         profileCols.map((c) => (
                           <td key={c.key} className="px-4 py-2.5 whitespace-nowrap text-muted">
-                            <span>
+                            <span
+                              className={
+                                c.key === 'nation' ? 'inline-flex items-center gap-1.5' : undefined
+                              }
+                            >
+                              {c.key === 'nation' && <Flag nation={p.nation} />}
                               {c.key === 'height_cm' && p.height_cm
                                 ? `${p.height_cm} cm`
                                 : STAR_KEYS.has(c.key)
