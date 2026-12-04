@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.15.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.16.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -145,7 +145,7 @@ namespace ProjectFM.ConditionRings
             new(Rings, "Bold", "The number in bold", s => s.Bold),
             new(Rings, "Size", "Ring size (pixels)", s => s.Size, new AcceptableValueRange<float>(10f, 60f)),
             new(Rings, "Border", "Ring thickness (pixels)", s => s.Border, new AcceptableValueRange<float>(0f, 10f)),
-            new(Rings, "FontSize", "Number size (pixels)", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
+            new(Rings, "FontSize", "Number size inside a ring (pixels); with Style = text the number is the size of FM's table text", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
             new(Rings, "Fill", "How strong the colour inside the ring is, 0 (none) to 1 (solid)", s => s.Fill, new AcceptableValueRange<float>(0f, 1f)),
 
             new(Colours, "FmColours", "Condition and sharpness coloured by FM's own level (its heart / sharpness icon) (true), or by the percentages GreenFrom / LimeFrom / AmberFrom (false)", s => s.FmColours),
@@ -1156,9 +1156,13 @@ namespace ProjectFM.ConditionRings
             s.alignItems = new StyleEnum<Align>(Align.Center);
             s.justifyContent = new StyleEnum<Justify>(Justify.Center);
             s.alignSelf = new StyleEnum<Align>(Align.Center);
-            var label = new Label { name = "pfm-ring-label" };
+            // FM's own text element in FM's table text style (body-md), as the fatigue number: the
+            // skin's font. Text only: also the table's size; in a ring, the size set for rings
+            var label = new SIText { name = "pfm-ring-label" };
+            label.AddToClassList("body-md");
+            label.pickingMode = PickingMode.Ignore;
             var ls = label.style;
-            ls.fontSize = new StyleLength(S.TextOnly ? S.FontSize + 3f : S.FontSize);
+            if (!S.TextOnly) ls.fontSize = new StyleLength(S.FontSize);
             ls.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold ? FontStyle.Bold : FontStyle.Normal);
             ls.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
             ls.paddingLeft = new StyleLength(0f);
@@ -1185,7 +1189,7 @@ namespace ProjectFM.ConditionRings
             s.backgroundColor = new StyleColor(S.TextOnly ? Color.clear : new Color(colour.r, colour.g, colour.b, S.Fill));
             if (ring.childCount > 0)
             {
-                var label = ring[0].TryCast<Label>();
+                var label = ring[0].TryCast<TextElement>();
                 if (label != null)
                 {
                     if (label.text != text) label.text = text;
