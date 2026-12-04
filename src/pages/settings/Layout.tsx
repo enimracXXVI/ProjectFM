@@ -128,7 +128,7 @@ export function LayoutSettings({ tabs }: { tabs?: ReactNode }) {
             </div>
 
             {column.map((section, sec) => (
-              <section key={sec} className="rounded-xl border border-border bg-surface p-2">
+              <section key={sec} className="card p-2">
                 <div className="flex flex-wrap items-center gap-1">
                   <TextInput
                     aria-label="Section name"

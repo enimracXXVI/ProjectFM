@@ -753,7 +753,7 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
   return (
     <div
       ref={ref}
-      className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border bg-surface p-2 lg:hidden"
+      className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 card p-2 lg:hidden"
     >
       <button type="button" aria-label="Show best roles" onClick={() => setOpen((o) => !o)}>
         <Pitch positions={data.positions} ratings={data.ratings} small />
@@ -790,25 +790,25 @@ export function ProfileTab({ data, footer }: { data: ProfileData; footer?: React
   return (
     <>
       <div className="hidden gap-4 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 self-start rounded-xl border border-border bg-surface p-4">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 self-start card p-4">
           <PositionsPitch data={data} />
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
           <Details data={data} withFeet />
         </div>
-        <div className="self-start rounded-xl border border-border bg-surface p-4">
+        <div className="self-start card p-4">
           <AttributesWide data={data} highlight={highlight} />
           {footer && <div className="mt-3 text-xs text-muted">{footer}</div>}
         </div>
       </div>
       <div className="grid gap-3 lg:hidden">
-        <div className="rounded-xl border border-border bg-surface p-3">
+        <div className="card p-3">
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
         </div>
-        <div className="rounded-xl border border-border bg-surface p-2">
+        <div className="card p-2">
           <AttributesCompact data={data} highlight={highlight} />
           {footer && <div className="mt-2 text-xs text-muted">{footer}</div>}
         </div>
-        <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
+        <div className="min-w-0 card p-4">
           <Details data={data} withFeet={false} />
         </div>
       </div>

@@ -106,7 +106,7 @@ export function DevChart({
   const picked = metric !== 'total' && metric !== 'CA' && !sections.some((s) => s.label === metric)
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="card p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {chip('total', 'Attributes total')}
         {sections.map((s) => chip(s.label, s.label))}

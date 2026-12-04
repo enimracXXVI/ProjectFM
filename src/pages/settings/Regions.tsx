@@ -84,7 +84,7 @@ export function RegionsSettings() {
         {regions.map((r) => {
           const open = openId === r.id
           return (
-            <li key={r.id} className="rounded-xl border border-border bg-surface">
+            <li key={r.id} className="card">
               <button
                 type="button"
                 aria-expanded={open}

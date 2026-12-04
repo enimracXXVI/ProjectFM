@@ -152,7 +152,7 @@ export function RolesSettings() {
                 ...ATTRIBUTE_GROUPS.Physical,
               ]
           return (
-            <li key={r.id} className="rounded-xl border border-border bg-surface">
+            <li key={r.id} className="card">
               <button
                 type="button"
                 aria-expanded={open}

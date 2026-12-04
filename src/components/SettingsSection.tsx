@@ -70,7 +70,7 @@ export function SettingsSection({
   return (
     <section
       className={clsx(
-        variant === 'card' && 'rounded-xl border border-border bg-surface',
+        variant === 'card' && 'card',
         variant === 'dashed' && 'rounded-xl border border-dashed border-border',
         className,
       )}

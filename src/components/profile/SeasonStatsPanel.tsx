@@ -247,10 +247,7 @@ export function SeasonStatsPanel({
                 <section
                   key={p.id}
                   id={`stats-profile-${p.id}`}
-                  className={clsx(
-                    'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
-                    CARD_TYPE.profile.card,
-                  )}
+                  className={clsx('min-w-0 scroll-mt-24 card p-4', CARD_TYPE.profile.card)}
                 >
                   <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
                     <span className="truncate">
@@ -306,10 +303,7 @@ export function SeasonStatsPanel({
               <section
                 key={g.name}
                 id={`stats-${slug(g.name)}`}
-                className={clsx(
-                  'min-w-0 scroll-mt-24 rounded-xl border border-border bg-surface p-4',
-                  CARD_TYPE.full.card,
-                )}
+                className={clsx('min-w-0 scroll-mt-24 card p-4', CARD_TYPE.full.card)}
               >
                 <table className="w-full text-sm tabular-nums">
                   <thead>
@@ -410,12 +404,7 @@ function fixedLayout(names: string[]) {
 /** A small violet card of label / value lines, for the gaps beside the profile cards. */
 function MiniCard({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
   return (
-    <section
-      className={clsx(
-        'min-w-0 rounded-xl border border-border bg-surface p-4',
-        CARD_TYPE.profile.card,
-      )}
-    >
+    <section className={clsx('min-w-0 card p-4', CARD_TYPE.profile.card)}>
       <h2 className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
         {title}
       </h2>

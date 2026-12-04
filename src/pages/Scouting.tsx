@@ -119,7 +119,7 @@ export function Scouting() {
               <li key={r.id}>
                 <Link
                   to={`/scouting/${r.id}`}
-                  className="flex h-full items-start gap-3 rounded-xl border border-border bg-surface p-4 hover:border-muted"
+                  className="flex h-full items-start gap-3 card p-4 hover:border-muted"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{r.name}</p>

@@ -73,7 +73,7 @@ export function TacticRulesSettings() {
         >
           <ul className="grid gap-2">
             {rules.map((r) => (
-              <li key={r.id} className="rounded-xl border border-border bg-surface p-3">
+              <li key={r.id} className="card p-3">
                 <label className="flex items-start gap-3">
                   <input
                     type="checkbox"

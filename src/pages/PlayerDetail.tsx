@@ -397,7 +397,7 @@ function PlanCard({ player }: { player: PlayerRow }) {
   const { data: squad } = usePlayers(career.id)
   if (!squad) return null
   return (
-    <section className="mt-4 rounded-xl border border-border bg-surface p-4">
+    <section className="mt-4 card p-4">
       <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">Plan</h2>
       <PlanEditor key={JSON.stringify(player.extra)} player={player} squad={squad} />
     </section>

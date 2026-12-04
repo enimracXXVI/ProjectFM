@@ -18,7 +18,7 @@ export function RoleColorsEditor() {
   const dirty = JSON.stringify(form) !== prev
   const preview = { '--role-key': form.key, '--role-pref': form.preferred } as React.CSSProperties
   return (
-    <section className="mb-6 grid gap-3 rounded-xl border border-border bg-surface p-4">
+    <section className="mb-6 grid gap-3 card p-4">
       <h2 className="flex items-center gap-1 font-semibold">
         Role attribute highlight
         <InfoTip

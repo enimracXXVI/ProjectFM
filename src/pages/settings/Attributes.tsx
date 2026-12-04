@@ -119,10 +119,7 @@ function AttributesSettings({ tabs }: { tabs: ReactNode }) {
             >
               <ul className="grid gap-2">
                 {list.map((n) => (
-                  <li
-                    key={n}
-                    className="grid gap-2 rounded-xl border border-border bg-surface p-3 sm:grid-cols-[12rem_6rem_1fr]"
-                  >
+                  <li key={n} className="grid gap-2 card p-3 sm:grid-cols-[12rem_6rem_1fr]">
                     <label className="grid gap-1 text-xs text-muted">
                       Name
                       <TextInput

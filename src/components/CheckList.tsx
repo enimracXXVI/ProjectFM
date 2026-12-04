@@ -181,7 +181,7 @@ export function CheckList({
         )}
       </div>
       {open && (
-        <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-80 rounded-xl border border-border bg-surface p-2 shadow-2xl shadow-black/50 sm:min-w-[28rem]">
+        <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-80 card p-2 shadow-2xl shadow-black/50 sm:min-w-[28rem]">
           {panel}
         </div>
       )}

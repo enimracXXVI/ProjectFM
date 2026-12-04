@@ -423,7 +423,7 @@ export function TacticAssistant() {
                 <button
                   type="button"
                   onClick={() => choose(b)}
-                  className="grid w-full gap-2 rounded-xl border border-border bg-surface p-3 text-left hover:border-accent"
+                  className="grid w-full gap-2 card p-3 text-left hover:border-accent"
                 >
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{b.shape.label}</span>

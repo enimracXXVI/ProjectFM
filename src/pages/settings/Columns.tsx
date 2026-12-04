@@ -105,7 +105,7 @@ export function ColumnsSettings() {
           <li
             key={c.key}
             className={clsx(
-              'grid gap-2 rounded-xl border border-border bg-surface p-3',
+              'grid gap-2 card p-3',
               tab === 'stats'
                 ? 'md:grid-cols-[10rem_8rem_8rem_12rem_1fr_auto]'
                 : 'md:grid-cols-[10rem_8rem_12rem_1fr_auto]',

@@ -16,7 +16,7 @@ export function SectionLinks() {
           <li key={to}>
             <Link
               to={to}
-              className="relative flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-1 text-center text-xs font-medium active:bg-surface-2"
+              className="relative flex min-h-20 flex-col items-center justify-center gap-1.5 card px-1 text-center text-xs font-medium active:bg-surface-2"
             >
               <Icon className="size-5 text-accent" aria-hidden />
               {label}

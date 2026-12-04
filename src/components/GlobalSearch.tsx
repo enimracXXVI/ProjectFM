@@ -82,7 +82,7 @@ export function GlobalSearch() {
         </kbd>
       )}
       {open && key.length >= 2 && (
-        <ul className="absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-2xl shadow-black/50">
+        <ul className="absolute top-full right-0 left-0 z-30 mt-1 overflow-hidden card py-1 text-sm shadow-2xl shadow-black/50">
           {hits.map((h) => (
             <li key={h.to}>
               <Link

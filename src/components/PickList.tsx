@@ -95,7 +95,7 @@ export function PickList({
         )}
       </div>
       {open && (
-        <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-80 rounded-xl border border-border bg-surface p-2 shadow-2xl shadow-black/50 sm:min-w-[28rem]">
+        <div className="absolute top-full left-0 z-30 mt-1 w-full min-w-80 card p-2 shadow-2xl shadow-black/50 sm:min-w-[28rem]">
           <div className="relative mb-2">
             <Search
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"

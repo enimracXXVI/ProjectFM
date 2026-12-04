@@ -119,7 +119,7 @@ export function TraitsSettings() {
             return (
               <li
                 key={bit}
-                className="grid gap-2 rounded-xl border border-border bg-surface p-3 md:grid-cols-[2rem_16rem_minmax(0,1fr)_16rem]"
+                className="grid gap-2 card p-3 md:grid-cols-[2rem_16rem_minmax(0,1fr)_16rem]"
               >
                 <span className="text-sm text-muted tabular-nums md:pt-3">{bit}</span>
                 <TextInput
@@ -143,7 +143,7 @@ export function TraitsSettings() {
               .map(({ g, i }) => (
                 <li
                   key={i}
-                  className="grid gap-2 rounded-xl border border-border bg-surface p-3 md:grid-cols-[18rem_minmax(0,1fr)_16rem]"
+                  className="grid gap-2 card p-3 md:grid-cols-[18rem_minmax(0,1fr)_16rem]"
                 >
                   <TextInput
                     aria-label="Trait"

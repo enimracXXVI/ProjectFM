@@ -195,7 +195,7 @@ export function Compare() {
         <Placeholder>Pick players above, or use “Compare” on a player's page.</Placeholder>
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 card px-3 py-2 text-sm">
             <label className="flex min-w-0 items-center gap-2">
               <span className="text-muted">Role</span>
               <select
@@ -255,7 +255,7 @@ export function Compare() {
               'min-[1760px]:grid-cols-[44rem_minmax(0,1fr)]',
             )}
           >
-            <div className="min-w-0 rounded-xl border border-border bg-surface p-3">
+            <div className="min-w-0 card p-3">
               <AttributeGrid
                 players={series.map((s) => ({ key: s.player.id, colour: s.color, p: s.player }))}
                 goalkeepers={kind === 'goalkeepers'}
@@ -632,7 +632,7 @@ export function CompareRows({ rows, series }: { rows: Row[]; series: Series[] })
 
       {/* Tablet and desktop: one block per group (Profile, Positions, Roles, Hidden), styled like
           the attribute card, flowing into as many columns as fit */}
-      <div className="@container hidden h-full rounded-xl border border-border bg-surface p-3 md:block">
+      <div className="@container hidden h-full card p-3 md:block">
         {/* One column: Profile, Positions, Roles, Hidden. Two: Profile, Positions and Roles on the
             left, Hidden on its own on the right. */}
         <div className="flex flex-col gap-3 @2xl:grid @2xl:grid-cols-2 @2xl:items-start @2xl:gap-x-4">

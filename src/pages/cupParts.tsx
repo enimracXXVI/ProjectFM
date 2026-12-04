@@ -580,7 +580,7 @@ function LeaguePhase({
               </button>
             ))}
           </div>
-          <div className="grid gap-0.5 rounded-xl border border-border bg-surface p-2 lg:grid-cols-2 lg:gap-x-4">
+          <div className="grid gap-0.5 card p-2 lg:grid-cols-2 lg:gap-x-4">
             {fixtures
               .filter((f) => matchdayOf(f) === md)
               .map((f, i) => (

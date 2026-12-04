@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
 import { ConesIcon } from '../components/ConesIcon'
 import { Face, Flag } from '../components/Pictures'
+import { PositionPills } from '../components/PositionPills'
 import { ChevronDown, ChevronUp, Scale, TrendingUp, Trophy, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { BOOL, SORT, TEXT, useUrlState, useUrlText } from '../lib/urlState'
@@ -582,7 +583,7 @@ export function Squad() {
                 <Link
                   to={`/squad/${p.id}`}
                   className={clsx(
-                    'block rounded-xl border border-border bg-surface p-3 active:bg-surface-2',
+                    'block card p-3 active:bg-surface-2',
                     !p.in_squad && 'opacity-50',
                   )}
                   style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
@@ -790,7 +791,10 @@ export function Squad() {
                           to={`/squad/${p.id}`}
                           className="inline-flex items-center gap-2 font-medium hover:text-accent"
                         >
-                          <Face id={p.fm_uid} className="size-6" />
+                          <Face
+                            id={p.fm_uid}
+                            className="size-7 rounded-full bg-surface-2 ring-1 ring-white/10"
+                          />
                           <span
                             style={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
                             title={
@@ -913,11 +917,15 @@ export function Squad() {
                               }
                             >
                               {c.key === 'nation' && <Flag nation={p.nation} />}
-                              {c.key === 'height_cm' && p.height_cm
-                                ? `${p.height_cm} cm`
-                                : STAR_KEYS.has(c.key)
-                                  ? (p.extra[c.label] ?? '–')
-                                  : (c.get(p) ?? '–')}
+                              {c.key === 'positions' ? (
+                                <PositionPills text={p.positions} className="flex-nowrap" />
+                              ) : c.key === 'height_cm' && p.height_cm ? (
+                                `${p.height_cm} cm`
+                              ) : STAR_KEYS.has(c.key) ? (
+                                (p.extra[c.label] ?? '–')
+                              ) : (
+                                (c.get(p) ?? '–')
+                              )}
                             </span>
                           </td>
                         )),
@@ -1398,7 +1406,7 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
       onClick={onClose}
     >
       <div
-        className="grid max-h-[85dvh] w-full max-w-lg grid-rows-[auto_minmax(0,1fr)] rounded-xl border border-border bg-surface shadow-2xl"
+        className="grid max-h-[85dvh] w-full max-w-lg grid-rows-[auto_minmax(0,1fr)] card shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-border p-3">

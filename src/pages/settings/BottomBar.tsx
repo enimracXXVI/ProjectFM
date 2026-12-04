@@ -42,7 +42,7 @@ export function BottomBarSettings() {
     >
       {/* Preview */}
       <div
-        className="mb-5 grid max-w-md rounded-xl border border-border bg-surface"
+        className="mb-5 grid max-w-md card"
         style={{ gridTemplateColumns: `repeat(${Math.max(bar.length, 1)}, minmax(0, 1fr))` }}
       >
         {bar.map((to) => {

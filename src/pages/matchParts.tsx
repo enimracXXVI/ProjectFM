@@ -79,7 +79,7 @@ export function MatchHero({
             : 1
           : null
   return (
-    <section className="relative mb-4 overflow-hidden rounded-2xl border border-border bg-surface">
+    <section className="relative mb-4 overflow-hidden card">
       <div
         className={clsx(
           'pointer-events-none absolute inset-0 bg-gradient-to-b to-transparent to-70%',
@@ -228,7 +228,7 @@ export function MatchTimeline({
   const kicks = (f.events ?? []).filter(([, t]) => t >= EVENT.kickScored)
   const marks = length === 120 ? [0, 45, 90, 105, 120] : [0, 45, 90]
   return (
-    <section className="mb-4 rounded-2xl border border-border bg-surface px-4 pt-3 pb-4 sm:px-6">
+    <section className="mb-4 card px-4 pt-3 pb-4 sm:px-6">
       <div className="flex items-center justify-between text-xs font-semibold">
         <span className={SIDE[0].text}>{homeName}</span>
         <span className="text-muted">Timeline</span>
@@ -470,7 +470,7 @@ export function MatchPitch({
     </div>
   )
   return (
-    <section className="@container mb-4 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+    <section className="@container mb-4 card p-3 sm:p-4">
       <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold">
         <span className={SIDE[0].text}>{homeName}</span>
         <span className="text-muted">Line-ups</span>
@@ -701,7 +701,7 @@ export function TopRated({
     .slice(1, count + 1)
   if (!all.length) return null
   return (
-    <section className="mb-4 rounded-2xl border border-border bg-surface p-4">
+    <section className="mb-4 card p-4">
       <h2 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">Top ratings</h2>
       <ol className="grid gap-1">
         {all.map(({ p, side }, i) => {

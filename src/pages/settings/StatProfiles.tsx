@@ -34,7 +34,7 @@ export function StatProfilesSettings() {
     ])
 
   const editor = (p: StatProfile) => (
-    <li key={p.id} className="grid gap-2 rounded-xl border border-border bg-surface p-3">
+    <li key={p.id} className="grid gap-2 card p-3">
       <div className="flex flex-wrap items-center gap-2">
         <TextInput
           aria-label="Name"

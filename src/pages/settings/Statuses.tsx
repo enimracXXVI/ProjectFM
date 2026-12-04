@@ -96,10 +96,7 @@ export function StatusesSettings() {
 
       <ul className="grid gap-3">
         {rows.map((r, i) => (
-          <li
-            key={i}
-            className="grid gap-2 rounded-xl border border-border bg-surface p-3 sm:grid-cols-[6rem_1fr_auto]"
-          >
+          <li key={i} className="grid gap-2 card p-3 sm:grid-cols-[6rem_1fr_auto]">
             <label className="grid gap-1 text-xs text-muted">
               Code
               <TextInput

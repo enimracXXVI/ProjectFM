@@ -36,12 +36,7 @@ export function ChartCard({
   className?: string
 }) {
   return (
-    <figure
-      className={
-        'flex h-full min-w-0 flex-col rounded-xl border border-border bg-surface p-3 ' +
-        (className ?? '')
-      }
-    >
+    <figure className={'flex h-full min-w-0 flex-col card p-3 ' + (className ?? '')}>
       <figcaption className="mb-1 flex min-h-10 items-center justify-between gap-2 text-sm font-semibold">
         {title ? (
           <>

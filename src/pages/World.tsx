@@ -1098,10 +1098,7 @@ export function World() {
       >
         {shown.map(({ row, score, stat, prof }) => (
           <li key={row[0]}>
-            <Link
-              to={`/world/${row[0]}`}
-              className="block rounded-xl border border-border bg-surface p-3"
-            >
+            <Link to={`/world/${row[0]}`} className="block card p-3">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-semibold">{row[1]}</span>
                 <CopyName name={row[1]} className="-my-1" />

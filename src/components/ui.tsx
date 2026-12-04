@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { InfoTip } from './ChartFrame'
 
 /**
@@ -20,7 +20,7 @@ export function PageHeader({
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
         {count !== undefined && count !== null && (
           <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted tabular-nums">
             {count}
@@ -34,19 +34,54 @@ export function PageHeader({
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <section className={clsx('rounded-xl border border-border bg-surface p-4', className)}>
-      {children}
-    </section>
-  )
+  return <section className={clsx('card p-4', className)}>{children}</section>
 }
 
-export function Stat({ label, value }: { label: string; value: ReactNode }) {
+/** Colour of a stat tile's icon and glow. */
+const TONE = {
+  green: { glow: 'bg-emerald-500/20', icon: 'bg-emerald-500/15 text-emerald-300' },
+  sky: { glow: 'bg-sky-500/20', icon: 'bg-sky-500/15 text-sky-300' },
+  violet: { glow: 'bg-violet-500/20', icon: 'bg-violet-500/15 text-violet-300' },
+  amber: { glow: 'bg-amber-500/20', icon: 'bg-amber-500/15 text-amber-300' },
+  red: { glow: 'bg-red-500/20', icon: 'bg-red-500/15 text-red-300' },
+  slate: { glow: 'bg-slate-400/10', icon: 'bg-slate-400/10 text-slate-300' },
+} as const
+
+/** A headline number: big value, small label, an icon in its colour and a soft glow. */
+export function Stat({
+  label,
+  value,
+  icon: Icon,
+  tone = 'slate',
+  sub,
+}: {
+  label: string
+  value: ReactNode
+  icon?: ComponentType<{ className?: string }>
+  tone?: keyof typeof TONE
+  sub?: ReactNode
+}) {
+  const t = TONE[tone]
   return (
-    <Card>
-      <p className="text-xs font-medium tracking-wide text-muted uppercase">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </Card>
+    <section className="relative overflow-hidden card p-4">
+      <span
+        className={clsx(
+          'pointer-events-none absolute -top-10 -right-10 size-28 rounded-full blur-2xl',
+          t.glow,
+        )}
+        aria-hidden
+      />
+      <div className="relative flex items-start justify-between gap-2">
+        <p className="text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</p>
+        {Icon && (
+          <span className={clsx('grid size-8 shrink-0 place-items-center rounded-lg', t.icon)}>
+            <Icon className="size-4" />
+          </span>
+        )}
+      </div>
+      <p className="relative mt-1 text-3xl font-extrabold tracking-tight tabular-nums">{value}</p>
+      {sub && <p className="relative mt-0.5 text-xs text-muted">{sub}</p>}
+    </section>
   )
 }
 
