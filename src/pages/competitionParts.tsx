@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { Link } from 'react-router-dom'
 import type { Fixture } from '../competitions/types'
 import { fixtureKey, resultFor, scoreText } from '../competitions/view'
+import { Emblem } from '../components/Emblem'
 
 const RESULT_COLOR = {
   W: 'bg-emerald-500 text-black',
@@ -35,6 +36,7 @@ export function FixtureRow({
   compDbId,
   label,
   showDate = true,
+  flags = false,
 }: {
   f: Fixture
   club: number
@@ -42,6 +44,8 @@ export function FixtureRow({
   /** Shown above the date, e.g. "MD1" or a cup round. */
   label?: string | null
   showDate?: boolean
+  /** Country flags beside the crests (continental competitions). */
+  flags?: boolean
 }) {
   const mine = f.home === club || f.away === club
   const content = (
@@ -53,9 +57,14 @@ export function FixtureRow({
         </span>
       )}
       <span
-        className={clsx('min-w-0 flex-1 truncate text-right', f.home === club && 'font-semibold')}
+        className={clsx(
+          'flex min-w-0 flex-1 items-center justify-end gap-1.5',
+          f.home === club && 'font-semibold',
+        )}
       >
-        {f.homeShort ?? f.homeName}
+        <span className="truncate">{f.homeShort ?? f.homeName}</span>
+        {flags && <Emblem kind="flag" id={f.homeNation} fallback />}
+        <Emblem kind="club" id={f.home} fallback />
       </span>
       <span
         className={clsx(
@@ -74,8 +83,15 @@ export function FixtureRow({
           scoreText(f)
         )}
       </span>
-      <span className={clsx('min-w-0 flex-1 truncate', f.away === club && 'font-semibold')}>
-        {f.awayShort ?? f.awayName}
+      <span
+        className={clsx(
+          'flex min-w-0 flex-1 items-center gap-1.5',
+          f.away === club && 'font-semibold',
+        )}
+      >
+        <Emblem kind="club" id={f.away} fallback />
+        {flags && <Emblem kind="flag" id={f.awayNation} fallback />}
+        <span className="truncate">{f.awayShort ?? f.awayName}</span>
       </span>
       <span className="w-5 shrink-0">
         <ResultBadge r={mine ? resultFor(f, club) : null} />

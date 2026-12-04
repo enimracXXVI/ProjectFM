@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { Emblem } from '../components/Emblem'
 import { RecordsCard } from '../components/RecordsCard'
 import { Card, PageHeader, Placeholder } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
@@ -65,7 +66,8 @@ export function Competitions() {
               return (
                 <Link key={c.id} to={`/competitions/${c.databaseId}?season=${data.season}`}>
                   <Card className="h-full transition-colors hover:border-muted">
-                    <div className="flex items-start gap-2">
+                    <div className="flex items-start gap-3">
+                      <Emblem kind="comp" id={c.databaseId} className="size-10 object-contain" />
                       <div className="min-w-0 flex-1">
                         <h2 className="font-semibold">{compLabel(config, c)}</h2>
                         <p className="text-xs text-muted">

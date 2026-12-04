@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 44
+READER_VERSION = 45
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -915,6 +915,12 @@ def _competitions(save, club_uid, club_name):
         if f.competition_id in comp_ids:
             by_comp.setdefault(f.competition_id, []).append(f)
 
+    # Each club's country (FM nation id, as flags use), for the continental competitions
+    nation_db = {n.nation_id: n.database_id for n in save.nations()}
+    club_nation = {
+        c.uid: nation_db.get(c.nation_id) for c in save.clubs() if c.nation_id is not None
+    }
+
     def fixture_row(f):
         return {
             "stage": f.stage_id,
@@ -937,6 +943,12 @@ def _competitions(save, club_uid, club_name):
             "neutral": f.is_neutral_venue,
             "stadium": f.stadium_name,
             "leg": f.unknown.get("leg") if f.unknown else None,
+            # FM's phase of the competition: in the Champions League (checked on the user's
+            # save against the real draw) 0 = Champions Path, 1 = League Path, 2 = league
+            # phase, 3 = knockout rounds
+            "phase": f.unknown.get("phase") if f.unknown else None,
+            "homeNation": club_nation.get(f.home_club_uid),
+            "awayNation": club_nation.get(f.away_club_uid),
             **events.get((f.home_team_id, f.away_team_id, f.date), {}),
         }
 

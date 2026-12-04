@@ -1,9 +1,9 @@
 import fmNations from '../data/fmNations.json'
 import type { Pictures } from '../data/config'
 
-export type PictureKind = 'face' | 'club' | 'flag'
+export type PictureKind = 'face' | 'club' | 'flag' | 'comp'
 
-/** Address of a face, crest or flag by FM Unique ID; null when pictures are off or no id. */
+/** Address of a face, crest, flag or competition logo by FM Unique ID; null when pictures are off or no id. */
 export function pictureUrl(
   p: Pictures,
   kind: PictureKind,

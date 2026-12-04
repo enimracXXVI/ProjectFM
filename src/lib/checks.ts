@@ -119,7 +119,7 @@ export function findChecks(
         continue
       }
       if (info.kind !== 'cup') continue
-      for (const r of cupRounds(c, config.learned.rounds ?? {})) {
+      for (const r of cupRounds(c, config.learned.rounds ?? {}, config.learned.phases ?? {})) {
         if (r.code === null || config.learned.rounds?.[String(r.code)]) continue
         if (rounds.some((x) => x.code === r.code)) continue
         rounds.push({

@@ -53,8 +53,8 @@ export function resultFor(f: Fixture, club: number): 'W' | 'D' | 'L' | null {
 
 export interface Tie {
   key: string
-  a: { club: number | null; name: string }
-  b: { club: number | null; name: string }
+  a: { club: number | null; name: string; nation?: number | null }
+  b: { club: number | null; name: string; nation?: number | null }
   legs: Fixture[]
   /** Aggregate goals for a and b over the played legs. */
   agg: [number, number] | null
@@ -63,54 +63,151 @@ export interface Tie {
 }
 
 export interface CupRound {
-  stage: number | null
+  /** Stable key: round code and path, or the stage for a round with no code. */
+  key: string
+  /** Every FM stage in the round (first and second legs are separate stages). */
+  stages: (number | null)[]
   code: number | null
+  /** FM's phase (path) when the round is split by it. */
+  phase: number | null
   name: string
   /** Earliest date of the round. */
   date: string | null
   ties: Tie[]
+  /** A league phase (one table, several matchdays): its games; ties is then empty. */
+  league?: Fixture[]
 }
 
-/** A cup's rounds in order, each with its ties (one or two legs). */
-export function cupRounds(comp: SaveCompetition, roundNames: Record<string, string>): CupRound[] {
+/** Path / phase names: the user's (Settings > Names), else those checked on a save. */
+export const DEFAULT_PHASES: Record<string, string> = {
+  // UEFA Champions League (checked on the user's save against the real draw)
+  '1301394:0': 'Champions Path',
+  '1301394:1': 'League Path',
+  '1301394:2': 'League phase',
+}
+
+export function phaseName(
+  phases: Record<string, string>,
+  compDbId: number | null,
+  phase: number | null,
+): string | null {
+  if (phase === null || phase === undefined) return null
+  const key = `${compDbId}:${phase}`
+  return phases[key] ?? DEFAULT_PHASES[key] ?? null
+}
+
+/** A stage played as a league: many clubs, each meeting several different opponents. */
+function isLeagueStage(fx: Fixture[]): boolean {
+  if (fx[0]?.round != null) return false
+  const games = new Map<number, number>()
+  for (const f of fx)
+    for (const c of [f.home, f.away]) if (c !== null) games.set(c, (games.get(c) ?? 0) + 1)
+  const pairs = new Set(fx.map((f) => [f.home, f.away].sort().join('-')))
+  return games.size >= 8 && pairs.size === fx.length && Math.min(...games.values()) >= 3
+}
+
+/**
+ * A cup's rounds in order. Games of the same round code and path are one round (FM keeps each
+ * leg as a stage of its own); the two legs of a tie are put together with the aggregate. A
+ * stage played as a league (the Champions League's league phase) is one round with its games.
+ */
+export function cupRounds(
+  comp: SaveCompetition,
+  roundNames: Record<string, string>,
+  phases: Record<string, string> = {},
+): CupRound[] {
   const byStage = new Map<number | null, Fixture[]>()
   for (const f of comp.fixtures) byStage.set(f.stage, [...(byStage.get(f.stage) ?? []), f])
-  const rounds = [...byStage.entries()]
-    .map(([stage, fx]) => ({ stage, fx, date: fx.map((f) => f.date ?? '').sort()[0] ?? null }))
-    .sort((x, y) => (x.date ?? '').localeCompare(y.date ?? ''))
-  return rounds.map(({ stage, fx, date }, i) => {
+  // Group the stages into rounds
+  const groups = new Map<string, { stages: (number | null)[]; fx: Fixture[]; league: boolean }>()
+  for (const [stage, fx] of byStage) {
+    const league = isLeagueStage(fx)
     const code = fx[0]?.round ?? null
-    const ties = new Map<string, Tie>()
-    for (const f of fx) {
-      const pair = [f.home, f.away].sort((x, y) => (x ?? 0) - (y ?? 0)).join('-')
-      const tie = ties.get(pair) ?? {
-        key: pair,
-        a: { club: f.home, name: f.homeShort ?? f.homeName ?? '?' },
-        b: { club: f.away, name: f.awayShort ?? f.awayName ?? '?' },
-        legs: [],
-        agg: null,
-      }
-      tie.legs.push(f)
-      ties.set(pair, tie)
-    }
-    for (const tie of ties.values()) {
-      const played = tie.legs.filter((l) => l.played && l.hg !== null)
-      if (!played.length) continue
-      tie.agg = played.reduce<[number, number]>(
-        ([a, b], l) => (l.home === tie.a.club ? [a + l.hg!, b + l.ag!] : [a + l.ag!, b + l.hg!]),
-        [0, 0],
-      )
-      const shootout = played.find((l) => l.pens)
-      if (shootout) tie.pensWinner = pensWinner(shootout)
-    }
+    const phase = fx[0]?.phase ?? null
+    const key = league || code === null ? `s${stage}` : `${code}|${phase ?? ''}`
+    const g = groups.get(key) ?? { stages: [], fx: [], league }
+    g.stages.push(stage)
+    g.fx.push(...fx)
+    groups.set(key, g)
+  }
+  // Codes played in more than one path get the path in their name
+  const pathsOf = new Map<number, Set<number | null>>()
+  for (const { fx } of groups.values()) {
+    const code = fx[0]?.round
+    if (code == null) continue
+    pathsOf.set(code, (pathsOf.get(code) ?? new Set()).add(fx[0]?.phase ?? null))
+  }
+  const firstDate = (fx: Fixture[]) => fx.map((f) => f.date ?? '').sort()[0] ?? null
+  const ordered = [...groups.entries()].sort(
+    ([ka, a], [kb, b]) =>
+      (firstDate(a.fx) ?? '').localeCompare(firstDate(b.fx) ?? '') || ka.localeCompare(kb),
+  )
+  return ordered.map(([key, { stages, fx, league }], i) => {
+    const code = fx[0]?.round ?? null
+    const phase = fx[0]?.phase ?? null
+    const path = phaseName(phases, comp.databaseId, phase)
+    const base = code !== null ? roundNames[String(code)] : null
+    const split = code !== null && (pathsOf.get(code)?.size ?? 0) > 1
+    const name = league
+      ? (path ?? base ?? 'League phase')
+      : base
+        ? split && path
+          ? `${base} · ${path}`
+          : base
+        : `Round ${i + 1}`
+    const sorted = [...fx].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
     return {
-      stage,
+      key,
+      stages,
       code,
-      name: (code !== null && roundNames[String(code)]) || `Round ${i + 1}`,
-      date,
-      ties: [...ties.values()],
+      phase: split || league ? phase : null,
+      name,
+      date: firstDate(fx),
+      ties: league ? [] : tiesOf(sorted),
+      ...(league ? { league: sorted } : {}),
     }
   })
+}
+
+/** Games paired into ties (one or two legs, in date order), with the aggregate. */
+function tiesOf(fx: Fixture[]): Tie[] {
+  const ties = new Map<string, Tie>()
+  for (const f of fx) {
+    const pair = [f.home, f.away].sort((x, y) => (x ?? 0) - (y ?? 0)).join('-')
+    const tie = ties.get(pair) ?? {
+      key: pair,
+      a: { club: f.home, name: f.homeShort ?? f.homeName ?? '?', nation: f.homeNation ?? null },
+      b: { club: f.away, name: f.awayShort ?? f.awayName ?? '?', nation: f.awayNation ?? null },
+      legs: [],
+      agg: null,
+    }
+    tie.legs.push(f)
+    ties.set(pair, tie)
+  }
+  for (const tie of ties.values()) {
+    const played = tie.legs.filter((l) => l.played && l.hg !== null)
+    if (!played.length) continue
+    tie.agg = played.reduce<[number, number]>(
+      ([a, b], l) => (l.home === tie.a.club ? [a + l.hg!, b + l.ag!] : [a + l.ag!, b + l.hg!]),
+      [0, 0],
+    )
+    const shootout = played.find((l) => l.pens)
+    if (shootout) tie.pensWinner = pensWinner(shootout)
+  }
+  return [...ties.values()]
+}
+
+/** The club that went through, once every leg is played (null while open or unknown). */
+export function tieWinner(t: Tie): number | null {
+  if (!t.agg || !t.legs.every((l) => l.played)) return null
+  if (t.agg[0] !== t.agg[1]) return t.agg[0] > t.agg[1] ? t.a.club : t.b.club
+  return t.pensWinner ?? null
+}
+
+/** A club's goals in one game. */
+export function goalsOf(f: Fixture, club: number | null): number | null {
+  if (!f.played || f.hg === null || f.ag === null) return null
+  return f.home === club ? f.hg : f.ag
 }
 
 export interface Leader {
@@ -164,3 +261,11 @@ export function matchLines(file: CompetitionsFile, compId: number, f: Fixture): 
 }
 
 export const seasonLabel = (year: number) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`
+
+/** True when the competition has clubs from more than one country (show flags then). */
+export function isInternational(fixtures: Fixture[]): boolean {
+  const nations = new Set<number>()
+  for (const f of fixtures)
+    for (const n of [f.homeNation, f.awayNation]) if (n != null) nations.add(n)
+  return nations.size > 1
+}

@@ -19,6 +19,7 @@ import {
   compInfo,
   compLabel,
   cupRounds,
+  isInternational,
   leaders,
   myFixtures,
   type Leader,
@@ -31,6 +32,8 @@ import { useConfig } from '../lib/config'
 import { SERIES_COLORS } from '../lib/seriesColors'
 import { PlayerLink } from '../components/PlayerLink'
 import { FixtureRow, ResultBadge, Tabs } from './competitionParts'
+import { CupRounds } from './cupParts'
+import { Emblem } from '../components/Emblem'
 
 export function Competition() {
   const { dbId = '' } = useParams()
@@ -54,7 +57,10 @@ export function Competition() {
       >
         <ArrowLeft className="size-4" aria-hidden /> Competitions
       </Link>
-      <h1 className="mb-4 text-2xl font-bold tracking-tight">{compLabel(config, comp)}</h1>
+      <h1 className="mb-4 flex items-center gap-3 text-2xl font-bold tracking-tight">
+        <Emblem kind="comp" id={comp.databaseId} className="size-12 object-contain" />
+        {compLabel(config, comp)}
+      </h1>
       {kind === 'league' ? (
         <League file={data} comp={comp} />
       ) : kind === 'cup' ? (
@@ -349,18 +355,26 @@ function MyGames({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition
   const config = useConfig()
   const games = myFixtures(file, comp)
   const kind = compInfo(config, comp)?.kind
-  const rounds = kind === 'cup' ? cupRounds(comp, config.learned.rounds ?? {}) : []
+  const rounds =
+    kind === 'cup' ? cupRounds(comp, config.learned.rounds ?? {}, config.learned.phases ?? {}) : []
   const labelOf = (f: (typeof games)[number]) =>
     kind === 'league'
       ? `MD${matchdayOf(f)}`
       : kind === 'cup'
-        ? (rounds.find((r) => r.stage === f.stage)?.name ?? null)
+        ? (rounds.find((r) => r.stages.includes(f.stage))?.name ?? null)
         : null
   return (
     <Card className="grid grid-cols-[minmax(0,1fr)] gap-0.5 p-2">
       {games.length === 0 && <p className="p-2 text-sm text-muted">No games.</p>}
       {games.map((f, i) => (
-        <FixtureRow key={i} f={f} club={file.club} compDbId={comp.databaseId} label={labelOf(f)} />
+        <FixtureRow
+          key={i}
+          f={f}
+          club={file.club}
+          compDbId={comp.databaseId}
+          label={labelOf(f)}
+          flags={isInternational(comp.fixtures)}
+        />
       ))}
     </Card>
   )
@@ -488,7 +502,7 @@ function Cup({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) 
     'rounds',
     TEXT as never,
   )
-  const rounds = cupRounds(comp, config.learned.rounds ?? {})
+  const rounds = cupRounds(comp, config.learned.rounds ?? {}, config.learned.phases ?? {})
   return (
     <>
       <Tabs
@@ -500,48 +514,7 @@ function Cup({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) 
           ['players', 'Players'],
         ]}
       />
-      {tab === 'rounds' && (
-        <div className="columns-1 gap-4 xl:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-          {rounds.map((r) => {
-            const mineFirst = [...r.ties].sort(
-              (a, b) =>
-                Number([b.a.club, b.b.club].includes(file.club)) -
-                Number([a.a.club, a.b.club].includes(file.club)),
-            )
-            return (
-              <section key={String(r.stage)}>
-                <h2 className="mb-1 text-sm font-semibold">
-                  {r.name}
-                  <span className="ml-2 text-xs font-normal text-muted">{r.date}</span>
-                </h2>
-                <Card className="grid grid-cols-[minmax(0,1fr)] gap-0.5 p-2">
-                  {mineFirst.map((t) =>
-                    t.legs.length === 1 ? (
-                      <FixtureRow
-                        key={t.key}
-                        f={t.legs[0]}
-                        club={file.club}
-                        compDbId={comp.databaseId}
-                      />
-                    ) : (
-                      <div key={t.key} className="rounded-lg border border-border/60 p-1">
-                        {t.legs.map((f, i) => (
-                          <FixtureRow key={i} f={f} club={file.club} compDbId={comp.databaseId} />
-                        ))}
-                        {t.agg && (
-                          <p className="px-2 pb-1 text-xs text-muted">
-                            Aggregate {t.a.name} {t.agg[0]} – {t.agg[1]} {t.b.name}
-                          </p>
-                        )}
-                      </div>
-                    ),
-                  )}
-                </Card>
-              </section>
-            )
-          })}
-        </div>
-      )}
+      {tab === 'rounds' && <CupRounds file={file} comp={comp} rounds={rounds} />}
       {tab === 'fixtures' && <MyGames file={file} comp={comp} />}
       {tab === 'players' && <Players file={file} comp={comp} />}
     </>

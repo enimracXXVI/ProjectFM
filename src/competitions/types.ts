@@ -74,6 +74,12 @@ export interface Fixture {
   neutral: boolean | null
   stadium: string | null
   leg: number | null
+  /** FM's phase (reader 45): Champions League 0 Champions Path, 1 League Path, 2 league
+   *  phase, 3 knockouts. */
+  phase?: number | null
+  /** Clubs' countries, FM nation ids (reader 45). */
+  homeNation?: number | null
+  awayNation?: number | null
   /** Shoot-out score (home, away) when the match went to penalties. */
   pens?: [number, number]
   /** Goals and shoot-out kicks in order (reader 11 and later). */

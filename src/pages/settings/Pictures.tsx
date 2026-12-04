@@ -20,7 +20,7 @@ export function PicturesSettings() {
     setPrev(JSON.stringify(stored))
     setForm(stored)
   }
-  const field = (key: 'base' | 'face' | 'club' | 'flag', label: string) => (
+  const field = (key: 'base' | 'face' | 'club' | 'flag' | 'comp', label: string) => (
     <label className="grid gap-1 text-xs text-muted">
       {label}
       <TextInput
@@ -34,7 +34,7 @@ export function PicturesSettings() {
   return (
     <SettingsShell
       title="Pictures"
-      subtitle="Player faces, club crests and nation flags, loaded from an online picture database by the FM Unique ID of the player, club or nation. Pictures the database does not have are left out."
+      subtitle="Player faces, club crests, nation flags and competition logos, loaded from an online picture database by the FM Unique ID of the player, club or nation. Pictures the database does not have are left out."
       dirty={JSON.stringify(form) !== prev}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
@@ -56,6 +56,7 @@ export function PicturesSettings() {
         {field('face', 'Faces ({id} = player Unique ID)')}
         {field('club', 'Club crests ({id} = club Unique ID)')}
         {field('flag', 'Flags ({id} = nation Unique ID)')}
+        {field('comp', 'Competition logos ({id} = competition Unique ID)')}
         <p className="text-xs text-muted">
           Example: {pictureUrl({ ...form, enabled: true }, 'face', 2000024341)}
         </p>

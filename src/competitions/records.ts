@@ -122,12 +122,26 @@ export function achievements(files: CompetitionsFile[], config: AppConfig): Achi
           finished,
         })
       } else {
-        const rounds = cupRounds(c, config.learned.rounds ?? {})
-        const mineIn = rounds.filter((r) =>
-          r.ties.some((t) => t.a.club === file.club || t.b.club === file.club),
+        const rounds = cupRounds(c, config.learned.rounds ?? {}, config.learned.phases ?? {})
+        const mineIn = rounds.filter(
+          (r) =>
+            r.ties.some((t) => t.a.club === file.club || t.b.club === file.club) ||
+            r.league?.some((f) => f.home === file.club || f.away === file.club),
         )
         const last = mineIn.at(-1)
         if (!last) continue
+        // Last seen in a league phase: still in it, or out once all its games are played
+        if (last.league) {
+          // Out only when later rounds exist without the club
+          const out_ = last.league.every((f) => f.played) && last !== rounds.at(-1)
+          out.push({
+            ...base,
+            result: out_ ? `Out in ${last.name}` : last.name,
+            trophy: false,
+            finished: out_,
+          })
+          continue
+        }
         const tie = last.ties.find((t) => t.a.club === file.club || t.b.club === file.club)!
         const isFinal = last === rounds.at(-1) && last.ties.length === 1
         const done = tie.legs.every((l) => l.played)

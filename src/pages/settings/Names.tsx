@@ -1,3 +1,4 @@
+import { DEFAULT_PHASES } from '../../competitions/view'
 import { TextInput } from '../../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
@@ -32,6 +33,7 @@ export function NamesSettings() {
   const stored = {
     morale: rows({ ...MORALE_WORDS, ...config.learned.morale }),
     rounds: rows(config.learned.rounds ?? {}),
+    phases: rows({ ...DEFAULT_PHASES, ...config.learned.phases }),
     jobs: rows({ ...JOB_BY_CODE, ...config.learned.jobs }),
     comps: Object.entries(config.competitions).map(
       ([id, c]) => [id, c.name, c.kind] as [string, string, CompetitionKind],
@@ -50,6 +52,7 @@ export function NamesSettings() {
         ...config.learned,
         morale: toMap(form.morale),
         rounds: toMap(form.rounds),
+        phases: toMap(form.phases),
         jobs,
       })
       await saveConfig(
@@ -67,7 +70,13 @@ export function NamesSettings() {
   })
   const reset = useMutation({
     mutationFn: async () => {
-      await saveConfig('learned', { ...config.learned, morale: {}, rounds: {}, jobs: {} })
+      await saveConfig('learned', {
+        ...config.learned,
+        morale: {},
+        rounds: {},
+        phases: {},
+        jobs: {},
+      })
       await saveConfig('competitions', DEFAULT_CONFIG.competitions)
     },
     onSuccess: () => qc.invalidateQueries(),
@@ -217,6 +226,45 @@ export function NamesSettings() {
                 />
               }
               onRemove={() => setForm({ ...form, rounds: form.rounds.filter((_, j) => j !== i) })}
+            />
+          ))}
+        </Block>
+
+        <Block
+          title="Competition paths (competition ID:phase → name)"
+          onAdd={() => setForm({ ...form, phases: [...form.phases, ['', '']] })}
+        >
+          {form.phases.map(([v, w], i) => (
+            <PairRow
+              key={i}
+              left={
+                <TextInput
+                  aria-label="Competition ID and phase"
+                  value={v}
+                  placeholder="1301394:0"
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      phases: form.phases.map((r, j) => (j === i ? [e.target.value, r[1]] : r)),
+                    })
+                  }
+                  className={num}
+                />
+              }
+              right={
+                <TextInput
+                  aria-label={`Name of ${v}`}
+                  value={w}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      phases: form.phases.map((r, j) => (j === i ? [r[0], e.target.value] : r)),
+                    })
+                  }
+                  className={field}
+                />
+              }
+              onRemove={() => setForm({ ...form, phases: form.phases.filter((_, j) => j !== i) })}
             />
           ))}
         </Block>

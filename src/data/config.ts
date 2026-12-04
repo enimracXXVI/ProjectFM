@@ -77,6 +77,8 @@ export interface Pictures {
   face: string
   club: string
   flag: string
+  /** Competition logos. */
+  comp: string
 }
 
 /** sortitoutsi's free picture database (faces, crests and flags by FM Unique ID). */
@@ -86,6 +88,8 @@ export const DEFAULT_PICTURES: Pictures = {
   face: 'face/face_{id}.png',
   club: 'team/club_{id}.png',
   flag: 'flags/flag_{id}.png',
+  // As the user found on sortitoutsi
+  comp: 'comp/comp_{id}.png',
 }
 
 export type Layout = Record<Role, AttributeSection[][]>
@@ -215,6 +219,8 @@ export interface Learned {
   knowledge: Record<string, string>
   /** Cup round names by FM round code. */
   rounds?: Record<string, string>
+  /** Path / phase names by "competition ID:phase" (e.g. Champions Path). */
+  phases?: Record<string, string>
   /** Staff job titles by the save's job code. */
   jobs?: Record<string, string>
 }
