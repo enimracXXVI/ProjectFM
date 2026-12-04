@@ -69,59 +69,61 @@ export function Match() {
 
   return (
     <>
-      <MatchHero
-        f={f}
-        comp={comp.databaseId}
-        compName={compLabel(config, comp)}
-        homeName={homeName}
-        awayName={awayName}
-        shapes={shapes}
-        result={isMine ? resultFor(f, data.club) : null}
-        backTo={`/competitions/${dbId}?season=${data.season ?? ''}`}
-      />
-
-      {(f.events?.length ?? 0) > 0 && (
-        <MatchTimeline
-          f={f}
-          homeName={homeName}
-          awayName={awayName}
-          home={report?.homePlayers}
-          away={report?.awayPlayers}
-        />
-      )}
-
-      {report?.homePlayers && report.awayPlayers && (
-        <MatchPitch
-          home={report.homePlayers}
-          away={report.awayPlayers}
-          homeName={homeName}
-          awayName={awayName}
-          linkOf={linkOf}
-        />
-      )}
-
-      <div className="grid items-start gap-x-4 lg:grid-cols-2">
-        {report?.homePlayers && report.awayPlayers && (
-          <div className="min-w-0">
-            <PlayerOfMatch
-              home={report.homePlayers}
-              away={report.awayPlayers}
-              teamName={(side) => (side === 0 ? homeName : awayName)}
-              linkOf={linkOf}
-            />
-            <TopRated home={report.homePlayers} away={report.awayPlayers} linkOf={linkOf} />
-          </div>
-        )}
-        {report?.homeTeam && report.awayTeam && (
-          <div className="mb-4 min-w-0">
-            <MatchStatsCard
-              homeTeam={report.homeTeam}
-              awayTeam={report.awayTeam}
+      {/* Score, timeline and line-ups on the left; stats and best players beside them */}
+      <div className="grid items-start gap-x-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(22rem,1fr)]">
+        <div className="min-w-0">
+          <MatchHero
+            f={f}
+            comp={comp.databaseId}
+            compName={compLabel(config, comp)}
+            homeName={homeName}
+            awayName={awayName}
+            shapes={shapes}
+            result={isMine ? resultFor(f, data.club) : null}
+            backTo={`/competitions/${dbId}?season=${data.season ?? ''}`}
+          />
+          {(f.events?.length ?? 0) > 0 && (
+            <MatchTimeline
+              f={f}
               homeName={homeName}
               awayName={awayName}
+              home={report?.homePlayers}
+              away={report?.awayPlayers}
             />
-          </div>
-        )}
+          )}
+          {report?.homePlayers && report.awayPlayers && (
+            <MatchPitch
+              home={report.homePlayers}
+              away={report.awayPlayers}
+              homeName={homeName}
+              awayName={awayName}
+              linkOf={linkOf}
+            />
+          )}
+        </div>
+        <div className="min-w-0">
+          {report?.homeTeam && report.awayTeam && (
+            <div className="mb-4">
+              <MatchStatsCard
+                homeTeam={report.homeTeam}
+                awayTeam={report.awayTeam}
+                homeName={homeName}
+                awayName={awayName}
+              />
+            </div>
+          )}
+          {report?.homePlayers && report.awayPlayers && (
+            <>
+              <PlayerOfMatch
+                home={report.homePlayers}
+                away={report.awayPlayers}
+                teamName={(side) => (side === 0 ? homeName : awayName)}
+                linkOf={linkOf}
+              />
+              <TopRated home={report.homePlayers} away={report.awayPlayers} linkOf={linkOf} />
+            </>
+          )}
+        </div>
       </div>
 
       {report?.homePlayers && report.awayPlayers ? (

@@ -58,7 +58,7 @@ export function MatchStatsCard({
         )}
         <span className="min-w-0 truncate text-right text-rose-300">{awayName}</span>
       </div>
-      <ul className="grid gap-3">
+      <ul className="grid gap-2.5">
         {rows.map((r) => {
           const total = r.home + r.away
           const hw = total > 0 ? (r.home / total) * 100 : 0

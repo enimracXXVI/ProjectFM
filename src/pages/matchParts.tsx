@@ -86,7 +86,7 @@ export function MatchHero({
         className="pointer-events-none absolute inset-x-0 top-0 h-full bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_60%)]"
         aria-hidden
       />
-      <div className="relative px-4 pt-3 pb-5 sm:px-8">
+      <div className="relative px-4 pt-3 pb-4 sm:px-8">
         <Link
           to={backTo}
           className="mx-auto flex w-fit items-center gap-2 rounded-full bg-black/20 px-3 py-1 text-xs text-muted hover:text-text"
@@ -97,7 +97,7 @@ export function MatchHero({
           {f.stadium && <span className="hidden sm:inline">· {f.stadium}</span>}
         </Link>
 
-        <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 sm:gap-8">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 sm:gap-8">
           {teams.map((t, i) => {
             const team = (
               <div key={t.side} className="flex min-w-0 flex-col items-center gap-2 text-center">
@@ -129,7 +129,7 @@ export function MatchHero({
             ) : (
               <div key="score-and-away" className="contents">
                 <div className="flex flex-col items-center pt-2 sm:pt-4">
-                  <div className="flex items-center gap-2 text-5xl leading-none font-black tracking-tight tabular-nums sm:gap-3 sm:text-7xl">
+                  <div className="flex items-center gap-2 text-5xl leading-none font-black tracking-tight tabular-nums sm:gap-3 sm:text-6xl">
                     <span className={winner === 1 ? 'text-muted' : undefined}>{f.hg ?? '–'}</span>
                     <span className="text-3xl text-muted/60 sm:text-5xl">:</span>
                     <span className={winner === 0 ? 'text-muted' : undefined}>{f.ag ?? '–'}</span>
@@ -164,7 +164,7 @@ function Scorers({ f }: { f: Fixture }) {
   const sides = [scorerLines(f, 0), scorerLines(f, 1)]
   if (!sides[0].length && !sides[1].length) return null
   return (
-    <div className="mt-4 grid grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)] gap-x-3 border-t border-white/5 pt-3 text-xs sm:text-sm">
+    <div className="mt-3 grid grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)] gap-x-3 border-t border-white/5 pt-2.5 text-xs sm:text-sm">
       {sides.map((list, side) => (
         <ul
           key={side}
@@ -220,7 +220,7 @@ export function MatchTimeline({
         <span className="text-muted">Timeline</span>
         <span className={SIDE[1].text}>{awayName}</span>
       </div>
-      <div className="relative mx-3 mt-1 h-32">
+      <div className="relative mx-3 h-28">
         {/* Halves */}
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-surface-2">
           <div
@@ -363,11 +363,11 @@ export function MatchPitch({
   const dot = (p: ReportPlayer, side: 0 | 1) => {
     const link = linkOf(p)
     const body = (
-      <span className="flex w-16 flex-col items-center sm:w-20">
+      <span className="flex w-[4.5rem] flex-col items-center @5xl:w-20">
         <span className="relative">
           <span
             className={clsx(
-              'grid size-7 place-items-center overflow-hidden rounded-full bg-slate-900/80 ring-2 md:size-10',
+              'grid size-7 place-items-center overflow-hidden rounded-full bg-slate-900/80 ring-2 @2xl:size-8 @5xl:size-10',
               SIDE[side].ring,
             )}
           >
@@ -419,7 +419,7 @@ export function MatchPitch({
     <div
       className={clsx(
         'relative overflow-hidden rounded-xl bg-emerald-900/60',
-        landscape ? 'hidden aspect-[105/62] md:block' : 'aspect-[62/128] md:hidden',
+        landscape ? 'hidden aspect-[105/62] @2xl:block' : 'aspect-[62/128] @2xl:hidden',
       )}
       style={{
         backgroundImage: landscape
@@ -456,7 +456,7 @@ export function MatchPitch({
     </div>
   )
   return (
-    <section className="mb-4 rounded-2xl border border-border bg-surface p-3 sm:p-4">
+    <section className="@container mb-4 rounded-2xl border border-border bg-surface p-3 sm:p-4">
       <div className="mb-2 flex items-center justify-between px-1 text-xs font-semibold">
         <span className={SIDE[0].text}>{homeName}</span>
         <span className="text-muted">Line-ups</span>
@@ -601,7 +601,7 @@ export function PlayerOfMatch({
     p.name
   )
   return (
-    <section className="relative mb-4 overflow-hidden rounded-2xl border border-amber-400/30 bg-surface p-4">
+    <section className="@container relative mb-4 overflow-hidden rounded-2xl border border-amber-400/30 bg-surface p-4">
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-400/15 via-transparent to-transparent"
         aria-hidden
@@ -628,7 +628,7 @@ export function PlayerOfMatch({
           <p className={clsx('truncate text-xs', SIDE[side].text)}>{teamName(side)}</p>
         </div>
       </div>
-      <dl className="relative mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <dl className="relative mt-3 grid grid-cols-3 gap-2 @lg:grid-cols-6">
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-lg bg-black/20 px-2 py-1.5 text-center">
             <dd className="text-base font-bold tabular-nums">{value}</dd>
