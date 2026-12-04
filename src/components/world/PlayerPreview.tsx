@@ -150,6 +150,7 @@ export function PlayerPreview({
       ) : profile && result ? (
         <>
           <PizzaChart
+            stretch={false}
             action={<ProfileSelect value={profile.id} onChange={setPicked} />}
             slices={slices}
             series={[{ name: row[1], color: '#4aa3ff', parts: result.parts, score: result.score }]}

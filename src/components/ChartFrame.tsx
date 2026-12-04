@@ -27,6 +27,7 @@ export function ChartCard({
   action,
   children,
   className,
+  stretch = true,
 }: {
   /** Left out when the control (e.g. the profile picker) already says what the chart shows. */
   title?: ReactNode
@@ -34,9 +35,13 @@ export function ChartCard({
   action?: ReactNode
   children: ReactNode
   className?: string
+  /** Fill the height of its row (false: only as tall as the chart, e.g. in a side panel). */
+  stretch?: boolean
 }) {
   return (
-    <figure className={'flex h-full min-w-0 flex-col card p-3 ' + (className ?? '')}>
+    <figure
+      className={'flex min-w-0 flex-col card p-3 ' + (stretch ? 'h-full ' : '') + (className ?? '')}
+    >
       <figcaption className="mb-1 flex min-h-10 items-center justify-between gap-2 text-sm font-semibold">
         {title ? (
           <>

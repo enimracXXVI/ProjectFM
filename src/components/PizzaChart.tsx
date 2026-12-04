@@ -51,6 +51,7 @@ export function PizzaChart({
   series,
   colors,
   note,
+  stretch,
 }: {
   /** Left out when the profile picker is shown instead. */
   title?: ReactNode
@@ -61,6 +62,8 @@ export function PizzaChart({
   colors: Record<string, string>
   /** The explanation behind the (i) (who the percentiles are against). */
   note?: ReactNode
+  /** False in a side panel: only as tall as the chart. */
+  stretch?: boolean
 }) {
   const [active, setActive] = useState<number | null>(null)
   const n = slices.length
@@ -81,7 +84,7 @@ export function PizzaChart({
     </>
   )
   return (
-    <ChartCard title={title} action={action} info={info}>
+    <ChartCard title={title} action={action} info={info} stretch={stretch}>
       {n < 3 ? (
         <p className="text-sm text-muted">This profile has too few figures for a pizza.</p>
       ) : (
