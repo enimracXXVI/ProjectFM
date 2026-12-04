@@ -1,6 +1,17 @@
 import { InfoTip } from '../components/ChartFrame'
 import { SearchInput } from '../components/TextInput'
-import { ChevronRight } from 'lucide-react'
+import { clsx } from 'clsx'
+import {
+  Binoculars,
+  ChevronRight,
+  Database,
+  Dumbbell,
+  Shirt,
+  Smartphone,
+  Upload,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ErrorText, Field } from '../components/form'
@@ -11,6 +22,17 @@ import { useChecks } from '../lib/useChecks'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { setPassword, signOut } from '../lib/authActions'
 import { SETTINGS_GROUPS } from './settings/sections'
+
+/** Each settings group's icon and colour. */
+const GROUP_ICON: Record<string, [LucideIcon, string]> = {
+  'Import and help': [Upload, 'bg-sky-500/15 text-sky-300'],
+  App: [Smartphone, 'bg-violet-500/15 text-violet-300'],
+  Players: [Users, 'bg-emerald-500/15 text-emerald-300'],
+  'Roles and tactics': [Shirt, 'bg-amber-500/15 text-amber-300'],
+  Training: [Dumbbell, 'bg-rose-500/15 text-rose-300'],
+  'Staff and scouting': [Binoculars, 'bg-teal-500/15 text-teal-300'],
+  'FM game data': [Database, 'bg-slate-400/15 text-slate-300'],
+}
 
 export function SettingsPage() {
   const checks = useChecks()
@@ -61,7 +83,20 @@ export function SettingsPage() {
           if (!items.length) return null
           return (
             <Card key={g.title}>
-              <h2 className="mb-2 flex items-center gap-1 font-semibold">
+              <h2 className="mb-2 flex items-center gap-2.5 font-semibold">
+                {GROUP_ICON[g.title] && (
+                  <span
+                    className={clsx(
+                      'grid size-8 shrink-0 place-items-center rounded-lg',
+                      GROUP_ICON[g.title][1],
+                    )}
+                  >
+                    {(() => {
+                      const Icon = GROUP_ICON[g.title][0]
+                      return <Icon className="size-4" aria-hidden />
+                    })()}
+                  </span>
+                )}
                 {g.title}
                 {g.intro && <InfoTip text={g.intro} />}
               </h2>

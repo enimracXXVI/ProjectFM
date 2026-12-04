@@ -48,6 +48,8 @@ export function Dashboard() {
   ).filter((k): k is [string, string] => !!k[1])
   const summary = comps ? seasonSummary(comps, config) : null
   const players = comps ? playerSeasons(comps, config) : []
+  // Enough games to count among the best ratings: 40% of the most anyone played (at least 1)
+  const minApps = Math.max(1, Math.round(Math.max(0, ...players.map((p) => p.apps)) * 0.4))
   const squadId = new Map((data ?? []).map((p) => [p.fm_uid, p.id]))
   const playerLink = (uid: number) =>
     squadId.get(uid) ? `/squad/${squadId.get(uid)}` : `/world/${uid}`
@@ -178,7 +180,7 @@ export function Dashboard() {
           <Leaders
             title="Best ratings"
             players={players
-              .filter((p) => p.rating !== null && p.apps >= 3)
+              .filter((p) => p.rating !== null && p.apps >= minApps)
               .sort((a, b) => b.rating! - a.rating!)
               .slice(0, 5)}
             value={(p) => p.rating!.toFixed(2)}

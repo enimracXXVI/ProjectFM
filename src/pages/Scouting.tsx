@@ -119,25 +119,60 @@ export function Scouting() {
               <li key={r.id}>
                 <Link
                   to={`/scouting/${r.id}`}
-                  className="flex h-full items-start gap-3 card p-4 hover:border-muted"
+                  className={clsx(
+                    'group relative flex h-full flex-col overflow-hidden card p-4 transition-colors hover:border-accent/40',
+                    !head && !regionScouts.length && 'opacity-75 hover:opacity-100',
+                  )}
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{r.name}</p>
-                    <p
-                      className={clsx(
-                        'mt-1 flex items-center gap-1 text-sm',
-                        head ? 'text-text' : 'text-amber-400',
-                      )}
-                    >
-                      <Crown className="size-3.5 shrink-0" aria-hidden />
-                      {head ? head.name : 'No head of region'}
-                    </p>
-                    <p className="mt-1 text-xs text-muted">
-                      {regionScouts.length} scout{regionScouts.length === 1 ? '' : 's'} ·{' '}
-                      {covered.size} / {r.countries.length} countries covered
-                    </p>
+                  {(head || regionScouts.length > 0) && (
+                    <span
+                      className="pointer-events-none absolute -top-12 -right-12 size-36 rounded-full bg-accent/10 blur-3xl"
+                      aria-hidden
+                    />
+                  )}
+                  <div className="relative flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-bold">{r.name}</p>
+                      <p
+                        className={clsx(
+                          'mt-1 flex items-center gap-1 text-sm',
+                          head ? 'text-text' : 'text-amber-400',
+                        )}
+                      >
+                        <Crown className="size-3.5 shrink-0" aria-hidden />
+                        {head ? head.name : 'No head of region'}
+                      </p>
+                    </div>
+                    <span className="text-right">
+                      <span className="block text-2xl leading-none font-black tabular-nums">
+                        {regionScouts.length}
+                      </span>
+                      <span className="text-[11px] text-muted">
+                        scout{regionScouts.length === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="mt-1 size-4 text-muted transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
                   </div>
-                  <ChevronRight className="mt-1 size-4 text-muted" aria-hidden />
+                  {/* Countries covered by the region's scouts */}
+                  <div className="relative mt-auto pt-3">
+                    <div className="flex justify-between text-xs text-muted tabular-nums">
+                      <span>Countries covered</span>
+                      <span>
+                        {covered.size} / {r.countries.length}
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{
+                          width: `${(covered.size / Math.max(1, r.countries.length)) * 100}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 </Link>
               </li>
             )

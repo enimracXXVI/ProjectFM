@@ -1,13 +1,10 @@
 import { clsx } from 'clsx'
-import { ArrowUpDown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Emblem } from '../components/Emblem'
 import { Face } from '../components/Pictures'
 import { Tooltip } from '../components/Tooltip'
 import {
-  goalTimeline,
   lastName,
-  matchLength,
   playerOfMatch,
   ratingBg,
   scorerLines,
@@ -160,6 +157,7 @@ export function MatchHero({
         </div>
 
         <Scorers f={f} home={home} away={away} />
+        {f.pens && <Shootout f={f} />}
       </div>
     </section>
   )
@@ -199,125 +197,6 @@ function Scorers({ f, home, away }: { f: Fixture; home?: ReportPlayer[]; away?: 
         </ul>
       ))}
     </div>
-  )
-}
-
-/** The match on a line: goals above (home) and below (away), the score after each. */
-export function MatchTimeline({
-  f,
-  homeName,
-  awayName,
-  home,
-  away,
-}: {
-  f: Fixture
-  homeName: string
-  awayName: string
-  home?: ReportPlayer[]
-  away?: ReportPlayer[]
-}) {
-  const goals = goalTimeline(f)
-  const length = matchLength(f)
-  const at = (m: number, added = 0) => `${(Math.min(m + added * 0.3, length) / length) * 100}%`
-  // Substitutions, when the report has them
-  const subs = [home, away].map((list) =>
-    (list ?? [])
-      .filter((p) => !p.start && p.on)
-      .map((p) => ({ minute: p.on!, name: p.name ?? 'Unknown', for: p.for })),
-  )
-  const kicks = (f.events ?? []).filter(([, t]) => t >= EVENT.kickScored)
-  const marks = length === 120 ? [0, 45, 90, 105, 120] : [0, 45, 90]
-  return (
-    <section className="mb-4 card px-4 pt-3 pb-4 sm:px-6">
-      <div className="flex items-center justify-between text-xs font-semibold">
-        <span className={SIDE[0].text}>{homeName}</span>
-        <span className="text-muted">Timeline</span>
-        <span className={SIDE[1].text}>{awayName}</span>
-      </div>
-      <div className="relative mx-3 h-28">
-        {/* Halves */}
-        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-surface-2">
-          <div
-            className="absolute inset-y-0 left-1/2 w-px bg-border"
-            style={{ left: at(45) }}
-            aria-hidden
-          />
-          {length === 120 && (
-            <div
-              className="absolute inset-y-0 right-0 bg-accent/25"
-              style={{ left: at(90) }}
-              aria-hidden
-            />
-          )}
-        </div>
-        {marks.map((m) => (
-          <span
-            key={m}
-            className="absolute top-1/2 mt-2 -translate-x-1/2 text-[10px] text-muted tabular-nums"
-            style={{ left: at(m) }}
-          >
-            {m === 45 ? 'HT' : m === 90 && length === 90 ? 'FT' : `${m}′`}
-          </span>
-        ))}
-        {[0, 1].map((side) =>
-          subs[side].map((s, i) => (
-            <span
-              key={`s${side}-${i}`}
-              className={clsx(
-                'absolute -translate-x-1/2',
-                side === 0 ? 'bottom-1/2 mb-1.5' : 'top-1/2 mt-1.5',
-              )}
-              style={{ left: at(s.minute) }}
-            >
-              <Tooltip text={`${s.minute}′ ${s.name} on${s.for ? ` for ${s.for}` : ''}`}>
-                <ArrowUpDown
-                  className={clsx('block size-3 opacity-60', SIDE[side].text)}
-                  aria-label="Substitution"
-                />
-              </Tooltip>
-            </span>
-          )),
-        )}
-        {goals.map(({ e, score }, i) => {
-          const [side, type, minute, added, scorer] = e
-          return (
-            <span
-              key={i}
-              className={clsx(
-                'absolute z-10 -translate-x-1/2',
-                side === 0 ? 'bottom-1/2 mb-1.5' : 'top-1/2 mt-1.5',
-              )}
-              style={{ left: at(minute, added) }}
-            >
-              <Tooltip
-                text={`${minute}${added ? `+${added}` : ''}′ ${scorer ?? 'Unknown'}${type === EVENT.penalty ? ' (pen)' : type === EVENT.ownGoal ? ' (og)' : ''} · ${score[0]}–${score[1]}`}
-              >
-                <span
-                  className={clsx(
-                    'flex items-center',
-                    side === 0 ? 'flex-col' : 'flex-col-reverse',
-                  )}
-                >
-                  <span className="max-w-20 truncate text-[10px] font-medium text-text">
-                    {scorer ? lastName(scorer) : '?'}
-                  </span>
-                  <span
-                    className={clsx(
-                      'my-0.5 grid h-5 min-w-8 place-items-center rounded-full px-1 text-[10px] font-bold text-slate-950 tabular-nums shadow-lg',
-                      SIDE[side].bg,
-                    )}
-                  >
-                    {score[0]}–{score[1]}
-                  </span>
-                  <span className={clsx('h-3.5 w-px', SIDE[side].bg)} aria-hidden />
-                </span>
-              </Tooltip>
-            </span>
-          )
-        })}
-      </div>
-      {kicks.length > 0 && <Shootout f={f} />}
-    </section>
   )
 }
 

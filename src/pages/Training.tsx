@@ -281,13 +281,26 @@ function Focuses({ focuses }: { focuses: TrainingFocus[] }) {
         {lists.map(([title, list]) => (
           <section key={title} className="grid content-start gap-1">
             <h3 className="text-xs font-semibold text-muted">{title}</h3>
-            <ul className="grid gap-1 text-sm">
+            <ul className="grid gap-1.5 sm:grid-cols-2">
               {list.map((f) => (
-                <li key={`${f.code}-${f.name}`}>
-                  <span className="font-semibold">{f.name}</span>
-                  <span className="text-muted">
-                    {' '}
-                    · {f.attributes.length ? f.attributes.map(label).join(', ') : 'not set'}
+                <li
+                  key={`${f.code}-${f.name}`}
+                  className="rounded-xl border border-white/5 bg-surface-2/50 px-3 py-2"
+                >
+                  <span className="block text-sm font-semibold">{f.name}</span>
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {f.attributes.length ? (
+                      f.attributes.map((a) => (
+                        <span
+                          key={a}
+                          className="rounded-md bg-accent/10 px-1.5 py-px text-[11px] font-medium text-emerald-300"
+                        >
+                          {label(a)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-[11px] text-muted">not set</span>
+                    )}
                   </span>
                 </li>
               ))}

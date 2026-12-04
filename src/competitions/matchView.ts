@@ -1,19 +1,9 @@
 /** Helpers for the match page: goal lists, running score, player of the match, pitch places. */
 import { pitchPlaces } from '../tactics/positions'
 import type { PositionCode } from '../tactics/types'
-import { extraTime } from './view'
 import { EVENT, type Fixture, type MatchEvent, type ReportPlayer } from './types'
 
 export const isGoal = (e: MatchEvent) => e[1] <= EVENT.penalty
-
-/** Goals in order with the score after each. */
-export function goalTimeline(f: Fixture): { e: MatchEvent; score: [number, number] }[] {
-  const score: [number, number] = [0, 0]
-  return (f.events ?? []).filter(isGoal).map((e) => {
-    score[e[0]]++
-    return { e, score: [score[0], score[1]] }
-  })
-}
 
 /**
  * One side's goals in order: minute, scorer, assister, and (pen) / (og). FM names the assister
@@ -95,9 +85,6 @@ export function startersOnPitch(players: ReportPlayer[]) {
     r === 0 ? 0.04 : used.length < 2 ? 0.6 : 0.28 + (used.indexOf(r) / (used.length - 1)) * 0.66
   return xi.map((p, i) => ({ p, x: places[i].x, y: depth(rowOf(codes[i])) }))
 }
-
-/** How long the match ran, for the timeline: 120 with extra time, else 90. */
-export const matchLength = (f: Fixture) => (extraTime(f) ? 120 : 90)
 
 export const ratingColor = (r: number | null) =>
   r === null

@@ -16,7 +16,7 @@ import { matchLinkKey } from '../data/notes'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { lastName, ratingColor } from '../competitions/matchView'
-import { MatchHero, MatchPitch, MatchTimeline, PlayerOfMatch, TopRated } from './matchParts'
+import { MatchHero, MatchPitch, PlayerOfMatch, TopRated } from './matchParts'
 
 export function Match() {
   const { dbId = '', key = '' } = useParams()
@@ -84,15 +84,6 @@ export function Match() {
             home={report?.homePlayers}
             away={report?.awayPlayers}
           />
-          {(f.events?.length ?? 0) > 0 && (
-            <MatchTimeline
-              f={f}
-              homeName={homeName}
-              awayName={awayName}
-              home={report?.homePlayers}
-              away={report?.awayPlayers}
-            />
-          )}
           {report?.homePlayers && report.awayPlayers && (
             <MatchPitch
               home={report.homePlayers}

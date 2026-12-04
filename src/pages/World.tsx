@@ -16,6 +16,7 @@ import {
   type StatKind,
 } from '../world/stats'
 import { ClubCrest, Face, Flag } from '../components/Pictures'
+import { PositionPills } from '../components/PositionPills'
 import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { loadSeasonStats } from '../world/storage'
@@ -1272,7 +1273,9 @@ export function World() {
                   </td>
                 )}
                 <td className="px-3 py-2">{row[2] ?? '–'}</td>
-                <td className="px-3 py-2 whitespace-nowrap text-muted">{row[7] ?? '–'}</td>
+                <td className="px-3 py-2">
+                  <PositionPills text={row[7]} className="flex-nowrap" />
+                </td>
                 <td className="px-3 py-2 whitespace-nowrap text-muted">
                   <span className="inline-flex items-center gap-1.5">
                     <Flag nation={row[3]} />
