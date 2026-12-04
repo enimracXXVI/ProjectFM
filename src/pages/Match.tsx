@@ -70,7 +70,7 @@ export function Match() {
   return (
     <>
       {/* Score, timeline and line-ups on the left; stats and best players beside them */}
-      <div className="grid items-start gap-x-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(22rem,1fr)]">
+      <div className="grid items-start gap-x-4 xl:grid-cols-2">
         <div className="min-w-0">
           <MatchHero
             f={f}
@@ -81,6 +81,8 @@ export function Match() {
             shapes={shapes}
             result={isMine ? resultFor(f, data.club) : null}
             backTo={`/competitions/${dbId}?season=${data.season ?? ''}`}
+            home={report?.homePlayers}
+            away={report?.awayPlayers}
           />
           {(f.events?.length ?? 0) > 0 && (
             <MatchTimeline
@@ -118,6 +120,7 @@ export function Match() {
                 home={report.homePlayers}
                 away={report.awayPlayers}
                 teamName={(side) => (side === 0 ? homeName : awayName)}
+                against={[f.ag, f.hg]}
                 linkOf={linkOf}
               />
               <TopRated home={report.homePlayers} away={report.awayPlayers} linkOf={linkOf} />

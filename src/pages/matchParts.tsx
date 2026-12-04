@@ -38,7 +38,12 @@ export function MatchHero({
   shapes,
   result,
   backTo,
+  home,
+  away,
 }: {
+  /** Match report line-ups, to fill in assisters FM did not name on the goal. */
+  home?: ReportPlayer[]
+  away?: ReportPlayer[]
   f: Fixture
   comp: number | null
   compName: string
@@ -154,36 +159,45 @@ export function MatchHero({
           })}
         </div>
 
-        <Scorers f={f} />
+        <Scorers f={f} home={home} away={away} />
       </div>
     </section>
   )
 }
 
-function Scorers({ f }: { f: Fixture }) {
-  const sides = [scorerLines(f, 0), scorerLines(f, 1)]
-  if (!sides[0].length && !sides[1].length) return null
+function Scorers({ f, home, away }: { f: Fixture; home?: ReportPlayer[]; away?: ReportPlayer[] }) {
+  const sides = [scorerLines(f, 0, home), scorerLines(f, 1, away)]
+  if (!sides[0].goals.length && !sides[1].goals.length) return null
+  // Minutes face the middle; the assister follows the scorer, muted (as Sofascore shows them)
   return (
-    <div className="mt-3 grid grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)] gap-x-3 border-t border-white/5 pt-2.5 text-xs sm:text-sm">
-      {sides.map((list, side) => (
-        <ul
-          key={side}
-          className={clsx(
-            'grid content-start gap-0.5',
-            side === 0 ? 'col-start-1 text-right' : 'col-start-3',
-          )}
-        >
-          {list.map((s) => (
-            <li key={s.name} className="truncate">
-              <span className="font-medium">{s.name}</span>{' '}
-              <span className="text-muted tabular-nums">{s.minutes.join(', ')}</span>
+    <div className="mt-3 grid grid-cols-2 gap-x-6 border-t border-white/5 pt-2.5 text-xs sm:text-sm">
+      {sides.map(({ goals, unplaced }, side) => (
+        <ul key={side} className="grid content-start gap-0.5">
+          {goals.map((g, i) => (
+            <li
+              key={i}
+              className={clsx(
+                'flex min-w-0 items-baseline gap-1.5',
+                side === 0 && 'flex-row-reverse text-right',
+              )}
+            >
+              <span className="w-10 shrink-0 font-semibold text-muted tabular-nums">
+                {g.minute}
+              </span>
+              <span className="min-w-0 truncate">
+                <span className="font-medium">{g.scorer}</span>
+                {g.tag && <span className="text-muted"> ({g.tag})</span>}
+                {g.assist && <span className="text-muted"> {g.assist}</span>}
+              </span>
             </li>
           ))}
+          {unplaced.length > 0 && (
+            <li className={clsx('truncate text-muted', side === 0 && 'text-right')}>
+              Assists: {unplaced.map(([name, n]) => (n > 1 ? `${name} ${n}` : name)).join(', ')}
+            </li>
+          )}
         </ul>
       ))}
-      <span className="col-start-2 row-start-1 text-center" aria-hidden>
-        ⚽
-      </span>
     </div>
   )
 }
@@ -363,7 +377,7 @@ export function MatchPitch({
   const dot = (p: ReportPlayer, side: 0 | 1) => {
     const link = linkOf(p)
     const body = (
-      <span className="flex w-[4.5rem] flex-col items-center @5xl:w-20">
+      <span className="flex w-14 flex-col items-center @3xl:w-[4.5rem] @5xl:w-20">
         <span className="relative">
           <span
             className={clsx(
@@ -419,7 +433,7 @@ export function MatchPitch({
     <div
       className={clsx(
         'relative overflow-hidden rounded-xl bg-emerald-900/60',
-        landscape ? 'hidden aspect-[105/62] @2xl:block' : 'aspect-[62/128] @2xl:hidden',
+        landscape ? 'hidden aspect-[105/66] @xl:block' : 'aspect-[62/128] @xl:hidden',
       )}
       style={{
         backgroundImage: landscape
@@ -575,9 +589,12 @@ export function PlayerOfMatch({
   away,
   teamName,
   linkOf,
+  against,
 }: {
   home: ReportPlayer[]
   away: ReportPlayer[]
+  /** Goals each side conceded (home, away). */
+  against: [number | null, number | null]
   teamName: (side: 0 | 1) => string
   linkOf: (p: ReportPlayer) => string | null
 }) {
@@ -585,14 +602,37 @@ export function PlayerOfMatch({
   if (!best) return null
   const { p, side } = best
   const link = linkOf(p)
-  const stats: [string, string | number][] = [
-    ['Goals', p.goals],
-    ['Assists', p.assists],
-    ['Shots', p.shots ? `${p.onTarget}/${p.shots}` : 0],
-    ['xG', p.xg.toFixed(2)],
-    ['Passes', p.passes ? `${Math.round((p.passesDone / p.passes) * 100)}%` : '–'],
-    ['Tackles', p.tackles ? `${p.tacklesWon}/${p.tackles}` : 0],
-  ]
+  const conceded = side === 0 ? against[0] : against[1]
+  const pct = (done: number, all: number) => (all ? `${Math.round((done / all) * 100)}%` : '–')
+  const keeper = p.pos === 'GK'
+  const defender = ['DL', 'DC', 'DR', 'WBL', 'WBR', 'DM'].includes(p.pos ?? '')
+  // A keeper's line has no shots or goals: show what the report has for him
+  const stats: [string, string | number][] = keeper
+    ? [
+        ['Conceded', conceded ?? '–'],
+        ['Clean sheet', conceded === 0 ? 'Yes' : 'No'],
+        ['Passes', p.passes ? `${p.passesDone}/${p.passes}` : 0],
+        ['Pass %', pct(p.passesDone, p.passes)],
+        ['Headers', p.aerials ? `${p.headersWon}/${p.aerials}` : 0],
+        ['Tackles', p.tackles ? `${p.tacklesWon}/${p.tackles}` : 0],
+      ]
+    : defender
+      ? [
+          ['Tackles', p.tackles ? `${p.tacklesWon}/${p.tackles}` : 0],
+          ['Headers', p.aerials ? `${p.headersWon}/${p.aerials}` : 0],
+          ['Pass %', pct(p.passesDone, p.passes)],
+          ['Goals', p.goals],
+          ['Assists', p.assists],
+          ['Shots', p.shots ? `${p.onTarget}/${p.shots}` : 0],
+        ]
+      : [
+          ['Goals', p.goals],
+          ['Assists', p.assists],
+          ['Shots', p.shots ? `${p.onTarget}/${p.shots}` : 0],
+          ['xG', p.xg.toFixed(2)],
+          ['Pass %', pct(p.passesDone, p.passes)],
+          ['Tackles', p.tackles ? `${p.tacklesWon}/${p.tackles}` : 0],
+        ]
   const name = link ? (
     <Link to={link} className="hover:text-accent">
       {p.name}

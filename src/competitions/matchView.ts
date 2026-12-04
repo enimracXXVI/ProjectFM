@@ -15,16 +15,45 @@ export function goalTimeline(f: Fixture): { e: MatchEvent; score: [number, numbe
   })
 }
 
-/** Scorers per side, one entry per player with all his minutes: "Džeko 23′, 67′ (pen)". */
-export function scorerLines(f: Fixture, side: 0 | 1): { name: string; minutes: string[] }[] {
-  const out = new Map<string, string[]>()
-  for (const [s, type, minute, added, scorer] of (f.events ?? []).filter(isGoal)) {
-    if (s !== side) continue
-    const name = scorer ?? 'Unknown'
-    const tag = type === EVENT.penalty ? ' (pen)' : type === EVENT.ownGoal ? ' (og)' : ''
-    out.set(name, [...(out.get(name) ?? []), `${added ? `${minute}+${added}` : minute}′${tag}`])
+/**
+ * One side's goals in order: minute, scorer, assister, and (pen) / (og). FM names the assister
+ * on only a few goals (about 1 in 40); the rest come from the match report's assist counts when
+ * they leave no doubt (one player with as many assists as goals still without one). Assists that
+ * cannot be placed are listed apart ("Çalhanoğlu 2").
+ */
+export function scorerLines(
+  f: Fixture,
+  side: 0 | 1,
+  players?: ReportPlayer[],
+): {
+  goals: { minute: string; scorer: string; assist: string | null; tag: string }[]
+  unplaced: [string, number][]
+} {
+  const goals = goalsOf(f, side)
+  let unplaced: [string, number][] = []
+  if (players) {
+    const left = new Map<string, number>()
+    for (const p of players) if (p.assists && p.name) left.set(p.name, p.assists)
+    for (const g of goals)
+      if (g.assist && left.has(g.assist)) left.set(g.assist, left.get(g.assist)! - 1)
+    const open = goals.filter((g) => !g.assist && g.tag !== 'og')
+    const rest = [...left].filter(([, n]) => n > 0)
+    if (open.length && rest.length === 1 && rest[0][1] === open.length)
+      for (const g of open) g.assist = rest[0][0]
+    else unplaced = rest
   }
-  return [...out].map(([name, minutes]) => ({ name, minutes }))
+  return { goals, unplaced }
+}
+
+function goalsOf(f: Fixture, side: 0 | 1) {
+  return (f.events ?? [])
+    .filter((e) => isGoal(e) && e[0] === side)
+    .map(([, type, minute, added, scorer, assist]) => ({
+      minute: `${added ? `${minute}+${added}` : minute}′`,
+      scorer: scorer ?? 'Unknown',
+      assist: type === EVENT.goal ? assist : null,
+      tag: type === EVENT.penalty ? 'pen' : type === EVENT.ownGoal ? 'og' : '',
+    }))
 }
 
 /** Highest-rated player of the match (both teams), with his side. */
