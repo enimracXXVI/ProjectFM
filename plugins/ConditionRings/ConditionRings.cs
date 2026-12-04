@@ -17,7 +17,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectfm.conditionrings", "ProjectFM Condition Rings", "1.13.0")]
+    [BepInPlugin("projectfm.conditionrings", "ProjectFM Condition Rings", "1.14.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -32,7 +32,7 @@ namespace ProjectFM.ConditionRings
     }
 
     /// <summary>
-    /// The user's settings, in ConditionRings.cfg next to the plugin (BepInEx\plugins\ProjectFM\ConditionRings). The file is checked
+    /// The user's settings, in BepInEx\config\projectFM.FM27.ConditionRings.cfg. The file is checked
     /// every 2 seconds (only its saved time) and read again when it changes, so edits show in game
     /// without a restart.
     /// </summary>
@@ -101,10 +101,29 @@ namespace ProjectFM.ConditionRings
         public Color Red = Hex("#EB4236");
         public Color Text = Hex("#FFFFFF");
 
-        public static readonly string Path =
-            System.IO.Path.Combine(
-                System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? BepInEx.Paths.PluginPath,
-                "ConditionRings.cfg");
+        public static readonly string Path = Locate();
+
+        /// <summary>
+        /// BepInEx\config\projectFM.FM27.ConditionRings.cfg. A ConditionRings.cfg still next to the
+        /// plugin (where older versions kept it) is moved there the first time.
+        /// </summary>
+        private static string Locate()
+        {
+            var path = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "projectFM.FM27.ConditionRings.cfg");
+            try
+            {
+                var old = System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? BepInEx.Paths.PluginPath,
+                    "ConditionRings.cfg");
+                if (!File.Exists(path) && File.Exists(old))
+                {
+                    Directory.CreateDirectory(BepInEx.Paths.ConfigPath);
+                    File.Move(old, path);
+                }
+            }
+            catch { }
+            return path;
+        }
 
         public static Color Hex(string h)
         {

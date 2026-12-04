@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace ProjectFM.MatchColumns
 {
-    [BepInPlugin("projectfm.matchcolumns", "ProjectFM Match Columns", "1.1.0")]
+    [BepInPlugin("projectfm.matchcolumns", "ProjectFM Match Columns", "1.2.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -38,12 +38,33 @@ namespace ProjectFM.MatchColumns
         }
     }
 
-    /// <summary>MatchColumns.cfg next to the plugin.</summary>
+    /// <summary>
+    /// BepInEx\config\projectFM.FM27.MatchColumns.cfg, with the column list beside it. Files still
+    /// next to the plugin (where older versions kept them) are moved there the first time.
+    /// </summary>
     internal static class Settings
     {
         public static readonly List<(string id, float width)> TeamTalk = new(), StatsView = new();
-        public static readonly string Folder = System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath;
-        private static readonly string Path = System.IO.Path.Combine(Folder, "MatchColumns.cfg");
+        public static readonly string Folder = Paths.ConfigPath;
+        private static readonly string Path = Locate("MatchColumns.cfg", "projectFM.FM27.MatchColumns.cfg");
+        public static readonly string ListPath = Locate("MatchColumns-list.txt", "projectFM.FM27.MatchColumns-list.txt");
+
+        private static string Locate(string oldName, string name)
+        {
+            var path = System.IO.Path.Combine(Folder, name);
+            try
+            {
+                var old = System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, oldName);
+                if (!File.Exists(path) && File.Exists(old))
+                {
+                    Directory.CreateDirectory(Folder);
+                    File.Move(old, path);
+                }
+            }
+            catch { }
+            return path;
+        }
 
         public static string Names(List<(string id, float width)> l) => l.Count == 0 ? "off" : string.Join(", ", l.ConvertAll(c => c.id));
 
@@ -56,7 +77,7 @@ namespace ProjectFM.MatchColumns
                     {
                         "# ProjectFM Match Columns: FM squad-table columns in match screens. Restart FM after changing.",
                         "# List columns in order, separated by commas; add :width to set a width, e.g. morale:140.",
-                        "# Every column name you can use is in MatchColumns-list.txt (written once FM's squad table loads).",
+                        "# Every column name you can use is in projectFM.FM27.MatchColumns-list.txt (written once FM's squad table loads).",
                         "# Leave a line empty to turn that part off.",
                         "",
                         "# Team talk table (pre-match, half time, full time): added after Match Sharpness",
@@ -230,7 +251,7 @@ namespace ProjectFM.MatchColumns
                 if (kept.ContainsKey(id) || missing.Contains(id)) continue;
                 TableTemplate.RowData src = null;
                 for (int i = 0; i < rows.Length; i++) if (rows[i].m_id == id) { src = rows[i]; break; }
-                if (src == null) { missing.Add(id); Plugin.L.LogWarning($"match columns: there is no FM column '{id}' (see MatchColumns-list.txt)"); continue; }
+                if (src == null) { missing.Add(id); Plugin.L.LogWarning($"match columns: there is no FM column '{id}' (see projectFM.FM27.MatchColumns-list.txt)"); continue; }
                 var copy = src.MemberwiseClone().Cast<TableTemplate.RowData>();
                 copy.m_valueBindings = Remaps(src.m_valueBindings, null, null);
                 copy.m_footerValueBindings = Remaps(src.m_footerValueBindings, null, null);
@@ -324,7 +345,7 @@ namespace ProjectFM.MatchColumns
             return c;
         }
 
-        /// <summary>MatchColumns-list.txt: every FM squad-table column that can be used.</summary>
+        /// <summary>projectFM.FM27.MatchColumns-list.txt: every FM squad-table column that can be used.</summary>
         private static void WriteList(TableTemplate players)
         {
             try
@@ -333,8 +354,8 @@ namespace ProjectFM.MatchColumns
                 var ids = new List<string>();
                 for (int i = 0; i < rows.Length; i++) ids.Add($"{rows[i].m_id} ({rows[i].m_defaultWidth:0})");
                 ids.Sort(StringComparer.Ordinal);
-                ids.InsertRange(0, new[] { "# Columns you can put in MatchColumns.cfg (FM's squad-table columns), with FM's default width.", "# Not all of them may work in match tables; try and see." });
-                File.WriteAllLines(System.IO.Path.Combine(Settings.Folder, "MatchColumns-list.txt"), ids);
+                ids.InsertRange(0, new[] { "# Columns you can put in projectFM.FM27.MatchColumns.cfg (FM's squad-table columns), with FM's default width.", "# Not all of them may work in match tables; try and see." });
+                File.WriteAllLines(Settings.ListPath, ids);
             }
             catch (Exception e) { Plugin.L.LogWarning("match columns: column list: " + e.Message); }
         }
