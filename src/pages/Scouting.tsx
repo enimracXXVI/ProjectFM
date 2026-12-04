@@ -1,4 +1,3 @@
-import { TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ChevronRight, Crown, Globe } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -15,28 +14,18 @@ export function Scouting() {
   const { data: staff, isPending } = useStaff(career.id)
   const save = useSaveScouting(career)
   const net = career.scouting ?? {}
-  const season = career.current_season ?? 'current'
-  const limit = net.limits?.[season]
 
   const scouts = (staff ?? []).filter(isScout)
   const byId = new Map((staff ?? []).map((s) => [s.id, s]))
   const unassigned = scouts.filter(
     (s) => !net.scouts?.[s.id] && headedRegions(net, s.id).length === 0,
   )
-  const over = limit != null && scouts.length > limit
-
-  const setLimit = (value: string) => {
-    const n = value === '' ? undefined : Math.max(0, Number(value) || 0)
-    const limits = { ...net.limits }
-    if (n === undefined) delete limits[season]
-    else limits[season] = n
-    save.mutate({ ...net, limits })
-  }
 
   return (
     <>
       <PageHeader
         title="Scouting network"
+        count={scouts.length ? `${scouts.length} scouts` : undefined}
         actions={
           <Link
             to="/world"
@@ -48,39 +37,7 @@ export function Scouting() {
         }
       />
 
-      <Card className="mb-5">
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="grid gap-1 text-sm">
-            <span className="text-muted">Scouts allowed by the board</span>
-            <TextInput
-              type="number"
-              min={0}
-              inputMode="numeric"
-              defaultValue={limit ?? ''}
-              key={`${season}-${limit}`}
-              onBlur={(e) => e.target.value !== String(limit ?? '') && setLimit(e.target.value)}
-              className="min-h-11 w-28 rounded-lg border border-border bg-surface-2 px-3 text-base"
-            />
-          </label>
-          <div className="min-w-48 flex-1">
-            <p className="text-sm">
-              <span className={clsx('text-2xl font-semibold tabular-nums', over && 'text-red-400')}>
-                {scouts.length}
-              </span>
-              <span className="text-muted"> / {limit ?? '–'} scouts employed</span>
-            </p>
-            {limit != null && limit > 0 && (
-              <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  className={clsx('h-full rounded-full', over ? 'bg-red-500' : 'bg-accent')}
-                  style={{ width: `${Math.min(100, (scouts.length / limit) * 100)}%` }}
-                />
-              </div>
-            )}
-          </div>
-        </div>
-        <ErrorText error={save.error} />
-      </Card>
+      <ErrorText error={save.error} />
 
       {!isPending && scouts.length === 0 && (
         <Placeholder>

@@ -1,12 +1,11 @@
 import { clsx } from 'clsx'
-import { Baby, CalendarDays, HeartPulse, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Crest } from '../components/Crest'
 import { Emblem } from '../components/Emblem'
 import { NotesPanel } from '../components/NotesPanel'
 import { Face } from '../components/Pictures'
 import { SectionLinks } from '../components/SectionLinks'
-import { Placeholder, Stat } from '../components/ui'
+import { Placeholder } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
 import {
   ordinal,
@@ -35,10 +34,6 @@ export function Dashboard() {
   const { data: comps } = useCompetitions(career.id, null)
   const squad = (data ?? []).filter((p) => p.in_squad)
   const checks = useChecks()
-  const ages = squad.map((p) => p.age).filter((a): a is number => a != null)
-  const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : '–'
-  const injured = squad.filter((p) => p.extra.status === 'Inj').length
-  const u21 = ages.filter((a) => a <= 21).length
   const kits = (
     [
       ['Home', career.kit_home_url],
@@ -156,15 +151,8 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Squad size" value={squad.length} icon={Users} tone="green" />
-        <Stat label="Average age" value={avgAge} icon={CalendarDays} tone="sky" />
-        <Stat label="U20 players" value={u21} icon={Baby} tone="violet" />
-        <Stat label="Injured" value={injured} icon={HeartPulse} tone={injured ? 'red' : 'slate'} />
-      </div>
-
       {players.length > 0 && (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           <Leaders
             title="Top scorers"
             players={[...players]

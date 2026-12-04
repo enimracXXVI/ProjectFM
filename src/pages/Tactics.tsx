@@ -84,6 +84,7 @@ import { FM_TEMPLATES, templateTactic } from '../tactics/templates'
 import { tacticComplexity } from '../tactics/complexity'
 import { ratingSet } from '../tactics/matchData'
 import { byLastName, shortName } from '../lib/names'
+import { positionTone } from '../components/positionTone'
 
 /** Pitch coordinates (0–1, own goal at 0) of an FM position on FM's grid. */
 /**
@@ -667,14 +668,21 @@ function TacticEditor({ tactic }: { tactic: TacticRow }) {
                   'z-[1] min-w-0 self-center rounded-lg border bg-surface/95 px-0.5 py-1 text-center leading-tight shadow sm:px-1',
                   active === i ? 'border-accent ring-2 ring-accent/50' : 'border-border',
                   !positions[i] && 'border-amber-400',
+                  'border-t-[3px]',
+                  positionTone(atFm[i]?.id ?? positions[i]).border,
                 )}
               >
-                <span className="block text-[10px] text-muted">
-                  {atFm[i]?.id ?? positions[i] ?? '?'}
+                <span className="flex items-center justify-center gap-1 text-[10px] text-muted">
+                  <span
+                    className={clsx(
+                      'rounded px-1 font-semibold',
+                      positionTone(atFm[i]?.id ?? positions[i]).pill,
+                    )}
+                  >
+                    {atFm[i]?.id ?? positions[i] ?? '?'}
+                  </span>
                   {score !== null && (
-                    <span className={clsx('ml-1 font-semibold', scoreTextColor(score))}>
-                      {score}
-                    </span>
+                    <span className={clsx('font-semibold', scoreTextColor(score))}>{score}</span>
                   )}
                 </span>
                 <span

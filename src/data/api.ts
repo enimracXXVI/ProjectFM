@@ -59,7 +59,7 @@ export async function deleteCareer(id: string): Promise<void> {
 export interface FreshStart {
   /** Squad players, their history and the import log. */
   squad: boolean
-  /** Staff and the scouting network (scouts, heads of region, board limits). */
+  /** Staff and the scouting network (scouts, heads of region). */
   staff: boolean
 }
 

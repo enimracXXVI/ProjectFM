@@ -784,7 +784,16 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
 }
 
 /** The Profile tab: desktop side card + attribute columns; mobile compact grid + details. */
-export function ProfileTab({ data, footer }: { data: ProfileData; footer?: ReactNode }) {
+export function ProfileTab({
+  data,
+  footer,
+  extra,
+}: {
+  data: ProfileData
+  footer?: ReactNode
+  /** More boxes under the attributes (contract, plan, notes), beside the long side card. */
+  extra?: ReactNode
+}) {
   const [roleId, setRoleId] = useUrlState('highlight', '', TEXT)
   const highlight = useHighlight(roleId)
   return (
@@ -795,9 +804,12 @@ export function ProfileTab({ data, footer }: { data: ProfileData; footer?: React
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
           <Details data={data} withFeet />
         </div>
-        <div className="self-start card p-4">
-          <AttributesWide data={data} highlight={highlight} />
-          {footer && <div className="mt-3 text-xs text-muted">{footer}</div>}
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="card p-4">
+            <AttributesWide data={data} highlight={highlight} />
+            {footer && <div className="mt-3 text-xs text-muted">{footer}</div>}
+          </div>
+          {extra}
         </div>
       </div>
       <div className="grid gap-3 lg:hidden">
@@ -811,6 +823,7 @@ export function ProfileTab({ data, footer }: { data: ProfileData; footer?: React
         <div className="min-w-0 card p-4">
           <Details data={data} withFeet={false} />
         </div>
+        {extra}
       </div>
     </>
   )

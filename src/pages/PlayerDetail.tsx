@@ -41,14 +41,16 @@ import { FOCUS_KEY } from '../training/focus'
 
 const HIDDEN_LIST = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
 
-type Tab = 'profile' | 'development' | 'contract' | 'stats' | 'notes'
+type Tab = 'profile' | 'development' | 'contract' | 'stats'
 
 export function PlayerDetail() {
   const { id = '' } = useParams()
   const config = useConfig()
   const career = useCurrentCareer()
   const navigate = useNavigate()
-  const [tab, setTab] = useUrlState<Tab>('tab', 'profile', TEXT as never)
+  const [urlTab, setTab] = useUrlState<Tab | 'notes'>('tab', 'profile', TEXT as never)
+  // Notes moved onto the Profile tab: old links to the Notes tab land there
+  const tab: Tab = urlTab === 'notes' ? 'profile' : urlTab
   const { data: p, isPending, error } = usePlayer(id)
   const { data: allSnapshots } = useSnapshots(id)
   const snapshots = allSnapshots?.filter((s) => Object.keys(s.attributes).length > 0)
@@ -119,9 +121,8 @@ export function PlayerDetail() {
   const tabs: [Tab, string][] = [
     ['profile', 'Profile'],
     ['development', 'Development'],
-    ['contract', 'Contract & Stats'],
+    ['contract', 'Personal & Stats'],
     ['stats', 'Season stats'],
-    ['notes', 'Notes'],
   ]
 
   return (
@@ -161,6 +162,15 @@ export function PlayerDetail() {
       {tab === 'profile' && (
         <ProfileTab
           data={data}
+          extra={
+            <>
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                <ContractCard player={p} club={career.club} />
+                <PlanCard player={p} />
+              </div>
+              <NotesPanel scope={{ kind: 'player', id: p.id }} />
+            </>
+          }
           footer={
             latest && (
               <>
@@ -173,19 +183,14 @@ export function PlayerDetail() {
           }
         />
       )}
-      {tab === 'profile' && <PlanCard player={p} />}
 
       {tab === 'development' && (
         <DevChart snapshots={allSnapshots ?? []} goalkeeper={data.goalkeeper} />
       )}
 
-      {tab === 'contract' && (
-        <ContractAndStats player={p} club={career.club} season={career.current_season ?? null} />
-      )}
+      {tab === 'contract' && <ContractAndStats player={p} season={career.current_season ?? null} />}
 
       {tab === 'stats' && <SquadSeasonStats player={p} />}
-
-      {tab === 'notes' && <NotesPanel scope={{ kind: 'player', id: p.id }} />}
     </>
   )
 }
@@ -193,15 +198,8 @@ export function PlayerDetail() {
 /** Contract keys shown in this order at the top of the Contract box. */
 const CONTRACT_FIRST = ['Playing Time', 'Contract Status', 'Wage', 'Expires']
 
-function ContractAndStats({
-  player: p,
-  club,
-  season,
-}: {
-  player: PlayerRow
-  club: string
-  season: string | null
-}) {
+/** The contract box (on the Profile tab, under the attributes). */
+function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) {
   const config = useConfig()
   const contractCols = config.views.contract.columns
   const labelOf = (key: string) => contractCols.find((c) => c.key === key)?.label || key
@@ -246,6 +244,11 @@ function ContractAndStats({
       .filter((c) => !CONTRACT_FIRST.includes(c.key) && c.key !== 'Transfer Value')
       .map((c) => ({ label: c.label || c.key, value: p.extra[c.key], hint: c.description })),
   ]
+  return <InfoCard title="Contract" rows={contract} />
+}
+
+function ContractAndStats({ player: p, season }: { player: PlayerRow; season: string | null }) {
+  const config = useConfig()
   const personal: InfoRow[] = [
     { label: 'Name', value: p.name },
     { label: 'Full name', value: p.extra['Full name'] },
@@ -293,10 +296,9 @@ function ContractAndStats({
     ])
   }
   return (
-    // Personal, contract and stat cards flow into the columns, no gaps under short cards
+    // Personal and stat cards flow into the columns, no gaps under short cards
     <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4 [&>*]:mb-4 [&>*]:break-inside-avoid">
       <InfoCard title="Personal" rows={personal} />
-      <InfoCard title="Contract" rows={contract} />
       {groups.size > 0 ? (
         [...groups].map(([g, rows]) => (
           <InfoCard key={g} title={season ? `${g} · ${season}` : g} rows={rows} />
@@ -384,8 +386,7 @@ function PlanCard({ player }: { player: PlayerRow }) {
   const { data: squad } = usePlayers(career.id)
   if (!squad) return null
   return (
-    <section className="mt-4 card p-4">
-      <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">Plan</h2>
+    <section className="min-w-0 card p-4">
       <PlanEditor key={JSON.stringify(player.extra)} player={player} squad={squad} />
     </section>
   )

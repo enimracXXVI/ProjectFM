@@ -113,7 +113,7 @@ export const COLUMN_NOTES: Record<string, string> = {
   'player_snapshots.extra': 'Positions at the time (older copies also hold stats)',
   'staff.fm_uid': 'FM Unique ID',
   'staff.knowledge': 'Scouting knowledge per nation',
-  'careers.scouting': 'Region heads, scouts and their countries, board limits',
+  'careers.scouting': 'Region heads, scouts and their countries',
   'app_settings.key':
     'Settings section, e.g. roles, staffShort, teamInstructions, playerInstructions, fmCodes',
 }
