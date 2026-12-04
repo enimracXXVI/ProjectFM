@@ -39,15 +39,18 @@ namespace ProjectFM.MatchColumns
     }
 
     /// <summary>
-    /// BepInEx\config\projectFM.FM27.MatchColumns.cfg, with the column list beside it. Files still
-    /// next to the plugin (where older versions kept them) are moved there the first time.
+    /// BepInEx\config\projectFM.FM27.MatchColumns.cfg (a MatchColumns.cfg still next to the plugin,
+    /// where older versions kept it, is moved there the first time). The column list, only for
+    /// reading, stays next to the plugin.
     /// </summary>
     internal static class Settings
     {
         public static readonly List<(string id, float width)> TeamTalk = new(), StatsView = new();
         public static readonly string Folder = Paths.ConfigPath;
         private static readonly string Path = Locate("MatchColumns.cfg", "projectFM.FM27.MatchColumns.cfg");
-        public static readonly string ListPath = Locate("MatchColumns-list.txt", "projectFM.FM27.MatchColumns-list.txt");
+        public static readonly string ListPath = System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath,
+            "projectFM.FM27.MatchColumns-list.txt");
 
         private static string Locate(string oldName, string name)
         {
@@ -77,7 +80,7 @@ namespace ProjectFM.MatchColumns
                     {
                         "# ProjectFM Match Columns: FM squad-table columns in match screens. Restart FM after changing.",
                         "# List columns in order, separated by commas; add :width to set a width, e.g. morale:140.",
-                        "# Every column name you can use is in projectFM.FM27.MatchColumns-list.txt (written once FM's squad table loads).",
+                        "# Every column name you can use is in projectFM.FM27.MatchColumns-list.txt next to the plugin (written once FM's squad table loads).",
                         "# Leave a line empty to turn that part off.",
                         "",
                         "# Team talk table (pre-match, half time, full time): added after Match Sharpness",
