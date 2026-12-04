@@ -5,13 +5,13 @@ import { nationId, pictureUrl } from './pictures'
 describe('pictures', () => {
   it('builds sortitoutsi addresses by FM Unique ID', () => {
     expect(pictureUrl(DEFAULT_PICTURES, 'face', 2000024341)).toBe(
-      'https://sortitoutsi.b-cdb.net/uploads/face/face_2000024341.png',
+      'https://sortitoutsi.b-cdn.net/uploads/face/face_2000024341.png',
     )
     expect(pictureUrl(DEFAULT_PICTURES, 'club', 1000)).toBe(
-      'https://sortitoutsi.b-cdb.net/uploads/team/club_1000.png',
+      'https://sortitoutsi.b-cdn.net/uploads/team/club_1000.png',
     )
     expect(pictureUrl(DEFAULT_PICTURES, 'flag', nationId('France'))).toBe(
-      'https://sortitoutsi.b-cdb.net/uploads/flags/flag_769.png',
+      'https://sortitoutsi.b-cdn.net/uploads/flags/flag_769.png',
     )
   })
 

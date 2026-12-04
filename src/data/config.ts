@@ -84,7 +84,7 @@ export interface Pictures {
 /** sortitoutsi's free picture database (faces, crests and flags by FM Unique ID). */
 export const DEFAULT_PICTURES: Pictures = {
   enabled: true,
-  base: 'https://sortitoutsi.b-cdb.net/uploads/',
+  base: 'https://sortitoutsi.b-cdn.net/uploads/',
   face: 'face/face_{id}.png',
   club: 'team/club_{id}.png',
   flag: 'flags/flag_{id}.png',
