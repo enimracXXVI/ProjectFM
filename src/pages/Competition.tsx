@@ -38,6 +38,7 @@ import { CupRounds } from './cupParts'
 import { ordinal } from '../competitions/season'
 import { Emblem } from '../components/Emblem'
 import { Face } from '../components/Pictures'
+import { ratingColor } from '../competitions/matchView'
 
 export function Competition() {
   const { dbId = '' } = useParams()
@@ -483,6 +484,7 @@ function Players({
         : b[sort] - a[sort] || a.apps - b.apps,
     )
     .slice(0, 20)
+  const mine = crestIds(file).get(file.club)
   return (
     <>
       <Tabs
@@ -512,8 +514,29 @@ function Players({
             </thead>
             <tbody className="bg-surface">
               {rows.map((l, i) => (
-                <tr key={l.key} className="border-t border-border text-center">
-                  <td className="px-2 py-2 text-right text-muted">{i + 1}</td>
+                <tr
+                  key={l.key}
+                  className={clsx(
+                    'border-t border-border text-center',
+                    l.clubId != null && l.clubId === mine && 'bg-accent/5',
+                  )}
+                >
+                  <td className="px-2 py-2 text-right">
+                    <span
+                      className={clsx(
+                        'inline-grid size-6 place-items-center rounded-full text-xs font-bold',
+                        i === 0
+                          ? 'bg-amber-400/20 text-amber-300'
+                          : i === 1
+                            ? 'bg-slate-300/15 text-slate-200'
+                            : i === 2
+                              ? 'bg-orange-400/15 text-orange-300'
+                              : 'text-muted',
+                      )}
+                    >
+                      {i + 1}
+                    </span>
+                  </td>
                   <td className="px-2 py-1.5 text-left">
                     <span className="flex min-w-0 items-center gap-2">
                       <Face id={Number(l.key) || null} className="size-8 shrink-0 rounded-full" />
@@ -533,7 +556,13 @@ function Players({
                   <td className={clsx('px-2 py-2', sort === 'assists' && 'font-bold')}>
                     {l.assists}
                   </td>
-                  <td className={clsx('px-2 py-2', sort === 'rating' && 'font-bold')}>
+                  <td
+                    className={clsx(
+                      'px-2 py-2',
+                      ratingColor(l.rating),
+                      sort === 'rating' && 'font-bold',
+                    )}
+                  >
                     {l.rating?.toFixed(2) ?? '–'}
                   </td>
                 </tr>

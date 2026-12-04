@@ -91,7 +91,10 @@ export function Stat({
 export function Placeholder({ children }: { children: ReactNode }) {
   return (
     <Card className="border-dashed text-center text-sm text-muted">
-      <p className="py-8">{children}</p>
+      <div className="flex flex-col items-center gap-3 py-8">
+        <SectionIcon big />
+        <p className="max-w-xl text-balance">{children}</p>
+      </div>
     </Card>
   )
 }
@@ -119,7 +122,7 @@ const SECTION_TONE: Record<string, string> = {
 }
 
 /** The current section's icon in a small glowing tile (from the page's address). */
-function SectionIcon() {
+function SectionIcon({ big }: { big?: boolean }) {
   const { pathname } = useLocation()
   const section = sections
     .filter((s) => (s.to === '/' ? pathname === '/' : pathname.startsWith(s.to)))
@@ -129,12 +132,13 @@ function SectionIcon() {
   return (
     <span
       className={clsx(
-        'grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br to-transparent ring-1 ring-white/10',
+        'grid shrink-0 place-items-center bg-gradient-to-br to-transparent ring-1 ring-white/10',
+        big ? 'size-14 rounded-2xl opacity-80' : 'size-10 rounded-xl',
         SECTION_TONE[section.to] ?? 'from-accent/30 text-accent',
       )}
       aria-hidden
     >
-      <Icon className="size-5" />
+      <Icon className={big ? 'size-7' : 'size-5'} />
     </span>
   )
 }

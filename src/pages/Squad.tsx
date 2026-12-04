@@ -589,10 +589,10 @@ export function Squad() {
                   style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
                 >
                   <div className="@container flex items-center gap-2">
-                    <span className="w-6 shrink-0 text-right text-sm text-muted tabular-nums">
+                    <span className="w-6 shrink-0 text-right text-sm font-bold text-muted tabular-nums">
                       {p.squad_number ?? ''}
                     </span>
-                    <Face id={p.fm_uid} className="size-7" />
+                    <Face id={p.fm_uid} className="size-9 rounded-full ring-1 ring-white/10" />
                     <span
                       className="min-w-0 truncate font-semibold"
                       style={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
@@ -621,10 +621,13 @@ export function Squad() {
                       {p.age}
                     </span>
                   </div>
-                  <p className="mt-0.5 pl-8 text-xs text-muted">
-                    {p.positions} · <Flag nation={p.nation} className="mr-1 inline align-[-1px]" />
-                    {p.nation}
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-[4.75rem] text-xs text-muted">
+                    <PositionPills text={p.positions} />
+                    <span className="inline-flex items-center gap-1">
+                      <Flag nation={p.nation} />
+                      {p.nation}
+                    </span>
+                  </div>
                 </Link>
               </li>
             ))}
