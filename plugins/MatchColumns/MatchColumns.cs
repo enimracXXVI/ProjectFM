@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -14,7 +15,7 @@ using UnityEngine;
 
 namespace ProjectFM.MatchColumns
 {
-    [BepInPlugin("projectfm.matchcolumns", "ProjectFM Match Columns", "1.2.0")]
+    [BepInPlugin("projectFM.FM27.MatchColumns", "ProjectFM Match Columns", "1.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -39,81 +40,96 @@ namespace ProjectFM.MatchColumns
     }
 
     /// <summary>
-    /// BepInEx\config\projectFM.FM27.MatchColumns.cfg (a MatchColumns.cfg still next to the plugin,
-    /// where older versions kept it, is moved there the first time). The column list, only for
-    /// reading, stays next to the plugin.
+    /// BepInEx\config\projectFM.FM27.MatchColumns.cfg, in BepInEx's own format (as every BepInEx
+    /// plugin's, so config tools show it). The column list, only for reading, stays next to the plugin.
     /// </summary>
     internal static class Settings
     {
         public static readonly List<(string id, float width)> TeamTalk = new(), StatsView = new();
         public static readonly string Folder = Paths.ConfigPath;
-        private static readonly string Path = Locate("MatchColumns.cfg", "projectFM.FM27.MatchColumns.cfg");
+        private static readonly string Path = System.IO.Path.Combine(Folder, "projectFM.FM27.MatchColumns.cfg");
         public static readonly string ListPath = System.IO.Path.Combine(
             System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath,
             "projectFM.FM27.MatchColumns-list.txt");
 
-        private static string Locate(string oldName, string name)
-        {
-            var path = System.IO.Path.Combine(Folder, name);
-            try
-            {
-                var old = System.IO.Path.Combine(
-                    System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, oldName);
-                if (!File.Exists(path) && File.Exists(old))
-                {
-                    Directory.CreateDirectory(Folder);
-                    File.Move(old, path);
-                }
-            }
-            catch { }
-            return path;
-        }
-
         public static string Names(List<(string id, float width)> l) => l.Count == 0 ? "off" : string.Join(", ", l.ConvertAll(c => c.id));
+
+        private const string Section = "Columns";
+        private const string Help =
+            "List columns in order, separated by commas; add :width to set a width, e.g. morale:140. " +
+            "Every column name you can use is in projectFM.FM27.MatchColumns-list.txt next to the plugin " +
+            "(written once FM's squad table loads). Leave empty to turn this part off. Restart FM after changing.";
 
         public static void Load()
         {
             try
             {
-                if (!File.Exists(Path))
-                    File.WriteAllLines(Path, new[]
-                    {
-                        "# ProjectFM Match Columns: FM squad-table columns in match screens. Restart FM after changing.",
-                        "# List columns in order, separated by commas; add :width to set a width, e.g. morale:140.",
-                        "# Every column name you can use is in projectFM.FM27.MatchColumns-list.txt next to the plugin (written once FM's squad table loads).",
-                        "# Leave a line empty to turn that part off.",
-                        "",
-                        "# Team talk table (pre-match, half time, full time): added after Match Sharpness",
-                        "TeamTalk = morale:140, fatigue-icon:50",
-                        "",
-                        "# New 'Fitness and Injuries' view in the match stats table (the one with Key Statistics, Passing...)",
-                        "StatsView = condition-icon:50, match-sharpness:50, morale:140, fatigue-icon:50",
-                    });
-                foreach (var raw in File.ReadAllLines(Path))
+                // Settings of older versions (their own format): carried over once
+                var old = OldSettings();
+                var cfg = new ConfigFile(Path, true, MetadataHelper.GetMetadata(typeof(Plugin)));
+                var teamTalk = cfg.Bind(Section, "TeamTalk", "morale:140, fatigue-icon:50",
+                    "Team talk table (pre-match, half time, full time): columns added after Match Sharpness. " + Help);
+                var statsView = cfg.Bind(Section, "StatsView", "condition-icon:50, match-sharpness:50, morale:140, fatigue-icon:50",
+                    "New 'Fitness and Injuries' view in the match stats table (the one with Key Statistics, Passing...). " + Help);
+                if (old != null)
                 {
-                    var line = raw.Trim();
-                    if (line.StartsWith("#")) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq < 0) continue;
-                    var key = line.Substring(0, eq).Trim().ToLowerInvariant();
-                    var list = key == "teamtalk" ? TeamTalk : key == "statsview" ? StatsView : null;
-                    if (list == null) continue;
-                    foreach (var part in line.Substring(eq + 1).Split(','))
-                    {
-                        var p = part.Trim();
-                        if (p.Length == 0) continue;
-                        float w = 0;
-                        int c = p.IndexOf(':');
-                        if (c > 0)
-                        {
-                            float.TryParse(p.Substring(c + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out w);
-                            p = p.Substring(0, c).Trim();
-                        }
-                        list.Add((p.ToLowerInvariant(), w));
-                    }
+                    if (old.TryGetValue("teamtalk", out var t)) teamTalk.Value = t;
+                    if (old.TryGetValue("statsview", out var v)) statsView.Value = v;
+                    cfg.Save();
                 }
+                Parse(teamTalk.Value, TeamTalk);
+                Parse(statsView.Value, StatsView);
             }
             catch (Exception e) { Plugin.L.LogWarning("match columns: settings: " + e.Message); }
+        }
+
+        private static void Parse(string text, List<(string id, float width)> list)
+        {
+            foreach (var part in (text ?? "").Split(','))
+            {
+                var p = part.Trim();
+                if (p.Length == 0) continue;
+                float w = 0;
+                int c = p.IndexOf(':');
+                if (c > 0)
+                {
+                    float.TryParse(p.Substring(c + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out w);
+                    p = p.Substring(0, c).Trim();
+                }
+                list.Add((p.ToLowerInvariant(), w));
+            }
+        }
+
+        /// <summary>
+        /// Values from a settings file in the old format (not BepInEx's), if there is one: the file in
+        /// BepInEx\config or MatchColumns.cfg next to the plugin. It is removed once read.
+        /// </summary>
+        private static Dictionary<string, string> OldSettings()
+        {
+            var nextToPlugin = System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "MatchColumns.cfg");
+            foreach (var file in new[] { Path, nextToPlugin })
+            {
+                try
+                {
+                    if (!File.Exists(file)) continue;
+                    var lines = File.ReadAllLines(file);
+                    if (Array.Exists(lines, l => l.StartsWith("## Settings file was created", StringComparison.Ordinal))) continue;
+                    var values = new Dictionary<string, string>();
+                    foreach (var raw in lines)
+                    {
+                        var line = raw.Trim();
+                        if (line.StartsWith("#")) continue;
+                        int eq = line.IndexOf('=');
+                        if (eq > 0) values[line.Substring(0, eq).Trim().ToLowerInvariant()] = line.Substring(eq + 1).Trim();
+                    }
+                    File.Delete(file);
+                    Plugin.L.LogInfo("match columns: settings carried over from " + file);
+                    return values;
+                }
+                catch (Exception e) { Plugin.L.LogWarning("match columns: old settings: " + e.Message); }
+            }
+            return null;
         }
     }
 

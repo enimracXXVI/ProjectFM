@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Runtime.Injection;
@@ -17,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectfm.conditionrings", "ProjectFM Condition Rings", "1.14.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.15.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -32,7 +33,8 @@ namespace ProjectFM.ConditionRings
     }
 
     /// <summary>
-    /// The user's settings, in BepInEx\config\projectFM.FM27.ConditionRings.cfg. The file is checked
+    /// The user's settings, in BepInEx\config\projectFM.FM27.ConditionRings.cfg in BepInEx's own format
+    /// (as every BepInEx plugin's, so config tools show it). The file is checked
     /// every 2 seconds (only its saved time) and read again when it changes, so edits show in game
     /// without a restart.
     /// </summary>
@@ -101,29 +103,8 @@ namespace ProjectFM.ConditionRings
         public Color Red = Hex("#EB4236");
         public Color Text = Hex("#FFFFFF");
 
-        public static readonly string Path = Locate();
-
-        /// <summary>
-        /// BepInEx\config\projectFM.FM27.ConditionRings.cfg. A ConditionRings.cfg still next to the
-        /// plugin (where older versions kept it) is moved there the first time.
-        /// </summary>
-        private static string Locate()
-        {
-            var path = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "projectFM.FM27.ConditionRings.cfg");
-            try
-            {
-                var old = System.IO.Path.Combine(
-                    System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? BepInEx.Paths.PluginPath,
-                    "ConditionRings.cfg");
-                if (!File.Exists(path) && File.Exists(old))
-                {
-                    Directory.CreateDirectory(BepInEx.Paths.ConfigPath);
-                    File.Move(old, path);
-                }
-            }
-            catch { }
-            return path;
-        }
+        public static readonly string Path =
+            System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "projectFM.FM27.ConditionRings.cfg");
 
         public static Color Hex(string h)
         {
@@ -140,69 +121,139 @@ namespace ProjectFM.ConditionRings
         public Color ColourFor(int pct) =>
             pct >= GreenFrom ? Green : pct >= LimeFrom ? Lime : pct >= AmberFrom ? Amber : Red;
 
+        private static ConfigFile cfg;
+
+        /// <summary>One setting in the file: section, name, what it does, its value in a Settings.</summary>
+        private sealed class Def
+        {
+            public string Section, Key, About;
+            public Func<Settings, object> Get;
+            public AcceptableValueBase Range;
+            public Def(string section, string key, string about, Func<Settings, object> get, AcceptableValueBase range = null)
+            { Section = section; Key = key; About = about; Get = get; Range = range; }
+        }
+
+        private const string Rings = "Rings", Colours = "Colours", Fatigue = "Fatigue and morale";
+
+        private static readonly Def[] Defs =
+        {
+            new(Rings, "Condition", "Show the condition ring (false puts FM's own icon back)", s => s.Condition),
+            new(Rings, "Sharpness", "Show the match sharpness ring (false puts FM's own icon back)", s => s.Sharpness),
+            new(Rings, "Style", "Condition and sharpness as a coloured ring (ring) or as coloured text only (text)",
+                s => s.TextOnly ? "text" : "ring", new AcceptableValueList<string>("ring", "text")),
+            new(Rings, "ShowNumber", "Show the percentage inside the ring", s => s.ShowNumber),
+            new(Rings, "Bold", "The number in bold", s => s.Bold),
+            new(Rings, "Size", "Ring size (pixels)", s => s.Size, new AcceptableValueRange<float>(10f, 60f)),
+            new(Rings, "Border", "Ring thickness (pixels)", s => s.Border, new AcceptableValueRange<float>(0f, 10f)),
+            new(Rings, "FontSize", "Number size (pixels)", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
+            new(Rings, "Fill", "How strong the colour inside the ring is, 0 (none) to 1 (solid)", s => s.Fill, new AcceptableValueRange<float>(0f, 1f)),
+
+            new(Colours, "FmColours", "Condition and sharpness coloured by FM's own level (its heart / sharpness icon) (true), or by the percentages GreenFrom / LimeFrom / AmberFrom (false)", s => s.FmColours),
+            new(Colours, "Level5", "Colour for FM's best level (#RRGGBB)", s => ToHex(s.Level5)),
+            new(Colours, "Level4", "Colour for FM's level 4 (#RRGGBB)", s => ToHex(s.Level4)),
+            new(Colours, "Level3", "Colour for FM's level 3 (#RRGGBB)", s => ToHex(s.Level3)),
+            new(Colours, "Level2", "Colour for FM's level 2 (#RRGGBB)", s => ToHex(s.Level2)),
+            new(Colours, "Level1", "Colour for FM's worst level (#RRGGBB)", s => ToHex(s.Level1)),
+            new(Colours, "Heart5From", "Live condition in match tables: FM's heart level 5 from this percentage", s => s.Heart5From),
+            new(Colours, "Heart4From", "Live condition in match tables: FM's heart level 4 from this percentage", s => s.Heart4From),
+            new(Colours, "Heart3From", "Live condition in match tables: FM's heart level 3 from this percentage (not yet checked in FM)", s => s.Heart3From),
+            new(Colours, "Heart2From", "Live condition in match tables: FM's heart level 2 from this percentage (not yet checked in FM)", s => s.Heart2From),
+            new(Colours, "GreenFrom", "With FmColours off: green from this percentage up", s => s.GreenFrom),
+            new(Colours, "LimeFrom", "With FmColours off: lime from this percentage up", s => s.LimeFrom),
+            new(Colours, "AmberFrom", "With FmColours off: amber from this percentage up (below is red)", s => s.AmberFrom),
+            new(Colours, "Green", "Green (#RRGGBB)", s => ToHex(s.Green)),
+            new(Colours, "Lime", "Lime (#RRGGBB)", s => ToHex(s.Lime)),
+            new(Colours, "Amber", "Amber (#RRGGBB)", s => ToHex(s.Amber)),
+            new(Colours, "Red", "Red (#RRGGBB)", s => ToHex(s.Red)),
+            new(Colours, "Text", "Number colour (#RRGGBB)", s => ToHex(s.Text)),
+
+            new(Fatigue, "FatigueNumber", "Fatigue as a number instead of FM's icon", s => s.FatigueNumber),
+            new(Fatigue, "MoraleText", "Morale: FM's word next to its arrow", s => s.MoraleText),
+            new(Fatigue, "FatigueFmColours", "Fatigue number in FM's own colour for each level (true); false, or when FM's colour is not there, uses the colours below", s => s.FatigueFmColours),
+            new(Fatigue, "FatigueFresh", "Fresh (#RRGGBB)", s => ToHex(s.FatigueFresh)),
+            new(Fatigue, "FatigueLow", "Low (#RRGGBB)", s => ToHex(s.FatigueLow)),
+            new(Fatigue, "FatigueMedium", "Medium (#RRGGBB)", s => ToHex(s.FatigueMedium)),
+            new(Fatigue, "FatigueHigh", "High (#RRGGBB)", s => ToHex(s.FatigueHigh)),
+            new(Fatigue, "FatigueVeryHigh", "Very high (#RRGGBB)", s => ToHex(s.FatigueVeryHigh)),
+        };
+
+        /// <summary>Reads the settings file (opening it the first time, then reading it again).</summary>
         public static Settings Load(ManualLogSource log)
         {
             var s = new Settings();
-            if (!File.Exists(Path))
+            try
             {
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
-                s.Write();
-                return s;
+                if (cfg == null) cfg = Open(log);
+                else cfg.Reload();
+                foreach (var d in Defs)
+                {
+                    var entry = cfg[d.Section, d.Key];
+                    try { s.Set(d.Key.ToLowerInvariant(), entry.GetSerializedValue()); }
+                    catch { log.LogWarning($"rings settings: can't read {d.Key}"); }
+                }
             }
-            var seen = new HashSet<string>();
-            foreach (var raw in File.ReadAllLines(Path))
-            {
-                var line = raw.Trim();
-                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("[")) continue;
-                int eq = line.IndexOf('=');
-                if (eq < 0) continue;
-                var k = line.Substring(0, eq).Trim().ToLowerInvariant();
-                var v = line.Substring(eq + 1).Trim();
-                int hash = v.IndexOf(" #", StringComparison.Ordinal);
-                if (hash >= 0) v = v.Substring(0, hash).Trim();
-                seen.Add(k);
-                try { s.Set(k, v); }
-                catch { log.LogWarning($"rings settings: can't read \"{line}\""); }
-            }
-            // Settings added in later versions: written into an existing file with their defaults
-            var add = new List<string>();
-            if (!seen.Contains("bold")) add.AddRange(new[] { "# The number in bold", "Bold = true" });
-            if (!seen.Contains("fatiguenumber")) add.AddRange(new[] { "# Fatigue as a number instead of FM's icon", "FatigueNumber = true" });
-            if (!seen.Contains("moraletext")) add.AddRange(new[] { "# Morale: FM's word next to its arrow", "MoraleText = true" });
-            if (!seen.Contains("fatiguefmcolours")) add.AddRange(FatigueLines(s));
-            if (!seen.Contains("heart5from")) add.AddRange(new[] { "# Live condition in match tables: FM's heart level from these percentages (3 and 2 are guesses)", $"Heart5From = {s.Heart5From}", $"Heart4From = {s.Heart4From}", $"Heart3From = {s.Heart3From}", $"Heart2From = {s.Heart2From}" });
-            if (!seen.Contains("style")) add.AddRange(StyleLines(s));
-            else if (!seen.Contains("level5")) add.AddRange(new[] { "# Colours for FM's levels, best (5) to worst (1)", $"Level5 = {ToHex(s.Level5)}", $"Level4 = {ToHex(s.Level4)}", $"Level3 = {ToHex(s.Level3)}", $"Level2 = {ToHex(s.Level2)}", $"Level1 = {ToHex(s.Level1)}" });
-            if (add.Count > 0) try { File.AppendAllLines(Path, add); } catch { }
+            catch (Exception e) { log.LogWarning("rings settings: " + e.Message); }
             return s;
         }
 
-        private static string[] StyleLines(Settings s) => new[]
+        private static ConfigFile Open(ManualLogSource log)
         {
-            "# Condition and sharpness as a coloured ring (ring) or as coloured text only (text)",
-            $"Style = {(s.TextOnly ? "text" : "ring")}",
-            "# Condition and sharpness coloured by FM's own level (its heart / sharpness icon) (true),",
-            "# or by the percentages GreenFrom/LimeFrom/AmberFrom (false)",
-            $"FmColours = {(s.FmColours ? "true" : "false")}",
-            "# Colours for FM's levels, best (5) to worst (1)",
-            $"Level5 = {ToHex(s.Level5)}",
-            $"Level4 = {ToHex(s.Level4)}",
-            $"Level3 = {ToHex(s.Level3)}",
-            $"Level2 = {ToHex(s.Level2)}",
-            $"Level1 = {ToHex(s.Level1)}",
-        };
+            // Settings of older versions (their own format): carried over once
+            var old = OldSettings(log);
+            var file = new ConfigFile(Path, true, MetadataHelper.GetMetadata(typeof(Plugin)));
+            var defaults = new Settings();
+            foreach (var d in Defs)
+            {
+                var desc = new ConfigDescription(d.About, d.Range);
+                ConfigEntryBase entry = d.Get(defaults) switch
+                {
+                    bool b => file.Bind(d.Section, d.Key, b, desc),
+                    float f => file.Bind(d.Section, d.Key, f, desc),
+                    int i => file.Bind(d.Section, d.Key, i, desc),
+                    _ => file.Bind(d.Section, d.Key, (string)d.Get(defaults), desc),
+                };
+                if (old != null) entry.BoxedValue = d.Get(old);
+            }
+            if (old != null) file.Save();
+            return file;
+        }
 
-        private static string[] FatigueLines(Settings s) => new[]
+        /// <summary>
+        /// A settings file in the old format (not BepInEx's), if there is one: the file in
+        /// BepInEx\config or ConditionRings.cfg next to the plugin. It is removed once read.
+        /// </summary>
+        private static Settings OldSettings(ManualLogSource log)
         {
-            "# Fatigue number colours: true uses FM's own colour for each level (as the MrTini23 skin does);",
-            "# false, or when FM's colour is not there, uses these colours by FM's fatigue level",
-            $"FatigueFmColours = {(s.FatigueFmColours ? "true" : "false")}",
-            $"FatigueFresh = {ToHex(s.FatigueFresh)}",
-            $"FatigueLow = {ToHex(s.FatigueLow)}",
-            $"FatigueMedium = {ToHex(s.FatigueMedium)}",
-            $"FatigueHigh = {ToHex(s.FatigueHigh)}",
-            $"FatigueVeryHigh = {ToHex(s.FatigueVeryHigh)}",
-        };
+            var nextToPlugin = System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? BepInEx.Paths.PluginPath,
+                "ConditionRings.cfg");
+            foreach (var path in new[] { Path, nextToPlugin })
+            {
+                try
+                {
+                    if (!File.Exists(path)) continue;
+                    var lines = File.ReadAllLines(path);
+                    if (lines.Any(l => l.StartsWith("## Settings file was created", StringComparison.Ordinal))) continue;
+                    var s = new Settings();
+                    foreach (var raw in lines)
+                    {
+                        var line = raw.Trim();
+                        if (line.Length == 0 || line.StartsWith("#") || line.StartsWith("[")) continue;
+                        int eq = line.IndexOf('=');
+                        if (eq < 0) continue;
+                        var v = line.Substring(eq + 1).Trim();
+                        int hash = v.IndexOf(" #", StringComparison.Ordinal);
+                        if (hash >= 0) v = v.Substring(0, hash).Trim();
+                        try { s.Set(line.Substring(0, eq).Trim().ToLowerInvariant(), v); } catch { }
+                    }
+                    File.Delete(path);
+                    log.LogInfo("rings: settings carried over from " + path);
+                    return s;
+                }
+                catch (Exception e) { log.LogWarning("rings: old settings: " + e.Message); }
+            }
+            return null;
+        }
 
         private static bool Yes(string v) =>
             v.Equals("true", StringComparison.OrdinalIgnoreCase) || v.Equals("yes", StringComparison.OrdinalIgnoreCase) ||
@@ -252,49 +303,6 @@ namespace ProjectFM.ConditionRings
             }
         }
 
-        private void Write()
-        {
-            string B(bool b) => b ? "true" : "false";
-            string F(float f) => f.ToString("0.##", CultureInfo.InvariantCulture);
-            File.WriteAllLines(Path, new[]
-            {
-                "# ProjectFM Condition Rings settings.",
-                "# Edit and save while FM is running: the rings change within 2 seconds.",
-                "# Delete this file to go back to the defaults.",
-                "",
-                "# Which rings to show (true / false). false puts FM's own icon back.",
-                $"Condition = {B(Condition)}",
-                $"Sharpness = {B(Sharpness)}",
-                "# Show the percentage inside the ring",
-                $"ShowNumber = {B(ShowNumber)}",
-                "# The number in bold",
-                $"Bold = {B(Bold)}",
-                "# Fatigue as a number instead of FM's icon",
-                $"FatigueNumber = {B(FatigueNumber)}",
-                "# Morale: FM's word next to its arrow",
-                $"MoraleText = {B(MoraleText)}",
-                "",
-                "# Look (pixels)",
-                $"Size = {F(Size)}",
-                $"Border = {F(Border)}",
-                $"FontSize = {F(FontSize)}",
-                "# How strong the colour inside the ring is, 0 (none) to 1 (solid)",
-                $"Fill = {F(Fill)}",
-                "",
-                "# Colour from this percentage up (below AmberFrom is red)",
-                $"GreenFrom = {GreenFrom}",
-                $"LimeFrom = {LimeFrom}",
-                $"AmberFrom = {AmberFrom}",
-                "",
-                "# Colours (#RRGGBB)",
-                $"Green = {ToHex(Green)}",
-                $"Lime = {ToHex(Lime)}",
-                $"Amber = {ToHex(Amber)}",
-                $"Red = {ToHex(Red)}",
-                $"Text = {ToHex(Text)}",
-                "",
-            }.Concat(StyleLines(this)).Concat(FatigueLines(this)));
-        }
     }
 
     public class Ringer : MonoBehaviour
