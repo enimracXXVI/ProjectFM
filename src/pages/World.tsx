@@ -7,6 +7,7 @@ import { fmNation } from '../import/save'
 import { leagueName, levelOf, topLevel } from '../world/leagues'
 import { useSeasonStats, useStatsSeasons } from '../world/hooks'
 import { seasonText } from '../data/seasons'
+import { isoDate } from '../lib/format'
 import {
   METRICS,
   STAT_KINDS,
@@ -66,6 +67,15 @@ type SortCol =
   /** Extra columns: an attribute (a:), a hidden value (h:) or a season stat (s:). */
   | `${'a' | 'h' | 's'}:${string}`
 
+const EXPIRY_TEXT: Record<string, string> = { '6': '6 months', '12': '1 year', '24': '2 years' }
+
+/** "2026-08-23" plus some months, as the same kind of date. */
+function addMonths(iso: string, months: number) {
+  const d = new Date(iso.slice(0, 10) + 'T00:00:00Z')
+  d.setUTCMonth(d.getUTCMonth() + months)
+  return d.toISOString().slice(0, 10)
+}
+
 export function World() {
   const career = useCurrentCareer()
   const config = useConfig()
@@ -101,6 +111,9 @@ export function World() {
   const [cols, setCols] = useUrlState<string[]>('cols', [])
   const [minLevel, minLevelField] = useUrlText('minLevel')
   const [weigh, setWeigh] = useUrlState('weigh', false, BOOL)
+  // Contract ending within so many months of the in-game date ('' any), free agents too
+  const [expiring, setExpiring] = useUrlState<'' | '6' | '12' | '24'>('expiring', '', TEXT as never)
+  const [freeAgents, setFreeAgents] = useUrlState('free', true, BOOL)
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
@@ -145,6 +158,8 @@ export function World() {
     minLevel,
     weigh,
     youth,
+    expiring,
+    freeAgents,
   })
   const { data: seasons } = useStatsSeasons(career.id)
   // Stats season: the newest stored unless one is picked (Filters > Stats and level)
@@ -314,6 +329,9 @@ export function World() {
     const minMin = f.minMinutes ? Number(f.minMinutes) : null
     const lvlMin = f.minLevel ? Number(f.minLevel) : null
     const top = topLevel(file)
+    // Contracts ending by this date (the in-game date plus the months picked)
+    const gameDate = file.meta.gameDate ?? null
+    const expiryBy = f.expiring && gameDate ? addMonths(gameDate, Number(f.expiring)) : null
     const out: {
       row: WorldRow
       score: number | null
@@ -341,6 +359,8 @@ export function World() {
       if (f.newgens && r[0] < newgenMin) continue
       if (minMin !== null && stats && (stats.get(r[0])?.minutes ?? 0) < minMin) continue
       if (f.leagues.length && !f.leagues.includes(String(r[28] ?? ''))) continue
+      // Free agents have no club (and so no contract); players at a club need an end date
+      if (expiryBy && !(r[5] ? !!r[13] && r[13] <= expiryBy : f.freeAgents)) continue
       const level = levelOf(r, file.leagues, file.clubLevels)
       if (lvlMin !== null && (level?.level ?? 0) < lvlMin) continue
       const stat = metric && stats ? metricValue(stats.get(r[0]), metric.key) : null
@@ -714,6 +734,38 @@ export function World() {
             className={numBox}
           />
           The league&apos;s strength 0–100 (average reputation of its clubs).
+        </span>
+      ),
+    },
+    {
+      id: 'contract',
+      label: 'Contract',
+      active: !!expiring,
+      summary: `ends within ${EXPIRY_TEXT[expiring || '12']}${freeAgents ? ', free agents' : ''}`,
+      clear: () => setExpiring(''),
+      editor: (
+        <span className="grid gap-2 text-xs text-muted">
+          <Segmented
+            label="Contract ends within"
+            value={expiring}
+            onChange={setExpiring}
+            options={[
+              ['', 'Any'],
+              ['6', '6 months'],
+              ['12', '1 year'],
+              ['24', '2 years'],
+            ]}
+          />
+          <MenuToggle
+            checked={freeAgents}
+            onChange={setFreeAgents}
+            hint="Players without a club, so without a contract"
+          >
+            Include free agents
+          </MenuToggle>
+          {data?.file.meta.gameDate
+            ? `Counted from the in-game date, ${isoDate(data.file.meta.gameDate)}.`
+            : 'The world file has no in-game date: import the save again.'}
         </span>
       ),
     },
