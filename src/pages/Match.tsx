@@ -2,7 +2,6 @@ import { clsx } from 'clsx'
 import { matchFormations } from '../competitions/formation'
 import { pairSubs } from '../competitions/subs'
 import { PlayerLink } from '../components/PlayerLink'
-import { ArrowLeft } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { HeadToHead } from '../components/HeadToHead'
 import { MatchLogCard } from '../components/MatchLogCard'
@@ -10,26 +9,14 @@ import { MatchStatsCard } from '../components/MatchStatsCard'
 import { NotesPanel } from '../components/NotesPanel'
 import { Card, Placeholder } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
-import { EVENT, type Fixture, type ReportPlayer } from '../competitions/types'
-import { compLabel, fixtureKey, halfTime, resultFor } from '../competitions/view'
+import type { ReportPlayer } from '../competitions/types'
+import { compLabel, fixtureKey, resultFor } from '../competitions/view'
 import { usePlayers } from '../data/hooks'
 import { matchLinkKey } from '../data/notes'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
-import { ResultBadge } from './competitionParts'
-
-const ratingColor = (r: number | null) =>
-  r === null
-    ? 'text-muted'
-    : r >= 8
-      ? 'text-emerald-400'
-      : r >= 7
-        ? 'text-lime-300'
-        : r >= 6.5
-          ? 'text-text'
-          : r >= 6
-            ? 'text-amber-400'
-            : 'text-red-400'
+import { lastName, ratingColor } from '../competitions/matchView'
+import { MatchHero, MatchPitch, MatchTimeline, PlayerOfMatch, TopRated } from './matchParts'
 
 export function Match() {
   const { dbId = '', key = '' } = useParams()
@@ -46,7 +33,6 @@ export function Match() {
   if (error) return <Placeholder>{error.message}</Placeholder>
   if (!data || !comp || !f) return <Placeholder>Match not found.</Placeholder>
 
-  const ht = halfTime(f)
   const report = data.squads?.find(
     (s) => s.date === f.date && s.home === f.home && s.away === f.away,
   )
@@ -76,70 +62,78 @@ export function Match() {
   const awayName = f.awayShort ?? f.awayName ?? ''
   // Starting formations, from the positions the save records for the match
   const shapes = matchFormations(data, comp.id, f)
+  const linkOf = (p: ReportPlayer) => {
+    const id = squadId.get(p.id)
+    return id ? `/squad/${id}` : p.id !== null ? `/world/${p.id}` : null
+  }
 
   return (
     <>
-      <Link
-        to={`/competitions/${dbId}?season=${data.season ?? ''}`}
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> {compLabel(config, comp)}
-      </Link>
-      <Card className="mb-4 text-center">
-        <p className="text-xs text-muted">
-          {compLabel(config, comp)} · {f.date} {f.time} {f.stadium && `· ${f.stadium}`}
-        </p>
-        <div className="mt-2 flex items-center justify-center gap-3 text-lg font-semibold sm:text-2xl">
-          <span className="min-w-0 flex-1 truncate text-right">{homeName}</span>
-          <span className="rounded-lg bg-surface-2 px-3 py-1 tabular-nums">
-            {f.hg} – {f.ag}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-left">{awayName}</span>
-        </div>
-        {(shapes.home || shapes.away) && (
-          <div className="mt-1 flex items-center justify-center gap-3 text-xs text-muted">
-            <span className="min-w-0 flex-1 truncate text-right">{shapes.home ?? '–'}</span>
-            <span className="text-[10px] tracking-wide uppercase">Formation</span>
-            <span className="min-w-0 flex-1 truncate text-left">{shapes.away ?? '–'}</span>
-          </div>
-        )}
-        {(ht || f.pens) && (
-          <p className="mt-1 text-sm text-muted tabular-nums">
-            {ht && `Half time ${ht[0]} – ${ht[1]}`}
-            {ht && f.pens && ' · '}
-            {f.pens &&
-              `Penalties ${f.pens[0]} – ${f.pens[1]} (${f.pens[0] > f.pens[1] ? homeName : awayName} win)`}
-          </p>
-        )}
-        {isMine && (
-          <div className="mt-2 flex justify-center">
-            <ResultBadge r={resultFor(f, data.club)} />
-          </div>
-        )}
-      </Card>
+      <MatchHero
+        f={f}
+        comp={comp.databaseId}
+        compName={compLabel(config, comp)}
+        homeName={homeName}
+        awayName={awayName}
+        shapes={shapes}
+        result={isMine ? resultFor(f, data.club) : null}
+        backTo={`/competitions/${dbId}?season=${data.season ?? ''}`}
+      />
 
       {(f.events?.length ?? 0) > 0 && (
-        <div className="mb-4">
-          <MatchEvents f={f} />
-        </div>
+        <MatchTimeline
+          f={f}
+          homeName={homeName}
+          awayName={awayName}
+          home={report?.homePlayers}
+          away={report?.awayPlayers}
+        />
       )}
 
-      {report?.homeTeam && report.awayTeam && (
-        <div className="mb-4">
-          <MatchStatsCard
-            homeTeam={report.homeTeam}
-            awayTeam={report.awayTeam}
-            homeName={homeName}
-            awayName={awayName}
-          />
-        </div>
+      {report?.homePlayers && report.awayPlayers && (
+        <MatchPitch
+          home={report.homePlayers}
+          away={report.awayPlayers}
+          homeName={homeName}
+          awayName={awayName}
+          linkOf={linkOf}
+        />
       )}
+
+      <div className="grid items-start gap-x-4 lg:grid-cols-2">
+        {report?.homePlayers && report.awayPlayers && (
+          <div className="min-w-0">
+            <PlayerOfMatch
+              home={report.homePlayers}
+              away={report.awayPlayers}
+              teamName={(side) => (side === 0 ? homeName : awayName)}
+              linkOf={linkOf}
+            />
+            <TopRated home={report.homePlayers} away={report.awayPlayers} linkOf={linkOf} />
+          </div>
+        )}
+        {report?.homeTeam && report.awayTeam && (
+          <div className="mb-4 min-w-0">
+            <MatchStatsCard
+              homeTeam={report.homeTeam}
+              awayTeam={report.awayTeam}
+              homeName={homeName}
+              awayName={awayName}
+            />
+          </div>
+        )}
+      </div>
 
       {report?.homePlayers && report.awayPlayers ? (
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Lineup title={homeName} players={report.homePlayers} squadId={squadId} />
-          <Lineup title={awayName} players={report.awayPlayers} squadId={squadId} />
-        </div>
+        <>
+          <h2 className="mt-2 mb-2 text-sm font-semibold tracking-wide text-muted uppercase">
+            Player stats
+          </h2>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Lineup title={homeName} players={report.homePlayers} squadId={squadId} />
+            <Lineup title={awayName} players={report.awayPlayers} squadId={squadId} />
+          </div>
+        </>
       ) : (
         <Placeholder>
           FM kept no match report for this game, so there are no line-ups or player stats.
@@ -346,82 +340,6 @@ function Lineup({
           )}
         </table>
       </div>
-    </Card>
-  )
-}
-
-/** "Mateo Pellegrino" → "Pellegrino" (one-word names stay as they are). */
-const lastName = (name: string) => name.split(' ').slice(1).join(' ') || name
-
-const minuteText = (m: number, added: number) => (added ? `${m}+${added}′` : `${m}′`)
-
-/** Goals in order (home on the left, away on the right) and the shoot-out, as FM lists them. */
-function MatchEvents({ f }: { f: Fixture }) {
-  const events = f.events ?? []
-  const goals = events.filter(([, t]) => t <= EVENT.penalty)
-  const kicks = events.filter(([, t]) => t === EVENT.kickScored || t === EVENT.kickMissed)
-  const home = kicks.filter(([side]) => side === 0)
-  const away = kicks.filter(([side]) => side === 1)
-  const tag = (t: number) => (t === EVENT.penalty ? ' (pen)' : t === EVENT.ownGoal ? ' (og)' : '')
-  return (
-    <Card>
-      <h2 className="mb-2 font-semibold">Goals</h2>
-      {goals.length === 0 && <p className="text-sm text-muted">No goals.</p>}
-      <ul className="grid gap-1 text-sm">
-        {goals.map(([side, type, minute, added, scorer, assist], i) => (
-          <li
-            key={i}
-            className={clsx(
-              'flex min-h-8 items-baseline gap-2',
-              side === 1 && 'flex-row-reverse text-right',
-            )}
-          >
-            <span className="w-14 shrink-0 text-muted tabular-nums">
-              {minuteText(minute, added)}
-            </span>
-            <span className="min-w-0">
-              <span className="font-medium">
-                {scorer ?? 'Unknown'}
-                {tag(type)}
-              </span>
-              {assist && <span className="text-muted"> · {assist}</span>}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {kicks.length > 0 && (
-        <>
-          <h3 className="mt-4 mb-2 text-sm font-semibold">
-            Penalty shoot-out{f.pens && ` ${f.pens[0]} – ${f.pens[1]}`}
-          </h3>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-            {Array.from({ length: Math.max(home.length, away.length) }, (_, i) =>
-              [home[i], away[i]].map((k, side) =>
-                k ? (
-                  <span
-                    key={`${i}-${side}`}
-                    className={clsx(
-                      'flex min-h-7 min-w-0 items-center gap-2',
-                      side === 1 && 'flex-row-reverse text-right',
-                    )}
-                  >
-                    <span
-                      className={clsx(
-                        'size-2.5 shrink-0 rounded-full',
-                        k[1] === EVENT.kickScored ? 'bg-emerald-400' : 'bg-red-400',
-                      )}
-                      aria-label={k[1] === EVENT.kickScored ? 'Scored' : 'Missed'}
-                    />
-                    <span className="min-w-0 truncate">{k[4] ?? 'Unknown'}</span>
-                  </span>
-                ) : (
-                  <span key={`${i}-${side}`} />
-                ),
-              ),
-            )}
-          </div>
-        </>
-      )}
     </Card>
   )
 }
