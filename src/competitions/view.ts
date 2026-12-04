@@ -51,10 +51,18 @@ export function resultFor(f: Fixture, club: number): 'W' | 'D' | 'L' | null {
   return mine > theirs ? 'W' : mine === theirs ? 'D' : 'L'
 }
 
+export interface TieSide {
+  club: number | null
+  name: string
+  nation?: number | null
+  /** Unique ID for the crest. */
+  crest?: number | null
+}
+
 export interface Tie {
   key: string
-  a: { club: number | null; name: string; nation?: number | null }
-  b: { club: number | null; name: string; nation?: number | null }
+  a: TieSide
+  b: TieSide
   legs: Fixture[]
   /** Aggregate goals for a and b over the played legs. */
   agg: [number, number] | null
@@ -176,8 +184,18 @@ function tiesOf(fx: Fixture[]): Tie[] {
     const pair = [f.home, f.away].sort((x, y) => (x ?? 0) - (y ?? 0)).join('-')
     const tie = ties.get(pair) ?? {
       key: pair,
-      a: { club: f.home, name: f.homeShort ?? f.homeName ?? '?', nation: f.homeNation ?? null },
-      b: { club: f.away, name: f.awayShort ?? f.awayName ?? '?', nation: f.awayNation ?? null },
+      a: {
+        club: f.home,
+        name: f.homeShort ?? f.homeName ?? '?',
+        nation: f.homeNation ?? null,
+        crest: f.homeId ?? null,
+      },
+      b: {
+        club: f.away,
+        name: f.awayShort ?? f.awayName ?? '?',
+        nation: f.awayNation ?? null,
+        crest: f.awayId ?? null,
+      },
       legs: [],
       agg: null,
     }
@@ -214,6 +232,8 @@ export interface Leader {
   key: string
   name: string
   club: string | null
+  /** Club Unique ID, for the crest. */
+  clubId?: number | null
   apps: number
   goals: number
   assists: number
@@ -222,6 +242,7 @@ export interface Leader {
 
 /** Per-player totals in a competition (from FM's per-match stats). */
 export function leaders(file: CompetitionsFile, compId: number): Leader[] {
+  const crests = crestIds(file)
   const by = new Map<string, Leader & { ratingSum: number; rated: number }>()
   for (const m of file.playerMatches) {
     if (m.comp !== compId) continue
@@ -230,6 +251,7 @@ export function leaders(file: CompetitionsFile, compId: number): Leader[] {
       key,
       name: m.name ?? '?',
       club: m.clubName,
+      clubId: m.club != null ? (crests.get(m.club) ?? null) : null,
       apps: 0,
       goals: 0,
       assists: 0,
@@ -268,4 +290,123 @@ export function isInternational(fixtures: Fixture[]): boolean {
   for (const f of fixtures)
     for (const n of [f.homeNation, f.awayNation]) if (n != null) nations.add(n)
   return nations.size > 1
+}
+
+/** Club Unique IDs (for crests) by the save's club key, from the fixtures. */
+export function crestIds(file: CompetitionsFile): Map<number, number> {
+  const out = new Map<number, number>()
+  for (const c of file.competitions)
+    for (const f of c.fixtures) {
+      if (f.home !== null && f.homeId != null) out.set(f.home, f.homeId)
+      if (f.away !== null && f.awayId != null) out.set(f.away, f.awayId)
+    }
+  return out
+}
+
+/** Went to extra time: FM logs nothing after 90 in normal time (stoppage time counts as 90),
+ *  so any goal or shoot-out kick after 90 means extra time was played. */
+export const extraTime = (f: Fixture) => !!f.events?.some(([, , minute]) => minute > 90)
+
+export interface BracketSlot {
+  /** The real tie, or null for a round not drawn yet. */
+  tie: Tie | null
+  /** For a round not drawn yet: the clubs known to go through to it. */
+  a?: TieSide | null
+  b?: TieSide | null
+}
+
+export interface BracketColumn {
+  name: string
+  slots: BracketSlot[]
+}
+
+const sideOf = (t: Tie | null): TieSide | null => {
+  if (t) {
+    const w = tieWinner(t)
+    return w === null ? null : w === t.a.club ? t.a : t.b
+  }
+  return null
+}
+
+/**
+ * The knockout bracket: the last rounds where each round has half the ties of the one before
+ * (and its clubs are the previous winners), in bracket order, up to the final. Rounds not
+ * drawn yet are added with the winners known so far. Null when there is no such chain.
+ */
+export function bracket(rounds: CupRound[]): BracketColumn[] | null {
+  const ko = rounds.filter((r) => !r.league && r.phase === null && r.ties.length)
+  if (!ko.length) return null
+  const chain = [ko[ko.length - 1]]
+  for (let i = ko.length - 2; i >= 0; i--) {
+    const r = ko[i]
+    const next = chain[0]
+    if (r.ties.length !== next.ties.length * 2) break
+    const nextClubs = new Set(next.ties.flatMap((t) => [t.a.club, t.b.club]))
+    const winners = r.ties.map(tieWinner).filter((w) => w !== null)
+    if (winners.some((w) => !nextClubs.has(w))) break
+    chain.unshift(r)
+  }
+  // Bracket order: each tie sits next to the one it meets in the following round
+  const order: Tie[][] = chain.map((r) => [...r.ties])
+  for (let k = chain.length - 2; k >= 0; k--) {
+    const pool = [...order[k]]
+    const sorted: Tie[] = []
+    for (const t of order[k + 1])
+      for (const c of [t.a.club, t.b.club]) {
+        const i = pool.findIndex((p) => p.a.club === c || p.b.club === c)
+        if (i >= 0) sorted.push(...pool.splice(i, 1))
+      }
+    order[k] = [...sorted, ...pool]
+  }
+  const columns: BracketColumn[] = chain.map((r, k) => ({
+    name: r.name,
+    slots: order[k].map((tie) => ({ tie })),
+  }))
+  // Rounds still to come, down to the final
+  while (columns.at(-1)!.slots.length > 1) {
+    const prev = columns.at(-1)!.slots
+    const n = prev.length / 2
+    if (!Number.isInteger(n)) break
+    const slots: BracketSlot[] = Array.from({ length: n }, (_, i) => ({
+      tie: null,
+      a: prev[2 * i].tie ? sideOf(prev[2 * i].tie) : null,
+      b: prev[2 * i + 1].tie ? sideOf(prev[2 * i + 1].tie) : null,
+    }))
+    columns.push({
+      name: n === 1 ? 'Final' : n === 2 ? 'Semi-finals' : n === 4 ? 'Quarter-finals' : 'Next round',
+      slots,
+    })
+  }
+  return columns.length > 1 ? columns : null
+}
+
+/**
+ * League phase zones from the rounds after it: clubs in the next round (play-offs) and clubs
+ * that skip it straight into the round after. Null until both rounds are in the save.
+ */
+export function leagueZones(
+  rounds: CupRound[],
+  league: CupRound,
+  compDbId: number | null = null,
+): { direct: number; playoff: number } | null {
+  return leagueZonesFromRounds(rounds, league) ?? DEFAULT_ZONES[String(compDbId)] ?? null
+}
+
+/** Zones before the later rounds are drawn: the Champions League's, as found in the user's
+ *  save once they were (8 straight to the round of 16, the next 16 to the play-offs). */
+const DEFAULT_ZONES: Record<string, { direct: number; playoff: number }> = {
+  '1301394': { direct: 8, playoff: 16 },
+}
+
+function leagueZonesFromRounds(
+  rounds: CupRound[],
+  league: CupRound,
+): { direct: number; playoff: number } | null {
+  const i = rounds.indexOf(league)
+  const next = rounds[i + 1]
+  const after = rounds[i + 2]
+  if (!next?.ties.length || !after?.ties.length) return null
+  const inNext = new Set(next.ties.flatMap((t) => [t.a.club, t.b.club]))
+  const direct = after.ties.flatMap((t) => [t.a.club, t.b.club]).filter((c) => !inNext.has(c))
+  return { direct: direct.length, playoff: inNext.size }
 }

@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { Link } from 'react-router-dom'
 import type { Fixture } from '../competitions/types'
-import { fixtureKey, resultFor, scoreText } from '../competitions/view'
+import { extraTime, fixtureKey, resultFor, scoreText } from '../competitions/view'
 import { Emblem } from '../components/Emblem'
 
 const RESULT_COLOR = {
@@ -64,7 +64,7 @@ export function FixtureRow({
       >
         <span className="truncate">{f.homeShort ?? f.homeName}</span>
         {flags && <Emblem kind="flag" id={f.homeNation} fallback />}
-        <Emblem kind="club" id={f.home} fallback />
+        <Emblem kind="club" id={f.homeId} fallback />
       </span>
       <span
         className={clsx(
@@ -72,11 +72,11 @@ export function FixtureRow({
           f.played ? 'bg-surface-2 font-semibold' : 'text-muted',
         )}
       >
-        {f.pens ? (
+        {f.pens || extraTime(f) ? (
           <>
             {f.hg} – {f.ag}
-            <span className="block text-[11px] leading-tight font-normal text-muted">
-              {f.pens[0]}–{f.pens[1]} pens
+            <span className="block text-[10px] leading-tight font-normal text-muted">
+              {f.pens ? `(${f.pens[0]}–${f.pens[1]} pens)` : 'a.e.t.'}
             </span>
           </>
         ) : (
@@ -89,7 +89,7 @@ export function FixtureRow({
           f.away === club && 'font-semibold',
         )}
       >
-        <Emblem kind="club" id={f.away} fallback />
+        <Emblem kind="club" id={f.awayId} fallback />
         {flags && <Emblem kind="flag" id={f.awayNation} fallback />}
         <span className="truncate">{f.awayShort ?? f.awayName}</span>
       </span>

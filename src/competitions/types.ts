@@ -80,6 +80,9 @@ export interface Fixture {
   /** Clubs' countries, FM nation ids (reader 45). */
   homeNation?: number | null
   awayNation?: number | null
+  /** Clubs' FM Unique IDs (reader 46), for crests; home / away are the save's own keys. */
+  homeId?: number | null
+  awayId?: number | null
   /** Shoot-out score (home, away) when the match went to penalties. */
   pens?: [number, number]
   /** Goals and shoot-out kicks in order (reader 11 and later). */

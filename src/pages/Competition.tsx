@@ -18,6 +18,7 @@ import type { CompetitionsFile, SaveCompetition } from '../competitions/types'
 import {
   compInfo,
   compLabel,
+  crestIds,
   cupRounds,
   isInternational,
   leaders,
@@ -34,6 +35,7 @@ import { PlayerLink } from '../components/PlayerLink'
 import { FixtureRow, ResultBadge, Tabs } from './competitionParts'
 import { CupRounds } from './cupParts'
 import { Emblem } from '../components/Emblem'
+import { Face } from '../components/Pictures'
 
 export function Competition() {
   const { dbId = '' } = useParams()
@@ -103,6 +105,7 @@ function LeagueTable({ file, comp }: { file: CompetitionsFile; comp: SaveCompeti
   const [venue, setVenue] = useUrlState<Venue>('venue', 'all', TEXT as never)
   const [md, setMd] = useUrlState<number>('table-md', last, NUM)
   const rows = leagueTable(comp.fixtures, { matchday: md || null, venue })
+  const crests = crestIds(file)
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -161,7 +164,12 @@ function LeagueTable({ file, comp }: { file: CompetitionsFile; comp: SaveCompeti
                 )}
               >
                 <td className="px-2 py-2 text-right text-muted">{r.position}</td>
-                <td className="max-w-40 truncate px-2 py-2 text-left">{r.short}</td>
+                <td className="px-2 py-2 text-left">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Emblem kind="club" id={crests.get(r.club)} fallback />
+                    <span className="max-w-40 truncate">{r.short}</span>
+                  </span>
+                </td>
                 <td className="px-2 py-2">{r.played}</td>
                 <td className="px-2 py-2">{r.won}</td>
                 <td className="px-2 py-2">{r.drawn}</td>
@@ -406,6 +414,7 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
         key: String(r[0]),
         name: r[1],
         club: r[5] ?? '',
+        clubId: r[23] ?? null,
         apps,
         goals: st.goals ?? 0,
         assists: st.assists ?? 0,
@@ -473,10 +482,20 @@ function Players({
               {rows.map((l, i) => (
                 <tr key={l.key} className="border-t border-border text-center">
                   <td className="px-2 py-2 text-right text-muted">{i + 1}</td>
-                  <td className="max-w-44 truncate px-2 py-2 text-left">
-                    <PlayerLink uid={l.key}>{l.name}</PlayerLink>
+                  <td className="px-2 py-1.5 text-left">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Face id={Number(l.key) || null} className="size-8 shrink-0 rounded-full" />
+                      <span className="max-w-44 truncate">
+                        <PlayerLink uid={l.key}>{l.name}</PlayerLink>
+                      </span>
+                    </span>
                   </td>
-                  <td className="max-w-32 truncate px-2 py-2 text-left text-muted">{l.club}</td>
+                  <td className="px-2 py-1.5 text-left text-muted">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Emblem kind="club" id={l.clubId} fallback />
+                      <span className="max-w-32 truncate">{l.club}</span>
+                    </span>
+                  </td>
                   <td className="px-2 py-2">{l.apps}</td>
                   <td className={clsx('px-2 py-2', sort === 'goals' && 'font-bold')}>{l.goals}</td>
                   <td className={clsx('px-2 py-2', sort === 'assists' && 'font-bold')}>

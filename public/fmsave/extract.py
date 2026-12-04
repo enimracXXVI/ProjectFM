@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 45
+READER_VERSION = 46
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -917,9 +917,11 @@ def _competitions(save, club_uid, club_name):
 
     # Each club's country (FM nation id, as flags use), for the continental competitions
     nation_db = {n.nation_id: n.database_id for n in save.nations()}
-    club_nation = {
-        c.uid: nation_db.get(c.nation_id) for c in save.clubs() if c.nation_id is not None
-    }
+    all_clubs = list(save.clubs())
+    club_nation = {c.uid: nation_db.get(c.nation_id) for c in all_clubs if c.nation_id is not None}
+    # The clubs' Unique IDs (crests): fmsave's club key differs for most clubs (Bari 1109 is
+    # Unique ID 1110 in the user's save)
+    club_unique = {c.uid: c.unique_id for c in all_clubs}
 
     def fixture_row(f):
         return {
@@ -948,6 +950,8 @@ def _competitions(save, club_uid, club_name):
             # phase, 3 = knockout rounds
             "phase": f.unknown.get("phase") if f.unknown else None,
             "homeNation": club_nation.get(f.home_club_uid),
+            "homeId": club_unique.get(f.home_club_uid),
+            "awayId": club_unique.get(f.away_club_uid),
             "awayNation": club_nation.get(f.away_club_uid),
             **events.get((f.home_team_id, f.away_team_id, f.date), {}),
         }
