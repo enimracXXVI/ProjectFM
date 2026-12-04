@@ -41,13 +41,27 @@ export function Careers() {
                 onClick={() => setCurrentId(c.id)}
                 aria-current={c.id === current?.id}
                 className={clsx(
-                  'flex w-full items-center gap-3 rounded-xl border bg-surface p-4 pr-14 text-left transition-colors',
-                  c.id === current?.id ? 'border-accent' : 'border-border hover:border-muted',
+                  'relative flex w-full items-center gap-4 overflow-hidden card p-5 pr-14 text-left transition-colors',
+                  c.id === current?.id ? 'border-accent/70' : 'hover:border-accent/40',
                 )}
               >
-                <Crest url={c.crest_url} className="size-12" />
-                <span className="min-w-0">
-                  <span className="block font-semibold">{c.name}</span>
+                {c.id === current?.id && (
+                  <span
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgb(34_197_94/0.16),transparent_60%)]"
+                    aria-hidden
+                  />
+                )}
+                <Crest
+                  url={c.crest_url}
+                  className="relative size-16 drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
+                />
+                <span className="relative min-w-0">
+                  {c.id === current?.id && (
+                    <span className="mb-0.5 block text-[10px] font-semibold tracking-widest text-accent uppercase">
+                      Current career
+                    </span>
+                  )}
+                  <span className="block text-lg font-bold">{c.name}</span>
                   <span className="block text-sm text-accent">{c.club}</span>
                   <span className="block text-xs text-muted">
                     {[c.nation, [c.start_season, c.current_season].filter(Boolean).join(' → ')]

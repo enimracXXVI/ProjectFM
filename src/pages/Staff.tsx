@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
+import { Flag } from '../components/Pictures'
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DbUpdateNotice } from '../components/DbUpdateNotice'
@@ -259,7 +260,7 @@ function StaffTable({
       <h2 className="mb-2 font-semibold">
         {rows.length} {label}
       </h2>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto card">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-[2] bg-surface-2 text-left text-xs text-muted">
             <tr>
@@ -271,19 +272,50 @@ function StaffTable({
               {ALL_ATTRS.map((c) => head(c, staffShort[c] ?? c, c, 'text-center'))}
             </tr>
           </thead>
-          <tbody className="bg-surface">
+          <tbody>
             {sorted.map((s) => (
-              <tr key={s.id} className="border-t border-border">
+              <tr key={s.id} className="border-t border-white/5">
                 <td className="sticky left-0 z-[1] bg-surface px-3 py-2 whitespace-nowrap">
-                  <span className="inline-flex items-center gap-1 align-middle">
-                    <Link to={`/staff/${s.id}`} className="font-medium hover:text-accent">
-                      {s.name}
-                    </Link>
-                    <CopyName name={s.name} />
+                  <span className="inline-flex items-center gap-2.5 align-middle">
+                    <span
+                      className={clsx(
+                        'grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-bold',
+                        jobTone(s.role),
+                      )}
+                      aria-hidden
+                    >
+                      {initials(s.name)}
+                    </span>
+                    <span className="flex flex-col">
+                      <span className="inline-flex items-center gap-1">
+                        <Link to={`/staff/${s.id}`} className="font-medium hover:text-accent">
+                          {s.name}
+                        </Link>
+                        <CopyName name={s.name} />
+                      </span>
+                      {s.nation && (
+                        <span className="inline-flex items-center gap-1 text-xs text-muted">
+                          <Flag nation={s.nation} />
+                          {s.nation}
+                        </span>
+                      )}
+                    </span>
                   </span>
-                  <span className="ml-1 hidden text-xs text-muted sm:inline">{s.nation}</span>
                 </td>
-                <td className="px-2 py-2 whitespace-nowrap text-accent">{s.role ?? '–'}</td>
+                <td className="px-2 py-2 whitespace-nowrap">
+                  {s.role ? (
+                    <span
+                      className={clsx(
+                        'rounded-md px-1.5 py-0.5 text-xs font-semibold',
+                        jobTone(s.role),
+                      )}
+                    >
+                      {s.role}
+                    </span>
+                  ) : (
+                    '–'
+                  )}
+                </td>
                 {showTeam && (
                   <td className="px-2 py-2 whitespace-nowrap text-muted">{teamLabel(s)}</td>
                 )}
@@ -300,7 +332,7 @@ function StaffTable({
                         ratingColor(v, staffScale),
                       )}
                     >
-                      {v ? (valueOf(v) ?? wordOf(v)) : '–'}
+                      {v ? (valueOf(v) ?? wordOf(v)) : <span className="text-muted/40">–</span>}
                     </td>
                   )
                 })}
@@ -311,4 +343,24 @@ function StaffTable({
       </div>
     </section>
   )
+}
+
+/** Two letters for a name's avatar: "Test Scout A" → "TA". */
+function initials(name: string) {
+  const w = name.split(/\s+/).filter(Boolean)
+  return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase()
+}
+
+/** A colour per kind of job, for the avatar and the job pill. */
+function jobTone(role: string | null | undefined) {
+  const r = (role ?? '').toLowerCase()
+  if (r.includes('scout') || r.includes('recruit')) return 'bg-cyan-400/15 text-cyan-300'
+  if (r.includes('goalkeeping')) return 'bg-amber-400/15 text-amber-300'
+  if (r.includes('coach')) return 'bg-rose-400/15 text-rose-300'
+  if (r.includes('physio') || r.includes('doctor') || r.includes('scien'))
+    return 'bg-red-400/15 text-red-300'
+  if (r.includes('analyst')) return 'bg-violet-400/15 text-violet-300'
+  if (r.includes('manager') || r.includes('director') || r.includes('chairman'))
+    return 'bg-indigo-400/15 text-indigo-300'
+  return 'bg-slate-400/15 text-slate-300'
 }

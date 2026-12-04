@@ -119,15 +119,26 @@ export function Import() {
           onDragLeave={() => setDragging(false)}
           onDrop={onDrop}
           className={clsx(
-            'flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center transition-colors',
-            dragging ? 'border-accent bg-accent/5' : 'border-border hover:border-muted',
+            'group relative flex cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors',
+            dragging
+              ? 'border-accent bg-accent/10'
+              : 'border-accent/30 bg-accent/[0.03] hover:border-accent/60 hover:bg-accent/[0.06]',
           )}
         >
-          <FileUp className="size-8 text-muted" aria-hidden />
-          <span className="font-semibold">Choose your FM save</span>
-          <span className="text-sm text-muted">
+          <span
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgb(34_197_94/0.12),transparent_60%)]"
+            aria-hidden
+          />
+          <span className="relative grid size-16 place-items-center rounded-2xl bg-accent/15 text-accent ring-1 ring-accent/30 transition-transform group-hover:-translate-y-0.5">
+            <FileUp className="size-8" aria-hidden />
+          </span>
+          <span className="relative text-lg font-bold">Choose your FM save</span>
+          <span className="relative text-sm text-muted">
             <span className="hidden md:inline">or drop it here · </span>the .fm file from FM's save
             folder
+          </span>
+          <span className="relative mt-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-accent/20">
+            Browse files
           </span>
           <input
             type="file"

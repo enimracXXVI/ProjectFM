@@ -1,5 +1,4 @@
 import { ArrowLeft, Scale } from 'lucide-react'
-import { CopyName } from '../components/CopyName'
 import { leagueName, levelOf } from '../world/leagues'
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -10,7 +9,8 @@ import {
   ProfileTabs,
   type ProfileData,
 } from '../components/profile/Profile'
-import { ClubCrest, Face, Flag } from '../components/Pictures'
+import { PlayerBanner } from '../components/profile/PlayerBanner'
+import { ClubCrest, Flag } from '../components/Pictures'
 import { InfoCard } from '../components/profile/InfoCard'
 import { isoDate } from '../lib/format'
 import { mediaHandling } from '../lib/mediaHandling'
@@ -148,47 +148,32 @@ export function WorldPlayer() {
         <ArrowLeft className="size-4" aria-hidden /> World
       </Link>
 
-      <div className="mb-3 flex items-center gap-3">
-        <Face id={p.id} className="size-14 lg:size-16" />
-        <div className="min-w-0 flex-1">
-          <h1 className="flex flex-wrap items-center gap-x-2 text-xl font-bold tracking-tight lg:text-2xl">
-            {p.name} <CopyName name={p.name} />
-          </h1>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
-            {[p.positions, p.age && `${p.age} years`].filter(Boolean).join(' · ')}
-            {p.nation && (
-              <>
-                <span>·</span>
-                <Flag nation={p.nation} />
-                {p.nation}
-              </>
-            )}
-            {p.club && (
-              <>
-                <span>·</span>
-                <ClubCrest id={p.clubId} />
-                {p.club}
-              </>
-            )}
-          </p>
-          {mine && (
-            <p className="text-sm">
-              In your squad:{' '}
-              <Link to={`/squad/${mine.id}`} className="text-accent underline">
-                open player page
-              </Link>
-            </p>
-          )}
-        </div>
-        {/* Compare: your squad's copy when he is yours, else the world player */}
-        <button
-          type="button"
-          onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold hover:bg-surface-2"
-        >
-          <Scale className="size-4" aria-hidden /> <span className="hidden sm:inline">Compare</span>
-        </button>
-      </div>
+      <PlayerBanner
+        faceId={p.id}
+        name={p.name}
+        positions={p.positions}
+        age={p.age}
+        nation={p.nation}
+        club={p.club ? { id: p.clubId, name: p.club } : null}
+        extra={
+          mine && (
+            <Link to={`/squad/${mine.id}`} className="font-semibold text-accent hover:underline">
+              In your squad →
+            </Link>
+          )
+        }
+        action={
+          // Compare: your squad's copy when he is yours, else the world player
+          <button
+            type="button"
+            onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
+          >
+            <Scale className="size-4" aria-hidden />{' '}
+            <span className="hidden sm:inline">Compare</span>
+          </button>
+        }
+      />
 
       <ProfileStrip data={profile} />
       <ProfileTabs tabs={tabs} value={tab} onChange={setTab} />

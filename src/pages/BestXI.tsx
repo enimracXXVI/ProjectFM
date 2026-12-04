@@ -2,6 +2,7 @@ import { TextInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Face } from '../components/Pictures'
 import { Card, PageHeader, Placeholder } from '../components/ui'
 import { bestXi, playerTotals, type PlayerSeason } from '../competitions/bestXi'
 import { useAllCompetitions } from '../competitions/hooks'
@@ -174,12 +175,29 @@ function RankTable({
         <tbody>
           {[...rows]
             .sort((a, b) => b.score - a.score)
-            .map((p) => {
+            .map((p, i) => {
               const row = rowOf(p.id)
               return (
-                <tr key={p.id} className="border-t border-border/50">
+                <tr key={p.id} className="border-t border-white/5">
                   <td className="py-1.5">
                     <span className="flex items-center gap-2">
+                      <span
+                        className={clsx(
+                          'grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold tabular-nums',
+                          i === 0
+                            ? 'bg-amber-400 text-slate-950'
+                            : i === 1
+                              ? 'bg-slate-300 text-slate-950'
+                              : i === 2
+                                ? 'bg-orange-400 text-slate-950'
+                                : 'text-muted',
+                        )}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-2">
+                        <Face id={p.id} className="size-full object-cover" />
+                      </span>
                       {row ? (
                         <Link to={`/squad/${row.id}`} className="hover:text-accent">
                           {p.name}

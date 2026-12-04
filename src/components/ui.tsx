@@ -1,6 +1,8 @@
 import { clsx } from 'clsx'
 import type { ComponentType, ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { InfoTip } from './ChartFrame'
+import { sections } from './nav'
 
 /**
  * Page title. `info` (what the page is for) sits behind an (i); `count` (how many rows
@@ -19,7 +21,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <SectionIcon />
         <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
         {count !== undefined && count !== null && (
           <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted tabular-nums">
@@ -90,5 +93,48 @@ export function Placeholder({ children }: { children: ReactNode }) {
     <Card className="border-dashed text-center text-sm text-muted">
       <p className="py-8">{children}</p>
     </Card>
+  )
+}
+
+/** Each section's colour, for the icon beside its page title. */
+const SECTION_TONE: Record<string, string> = {
+  '/': 'from-emerald-400/30 text-emerald-300',
+  '/notes': 'from-yellow-400/30 text-yellow-300',
+  '/squad': 'from-emerald-400/30 text-emerald-300',
+  '/tactics': 'from-amber-400/30 text-amber-300',
+  '/training': 'from-rose-400/30 text-rose-300',
+  '/development': 'from-lime-400/30 text-lime-300',
+  '/compare': 'from-sky-400/30 text-sky-300',
+  '/staff': 'from-teal-400/30 text-teal-300',
+  '/scouting': 'from-cyan-400/30 text-cyan-300',
+  '/world': 'from-sky-400/30 text-sky-300',
+  '/world-staff': 'from-teal-400/30 text-teal-300',
+  '/competitions': 'from-violet-400/30 text-violet-300',
+  '/achievements': 'from-amber-400/30 text-amber-300',
+  '/careers': 'from-indigo-400/30 text-indigo-300',
+  '/import': 'from-sky-400/30 text-sky-300',
+  '/check': 'from-orange-400/30 text-orange-300',
+  '/explain': 'from-yellow-400/30 text-yellow-300',
+  '/settings': 'from-slate-300/25 text-slate-200',
+}
+
+/** The current section's icon in a small glowing tile (from the page's address). */
+function SectionIcon() {
+  const { pathname } = useLocation()
+  const section = sections
+    .filter((s) => (s.to === '/' ? pathname === '/' : pathname.startsWith(s.to)))
+    .sort((a, b) => b.to.length - a.to.length)[0]
+  if (!section) return null
+  const Icon = section.icon
+  return (
+    <span
+      className={clsx(
+        'grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br to-transparent ring-1 ring-white/10',
+        SECTION_TONE[section.to] ?? 'from-accent/30 text-accent',
+      )}
+      aria-hidden
+    >
+      <Icon className="size-5" />
+    </span>
   )
 }
