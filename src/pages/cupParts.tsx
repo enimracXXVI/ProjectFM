@@ -1,5 +1,4 @@
 import { clsx } from 'clsx'
-import { Check } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Emblem } from '../components/Emblem'
@@ -191,24 +190,22 @@ function TieCard({
   const winner = tieWinner(tie)
   const mine = tie.a.club === club || tie.b.club === club
   const shootout = legs.find((l) => l.pens)
-  const aet = legs.some(extraTime)
+  // Decided in extra time: not when it went on to penalties
+  const aet = !shootout && legs.some(extraTime)
   const latest = legs.filter((l) => l.played).at(-1)
   const cols =
     'grid items-center gap-1 ' +
+    // The penalties column is always there, so every card's scores line up
     (two
-      ? shootout
-        ? 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem_1.75rem]'
-        : 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem]'
-      : shootout
-        ? 'grid-cols-[minmax(0,1fr)_2rem_1.75rem]'
-        : 'grid-cols-[minmax(0,1fr)_2rem]')
+      ? 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem_1.75rem]'
+      : 'grid-cols-[minmax(0,1fr)_2rem_1.75rem]')
   const pensOf = (s: TieSide) =>
     shootout?.pens ? (shootout.home === s.club ? shootout.pens[0] : shootout.pens[1]) : null
   const side = (s: TieSide, i: 0 | 1) => {
     const won = winner !== null && winner === s.club
     const lost = winner !== null && winner !== s.club
     return (
-      <div className={cols}>
+      <div className={clsx(cols, '-mx-1 rounded-md px-1', won && 'bg-emerald-500/15')}>
         <ClubName side={s} flags={flags} won={won} lost={lost} mine={s.club === club} />
         {two &&
           legs.map((l, k) => (
@@ -219,13 +216,11 @@ function TieCard({
         <Score f={two ? null : legs[0]} compDbId={compDbId} strong>
           {tie.agg ? tie.agg[i] : ''}
         </Score>
-        {shootout && (
-          <span
-            className={clsx('text-center text-xs tabular-nums', won ? 'text-text' : 'text-muted')}
-          >
-            ({pensOf(s)})
-          </span>
-        )}
+        <span
+          className={clsx('text-center text-xs tabular-nums', won ? 'text-text' : 'text-muted')}
+        >
+          {shootout ? `(${pensOf(s)})` : ''}
+        </span>
       </div>
     )
   }
@@ -241,7 +236,11 @@ function TieCard({
       <div className={clsx(cols, 'text-[10px] tracking-wide text-muted uppercase')}>
         <span className="truncate">
           {legs.map((l) => fmtDate(l.date)).join(' · ')}
-          {aet && <span className="ml-1.5 normal-case">a.e.t.</span>}
+          {aet && (
+            <span className="ml-1.5 rounded bg-accent/20 px-1.5 py-px font-semibold text-accent normal-case">
+              a.e.t.
+            </span>
+          )}
         </span>
         {two &&
           legs.map((_, k) => (
@@ -250,7 +249,7 @@ function TieCard({
             </span>
           ))}
         <span className="text-center">{two ? 'Agg' : ''}</span>
-        {shootout && <span className="text-center">Pen</span>}
+        <span className="text-center">{shootout ? 'Pen' : ''}</span>
       </div>
       {side(tie.a, 0)}
       {side(tie.b, 1)}
@@ -285,7 +284,6 @@ function ClubName({
       <span className="truncate">
         {side?.name ?? <span className="text-muted">To be decided</span>}
       </span>
-      {won && <Check className="size-3.5 shrink-0 text-emerald-400" aria-label="through" />}
     </span>
   )
 }
@@ -319,7 +317,11 @@ function Score({
   return <span className={cls}>{children}</span>
 }
 
-/** The knockout rounds as a bracket, each tie beside the one it leads to. */
+/**
+ * The knockout rounds as a bracket: each column has twice the places of the next, every tie
+ * centred on its place and joined by lines to the tie it leads to. Empty places are clubs that
+ * came in later.
+ */
 function Bracket({
   columns,
   club,
@@ -331,33 +333,80 @@ function Bracket({
   compDbId: number | null
   flags: boolean
 }) {
+  // Tall enough that no two cards in a column overlap
+  const CARD = 84
+  const height = Math.max(
+    ...columns.map((col) => {
+      const real = col.slots.map((s, i) => (s.empty ? -1 : i)).filter((i) => i >= 0)
+      let gap = col.slots.length
+      for (let k = 1; k < real.length; k++) gap = Math.min(gap, real[k] - real[k - 1])
+      return (CARD * col.slots.length) / Math.max(gap, 1)
+    }),
+  )
+  const y = (i: number, n: number) => ((i + 0.5) / n) * 1000
   return (
     <div className="overflow-x-auto pb-2">
-      <div
-        className="grid min-w-max gap-4"
-        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(15rem, 17rem))` }}
-      >
-        {columns.map((col) => (
-          <section key={col.name} className="grid grid-rows-[auto_1fr] gap-2">
-            <h3 className="text-center text-xs font-semibold tracking-wide text-muted uppercase">
-              {col.name}
-            </h3>
-            <div className="flex flex-col justify-around gap-2">
-              {col.slots.map((s, i) =>
-                s.tie ? (
-                  <TieCard key={i} tie={s.tie} club={club} compDbId={compDbId} flags={flags} />
-                ) : (
-                  <div
-                    key={i}
-                    className="grid gap-1 rounded-lg border border-dashed border-border bg-surface/50 px-2.5 py-2 text-sm"
-                  >
-                    <ClubName side={s.a} flags={flags} mine={s.a?.club === club} />
-                    <ClubName side={s.b} flags={flags} mine={s.b?.club === club} />
-                  </div>
-                ),
-              )}
-            </div>
-          </section>
+      <div className="flex min-w-max">
+        {columns.map((col, k) => (
+          <div key={col.name + k} className="flex">
+            {k > 0 && (
+              // Lines from the two places of the column before to this one
+              <svg
+                viewBox="0 0 24 1000"
+                preserveAspectRatio="none"
+                className="mt-7 w-6 shrink-0 text-border"
+                style={{ height }}
+                aria-hidden
+              >
+                {col.slots.map((s, j) => {
+                  const prev = columns[k - 1].slots
+                  const kids = [2 * j, 2 * j + 1].filter((i) => prev[i] && !prev[i].empty)
+                  if (!kids.length || s.empty) return null
+                  const yc = y(j, col.slots.length)
+                  const ys = kids.map((i) => y(i, prev.length))
+                  return (
+                    <g
+                      key={j}
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                    >
+                      {ys.map((yy, m) => (
+                        <path key={m} d={`M0 ${yy} H12 V${yc}`} vectorEffect="non-scaling-stroke" />
+                      ))}
+                      <path d={`M12 ${yc} H24`} vectorEffect="non-scaling-stroke" />
+                    </g>
+                  )
+                })}
+              </svg>
+            )}
+            <section className="w-64 shrink-0">
+              <h3 className="mb-2 h-5 truncate text-center text-xs font-semibold tracking-wide text-muted uppercase">
+                {col.name}
+              </h3>
+              <div className="relative" style={{ height }}>
+                {col.slots.map((s, i) =>
+                  s.empty ? null : (
+                    <div
+                      key={i}
+                      className="absolute inset-x-0 -translate-y-1/2"
+                      style={{ top: `${(y(i, col.slots.length) / 1000) * 100}%` }}
+                    >
+                      {s.tie ? (
+                        <TieCard tie={s.tie} club={club} compDbId={compDbId} flags={flags} />
+                      ) : (
+                        <div className="grid gap-1 rounded-lg border border-dashed border-border bg-surface/50 px-2.5 py-2 text-sm">
+                          <ClubName side={s.a} flags={flags} mine={s.a?.club === club} />
+                          <ClubName side={s.b} flags={flags} mine={s.b?.club === club} />
+                        </div>
+                      )}
+                    </div>
+                  ),
+                )}
+              </div>
+            </section>
+          </div>
         ))}
       </div>
     </div>

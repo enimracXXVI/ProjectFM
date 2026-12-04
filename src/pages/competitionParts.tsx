@@ -75,9 +75,15 @@ export function FixtureRow({
         {f.pens || extraTime(f) ? (
           <>
             {f.hg} – {f.ag}
-            <span className="block text-[10px] leading-tight font-normal text-muted">
-              {f.pens ? `(${f.pens[0]}–${f.pens[1]} pens)` : 'a.e.t.'}
-            </span>
+            {f.pens ? (
+              <span className="block text-[10px] leading-tight font-normal text-muted">
+                ({f.pens[0]}–{f.pens[1]} pens)
+              </span>
+            ) : (
+              <span className="block text-[10px] leading-tight font-semibold text-accent">
+                a.e.t.
+              </span>
+            )}
           </>
         ) : (
           scoreText(f)

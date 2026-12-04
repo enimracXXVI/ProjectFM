@@ -308,30 +308,32 @@ export function crestIds(file: CompetitionsFile): Map<number, number> {
 export const extraTime = (f: Fixture) => !!f.events?.some(([, , minute]) => minute > 90)
 
 export interface BracketSlot {
-  /** The real tie, or null for a round not drawn yet. */
+  /** The real tie, or null: a round not drawn yet (with a / b) or an empty place (a bye). */
   tie: Tie | null
   /** For a round not drawn yet: the clubs known to go through to it. */
   a?: TieSide | null
   b?: TieSide | null
+  /** Nothing here: the club came into the next round without playing this one. */
+  empty?: boolean
 }
 
 export interface BracketColumn {
   name: string
+  /** Twice as many places as the column after it; place i leads to place i / 2 there. */
   slots: BracketSlot[]
 }
 
 const sideOf = (t: Tie | null): TieSide | null => {
-  if (t) {
-    const w = tieWinner(t)
-    return w === null ? null : w === t.a.club ? t.a : t.b
-  }
-  return null
+  if (!t) return null
+  const w = tieWinner(t)
+  return w === null ? null : w === t.a.club ? t.a : t.b
 }
 
 /**
- * The knockout bracket: the last rounds where each round has half the ties of the one before
- * (and its clubs are the previous winners), in bracket order, up to the final. Rounds not
- * drawn yet are added with the winners known so far. Null when there is no such chain.
+ * The knockout bracket, up to the final. Going back from the last round, a round belongs to it
+ * when its winners all play in the round after; clubs that come in later (byes) leave an empty
+ * place. Rounds not drawn yet are added with the winners known so far. Null when there is no
+ * knockout chain of two rounds or more.
  */
 export function bracket(rounds: CupRound[]): BracketColumn[] | null {
   const ko = rounds.filter((r) => !r.league && r.phase === null && r.ties.length)
@@ -340,41 +342,48 @@ export function bracket(rounds: CupRound[]): BracketColumn[] | null {
   for (let i = ko.length - 2; i >= 0; i--) {
     const r = ko[i]
     const next = chain[0]
-    if (r.ties.length !== next.ties.length * 2) break
+    if (r.ties.length > next.ties.length * 2) break
     const nextClubs = new Set(next.ties.flatMap((t) => [t.a.club, t.b.club]))
     const winners = r.ties.map(tieWinner).filter((w) => w !== null)
-    if (winners.some((w) => !nextClubs.has(w))) break
+    if (!winners.length || winners.some((w) => !nextClubs.has(w))) break
     chain.unshift(r)
   }
-  // Bracket order: each tie sits next to the one it meets in the following round
-  const order: Tie[][] = chain.map((r) => [...r.ties])
-  for (let k = chain.length - 2; k >= 0; k--) {
-    const pool = [...order[k]]
-    const sorted: Tie[] = []
-    for (const t of order[k + 1])
-      for (const c of [t.a.club, t.b.club]) {
-        const i = pool.findIndex((p) => p.a.club === c || p.b.club === c)
-        if (i >= 0) sorted.push(...pool.splice(i, 1))
+  // Last real round in its own order, then each earlier round placed under the ties it feeds
+  const last = chain.length - 1
+  const columns: BracketColumn[] = []
+  columns[last] = { name: chain[last].name, slots: chain[last].ties.map((tie) => ({ tie })) }
+  for (let k = last - 1; k >= 0; k--) {
+    const pool = [...chain[k].ties]
+    const take = (club: number | null | undefined) => {
+      if (club == null) return null
+      const i = pool.findIndex((p) => p.a.club === club || p.b.club === club)
+      return i >= 0 ? pool.splice(i, 1)[0] : null
+    }
+    const slots: BracketSlot[] = []
+    for (const s of columns[k + 1].slots)
+      for (const c of s.tie ? [s.tie.a.club, s.tie.b.club] : [null, null]) {
+        const tie = take(c)
+        slots.push(tie ? { tie } : { tie: null, empty: true })
       }
-    order[k] = [...sorted, ...pool]
+    // Ties whose winner is not known yet go into the empty places left
+    for (const tie of pool) {
+      const i = slots.findIndex((s) => s.empty)
+      if (i >= 0) slots[i] = { tie }
+    }
+    columns[k] = { name: chain[k].name, slots }
   }
-  const columns: BracketColumn[] = chain.map((r, k) => ({
-    name: r.name,
-    slots: order[k].map((tie) => ({ tie })),
-  }))
   // Rounds still to come, down to the final
   while (columns.at(-1)!.slots.length > 1) {
     const prev = columns.at(-1)!.slots
     const n = prev.length / 2
     if (!Number.isInteger(n)) break
-    const slots: BracketSlot[] = Array.from({ length: n }, (_, i) => ({
-      tie: null,
-      a: prev[2 * i].tie ? sideOf(prev[2 * i].tie) : null,
-      b: prev[2 * i + 1].tie ? sideOf(prev[2 * i + 1].tie) : null,
-    }))
     columns.push({
       name: n === 1 ? 'Final' : n === 2 ? 'Semi-finals' : n === 4 ? 'Quarter-finals' : 'Next round',
-      slots,
+      slots: Array.from({ length: n }, (_, i) => ({
+        tie: null,
+        a: sideOf(prev[2 * i].tie),
+        b: sideOf(prev[2 * i + 1].tie),
+      })),
     })
   }
   return columns.length > 1 ? columns : null
