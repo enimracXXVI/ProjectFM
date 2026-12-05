@@ -17,7 +17,7 @@ namespace ProjectFM.Dev
         private static ManualLogSource L;
         private static bool done;
 
-        public static void Start(ManualLogSource log) { L = log; done = false; L.LogInfo("dev probe 0.2: writing FM's property list with names"); }
+        public static void Start(ManualLogSource log) { L = log; done = false; L.LogInfo("dev probe 0.3: writing FM's property list with names"); }
         public static void Stop() { }
 
         public static void Tick()
@@ -31,7 +31,12 @@ namespace ProjectFM.Dev
         private static void Write()
         {
             var folder = Path.GetDirectoryName(typeof(Entry).Assembly.Location);
-            if (string.IsNullOrEmpty(folder)) folder = Path.Combine(BepInEx.Paths.PluginPath, "ProjectFM", "DevLoader");
+            // Loaded from memory by the Dev Loader, so it has no location: the folder holding ProjectFM.Dev.bin
+            if (string.IsNullOrEmpty(folder))
+            {
+                var bin = Directory.EnumerateFiles(BepInEx.Paths.PluginPath, "ProjectFM.Dev.bin", SearchOption.AllDirectories).FirstOrDefault();
+                folder = bin != null ? Path.GetDirectoryName(bin) : BepInEx.Paths.PluginPath;
+            }
             var file = Path.Combine(folder, "fm-properties.txt");
             var lines = new List<string>();
             int types = 0, props = 0, errors = 0;
