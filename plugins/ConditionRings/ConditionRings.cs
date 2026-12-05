@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.16.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.17.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -471,10 +471,20 @@ namespace ProjectFM.ConditionRings
             if (live.Count > 0 && !liveLogged) { liveLogged = true; Plugin.L.LogInfo($"rings: live condition for {live.Count} players on the bottom bar"); }
         }
 
+        // Hidden texts are bound once when made; FM reuses a row's cells for the player who
+        // comes on, so they are bound again every second to follow the row's current player.
+        private static bool rebind;
+        private static float rebindAt;
+
+        private static void Rebind(VisualElement e)
+        {
+            if (rebind && e != null) try { e.TryCast<SIText>()?.BindToData(); e.TryCast<SIStyleSetter>()?.BindToData(); } catch { }
+        }
+
         private static SIText HiddenText(VisualElement parent, string name, string path)
         {
             for (int i = 0; i < parent.childCount; i++)
-                if (parent[i].name == name) return parent[i].TryCast<SIText>();
+                if (parent[i].name == name) { Rebind(parent[i]); return parent[i].TryCast<SIText>(); }
             try
             {
                 var text = new SIText { name = name };
@@ -550,6 +560,8 @@ namespace ProjectFM.ConditionRings
         private int Pass()
         {
             int count = 0;
+            rebind = Time.realtimeSinceStartup >= rebindAt;
+            if (rebind) rebindAt = Time.realtimeSinceStartup + 1f;
             live.Clear();
             foreach (var d in UnityEngine.Object.FindObjectsOfType<UIDocument>())
                 if (d.rootVisualElement != null) try { ReadLive(d.rootVisualElement); } catch { }
@@ -777,8 +789,8 @@ namespace ProjectFM.ConditionRings
             SIText text = null;
             for (int i = 0; i < parent.childCount; i++)
             {
-                if (parent[i].name == FatigueName) { text = parent[i].TryCast<SIText>(); break; }
-                if (parent[i].name == FatigueSetterName && parent[i].childCount > 0) { text = parent[i][0].TryCast<SIText>(); break; }
+                if (parent[i].name == FatigueName) { Rebind(parent[i]); text = parent[i].TryCast<SIText>(); break; }
+                if (parent[i].name == FatigueSetterName && parent[i].childCount > 0) { Rebind(parent[i]); Rebind(parent[i][0]); text = parent[i][0].TryCast<SIText>(); break; }
             }
             if (!S.FatigueNumber)
             {
@@ -981,7 +993,7 @@ namespace ProjectFM.ConditionRings
             for (int i = 0; i < e.childCount; i++)
                 if (e[i].name == MoraleName) { text = e[i].TryCast<SIText>(); break; }
             if (!S.MoraleText) { text?.RemoveFromHierarchy(); return true; }
-            if (text != null) return true;
+            if (text != null) { Rebind(text); return true; }
             try
             {
                 text = new SIText { name = MoraleName };
@@ -1054,8 +1066,8 @@ namespace ProjectFM.ConditionRings
             VisualElement holder = null;
             for (int i = 0; i < parent.childCount; i++)
             {
-                if (parent[i].name == ValueName) { text = parent[i].TryCast<SIText>(); break; }
-                if (parent[i].name == HolderName && parent[i].childCount > 0) { holder = parent[i]; text = parent[i][0].TryCast<SIText>(); break; }
+                if (parent[i].name == ValueName) { Rebind(parent[i]); text = parent[i].TryCast<SIText>(); break; }
+                if (parent[i].name == HolderName && parent[i].childCount > 0) { holder = parent[i]; Rebind(holder); Rebind(holder[0]); text = parent[i][0].TryCast<SIText>(); break; }
             }
             if (text == null)
             {
