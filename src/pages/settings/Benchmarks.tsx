@@ -11,7 +11,7 @@ import { seasonText } from '../../data/seasons'
 import { useCurrentCareer } from '../../lib/career'
 import { useConfig } from '../../lib/config'
 import { useSaveConfig } from '../../lib/useSaveConfig'
-import { topLeagueIds, type BenchmarkSettings } from '../../world/benchmarks'
+import { SOURCE_NAMES, topLeagueIds, type BenchmarkSettings } from '../../world/benchmarks'
 import { useBenchmarks, useStatsSeasons, useTopLeagues, useWorld } from '../../world/hooks'
 import { leagueName } from '../../world/leagues'
 import { METRICS, formatMetric } from '../../world/stats'
@@ -75,8 +75,8 @@ export function BenchmarksSettings() {
             value={form.source}
             onChange={(source) => setForm({ ...form, source })}
             options={[
-              ['pdf', 'The guide (PDF)'],
-              ['world', 'Your world'],
+              ['pdf', SOURCE_NAMES.pdf],
+              ['world', SOURCE_NAMES.world],
             ]}
           />
           <p className="text-muted">
@@ -89,7 +89,7 @@ export function BenchmarksSettings() {
 
       <SettingsSection
         id="benchmarks/world"
-        title="Your world: how it is worked out"
+        title="ProjectFM: how it is worked out"
         className="mb-4"
       >
         <div className="grid gap-3 sm:grid-cols-3">
@@ -251,10 +251,10 @@ export function BenchmarksSettings() {
                 <tr className="text-[11px] tracking-wide text-muted uppercase">
                   <th className="pb-1.5 text-left font-semibold">Figure</th>
                   <th className="pb-1.5 text-right font-semibold" colSpan={2}>
-                    Guide: average · elite
+                    Mustermann: average · elite
                   </th>
                   <th className="pb-1.5 pl-3 text-right font-semibold" colSpan={2}>
-                    Your world: average · elite
+                    ProjectFM: average · elite
                   </th>
                   <th className="w-10" />
                 </tr>
@@ -334,10 +334,10 @@ export function BenchmarksSettings() {
           </div>
           <p className="mt-2 text-xs text-muted">
             Where the elite value is lower than the average one, lower is better (goals conceded,
-            possession lost…). Your world&apos;s elite for those is the 20th percentile.
+            possession lost…). ProjectFM&apos;s elite for those is the 20th percentile.
             {world
               ? ''
-              : ' Your world’s columns fill in once its lines are worked out (pick “Your world” above, or open this page after an import).'}
+              : ' The ProjectFM columns fill in once its lines are worked out (pick ProjectFM above, or open this page after an import).'}
           </p>
         </SettingsSection>
       )}

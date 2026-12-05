@@ -11,7 +11,7 @@ export interface PizzaBench {
   marks: (PizzaMark | null)[]
   lines: (Line | null)[]
   targets: (Target | undefined)[]
-  /** Where the lines come from ("guide" or "your world"). */
+  /** Where the lines come from (Mustermann or ProjectFM). */
   source: string
 }
 

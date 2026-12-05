@@ -397,3 +397,22 @@ export function profileRoleNames(name: string): string[] {
 /** Does a role stat profile stand for this role? */
 export const profileFitsRole = (p: StatProfile, roleName: string) =>
   p.kind === 'role' && profileRoleNames(p.name).includes(roleName.toLowerCase())
+
+/**
+ * In how many of a profile's figures a player does better than another (lower where the
+ * profile marks lower as better). A figure either of them has no value for does not count.
+ */
+export function figuresBetter(
+  profile: StatProfile,
+  other: PlayerStats | undefined,
+  than: PlayerStats | undefined,
+): number {
+  let n = 0
+  for (const mt of profile.metrics) {
+    const a = metricValue(other, mt.key)
+    const b = metricValue(than, mt.key)
+    if (a === null || b === null) continue
+    if (mt.low ? a < b : a > b) n++
+  }
+  return n
+}

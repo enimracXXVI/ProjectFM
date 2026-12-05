@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Masonry } from '../Masonry'
 import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
@@ -320,6 +321,17 @@ export function SeasonStatsPanel({
                         </tbody>
                       </table>
                     )}
+                    <Link
+                      to={`/world?${new URLSearchParams({
+                        profile: p.id,
+                        better: String(uid),
+                        statKind: kind,
+                        ...(season !== null ? { statsSeason: String(season) } : {}),
+                      })}`}
+                      className="mt-2 inline-flex min-h-9 items-center text-xs text-muted hover:text-text"
+                    >
+                      Find better players ›
+                    </Link>
                   </section>
                 )
               })}

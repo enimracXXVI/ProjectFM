@@ -52,6 +52,12 @@ export const DEFAULT_BENCHMARKS: BenchmarkSettings = {
   pdf: PDF_BENCHMARKS,
 }
 
+/** The two sources by name: MustermannFM's guide, and the lines worked out from the save. */
+export const SOURCE_NAMES: Record<BenchmarkSettings['source'], string> = {
+  pdf: 'Mustermann',
+  world: 'ProjectFM',
+}
+
 /** Average and elite for a figure, the right way round for "lower is better". */
 export interface Line {
   avg: number

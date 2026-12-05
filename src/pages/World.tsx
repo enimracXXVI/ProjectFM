@@ -1,12 +1,19 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
-import { DEFAULT_PROFILE_MINUTES, profileFitsRole, profileScores } from '../world/profiles'
+import {
+  DEFAULT_PROFILE_MINUTES,
+  figuresBetter,
+  profileFitsRole,
+  profileScores,
+} from '../world/profiles'
 import { PickList } from '../components/PickList'
 import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
 import { leagueName, levelOf, topLevel } from '../world/leagues'
 import { useBenchmarks, useSeasonStats, useStatsSeasons } from '../world/hooks'
-import { meets, profileLines } from '../world/benchmarks'
+import { useSaveConfig } from '../lib/useSaveConfig'
+import { InfoTip } from '../components/ChartFrame'
+import { SOURCE_NAMES, meets, profileLines } from '../world/benchmarks'
 import { seasonText } from '../data/seasons'
 import { isoDate } from '../lib/format'
 import {
@@ -22,7 +29,7 @@ import { PositionPills } from '../components/PositionPills'
 import { ChevronDown, ChevronUp, Download } from 'lucide-react'
 import { downloadCsv, toCsv } from '../lib/csv'
 import { loadSeasonStats } from '../world/storage'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { SearchInput } from '../components/TextInput'
 import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { useAddClick } from '../lib/addClick'
@@ -117,6 +124,15 @@ export function World() {
   const [freeAgents, setFreeAgents] = useUrlState('free', true, BOOL)
   // Only players reaching every target of the profile ranked by (Settings › Stat profiles)
   const [targets, setTargets] = useUrlState('targets', false, BOOL)
+  // Only players who did better than one (Unique ID) in the ranked stat profile: a higher
+  // profile score, or better in at least so many of its figures
+  const [better, setBetter] = useUrlState('better', 0, NUM)
+  const [betterBy, setBetterBy] = useUrlState<'score' | 'figures'>(
+    'betterBy',
+    'score',
+    TEXT as never,
+  )
+  const [betterN, betterNField] = useUrlText('betterN')
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
@@ -164,6 +180,9 @@ export function World() {
     expiring,
     freeAgents,
     targets,
+    better,
+    betterBy,
+    betterN,
   })
   const { data: seasons } = useStatsSeasons(career.id)
   // Stats season: the newest stored unless one is picked (Filters > Stats and level)
@@ -175,6 +194,7 @@ export function World() {
     filters.statKey ||
     filters.minMinutes ||
     filters.profileId ||
+    filters.better ||
     cols.some((c) => c.startsWith('s:')) ||
     (autoCols && !!filters.profileId)
   )
@@ -249,6 +269,7 @@ export function World() {
   )
   // The profile's benchmark lines (average and elite) and targets
   const { line: benchLine, source: benchSource } = useBenchmarks(career.id)
+  const { save: saveBench } = useSaveConfig('benchmarks')
   const targetChecks = useMemo(() => {
     if (!profile) return []
     const lines = profileLines(profile, config.benchmarks.groups, benchLine)
@@ -268,6 +289,33 @@ export function World() {
     )
   }, [profile, stats, data, filters.minMinutes])
 
+  // The player to beat (Better than): his row, profile score (weighed like the others when
+  // weighing by level) and stats, and how many figures a player must beat him in
+  const betterThan = useCallback(
+    (id: number, by: 'score' | 'figures', n: string, weighed: boolean, top: number) => {
+      if (!id || !profile || !stats || !data) return null
+      const row = data.file.rows.find((r) => r[0] === id)
+      if (!row) return null
+      const ps = profileScoreMap?.get(id)
+      const level = levelOf(row, data.file.leagues, data.file.clubLevels)
+      const score = ps
+        ? weighed
+          ? Math.round(ps.score * Math.min(1, (level?.level ?? 0) / top))
+          : ps.score
+        : null
+      const total = profile.metrics.length
+      const need = Math.max(1, Math.min(total, Number(n) || total))
+      return { id, row, by, score, stats: stats.get(id), need, total }
+    },
+    [profile, stats, data, profileScoreMap],
+  )
+  const betterInfo = useMemo(
+    () => betterThan(better, betterBy, betterN, weigh, data ? topLevel(data.file) : 100),
+    [betterThan, better, betterBy, betterN, weigh, data],
+  )
+  const betterRow = betterInfo?.row ?? data?.file.rows.find((r) => r[0] === better) ?? null
+  const betterScore = betterInfo?.score ?? null
+  const betterNeed = betterInfo?.need ?? (Number(betterN) || profile?.metrics.length || 0)
   const regionOf = useMemo(() => regionLookup(config.regions), [config.regions])
   const role = config.roles.find((r) => r.id === filters.roleId)
   // Traits the world's players have, by name (FM's numbers named in Settings > Player traits)
@@ -354,6 +402,7 @@ export function World() {
     }[] = []
     // Ranking by stats, a stat profile or level: first-team players only unless asked for
     const ranking = !!(f.statKey || f.profileId || f.weigh)
+    const beat = betterThan(f.better, f.betterBy, f.betterN, f.weigh, top)
     for (const r of file.rows) {
       if (f.hideMine && r[5] && r[5] === myClub) continue
       // Players at women's clubs only when asked for
@@ -391,6 +440,17 @@ export function World() {
         )
       )
         continue
+      if (beat && profile && stats) {
+        if (r[0] === beat.id) continue
+        if (beat.by === 'score') {
+          const mine = ps
+            ? f.weigh
+              ? Math.round(ps.score * Math.min(1, (level?.level ?? 0) / top))
+              : ps.score
+            : null
+          if (mine === null || beat.score === null || mine <= beat.score) continue
+        } else if (figuresBetter(profile, stats.get(r[0]), beat.stats) < beat.need) continue
+      }
       const factor = Math.min(1, (level?.level ?? 0) / top)
       out.push({
         prof: ps ? (f.weigh ? Math.round(ps.score * factor) : ps.score) : null,
@@ -466,6 +526,7 @@ export function World() {
     profile,
     extraValue,
     targetChecks,
+    betterThan,
   ])
 
   // Each stat column's percentile among the players listed with enough minutes
@@ -818,9 +879,60 @@ export function World() {
                     (t) =>
                       `${METRICS.find((m) => m.key === t.key)?.label ?? t.key} ${t.target === 'elite' ? 'elite' : 'above average'}${t.line ? '' : ' (no line from this source: not checked)'}`,
                   )
-                  .join(
-                    ', ',
-                  )}. Lines from ${benchSource === 'pdf' ? 'the guide (PDF)' : 'your world'} (Settings › Benchmarks).`}
+                  .join(', ')}. Lines from ${SOURCE_NAMES[benchSource]}.`}
+        </span>
+      ),
+    },
+    {
+      id: 'better',
+      label: 'Better than',
+      active: !!better,
+      summary: `${betterRow?.[1] ?? 'a player'}: ${
+        betterBy === 'score'
+          ? 'higher score'
+          : `better in ${betterNeed} of ${profile?.metrics.length ?? '–'}`
+      }`,
+      clear: () => setBetter(0),
+      editor: (
+        <span className="grid gap-2 text-xs text-muted">
+          {!better ? (
+            'Pick a player first: open him (here, or from your squad) and choose “Find better players”.'
+          ) : (
+            <>
+              <span className="text-sm text-text">
+                {betterRow?.[1] ?? 'Not in this world file'}
+              </span>
+              <Segmented
+                label="Better how"
+                value={betterBy}
+                onChange={setBetterBy}
+                options={[
+                  ['score', 'Higher profile score'],
+                  ['figures', 'Better in figures'],
+                ]}
+              />
+              {betterBy === 'figures' && (
+                <span className="flex items-center gap-2">
+                  At least
+                  <SearchInput
+                    inputMode="numeric"
+                    maxLength={2}
+                    placeholder={String(profile?.metrics.length ?? '')}
+                    {...betterNField}
+                    className={`${numBox} w-16`}
+                  />
+                  of {profile?.metrics.length ?? '–'} figures
+                </span>
+              )}
+              {!profile
+                ? 'Rank by a stat profile first (Rank): the comparison uses its figures.'
+                : betterBy === 'score' && betterScore === null
+                  ? `${betterRow?.[1] ?? 'He'} has no ${profile.name} score this season (not enough minutes, or not in its positions): use “Better in figures”.`
+                  : betterBy === 'score'
+                    ? `${profile.name} score above ${betterScore}${weigh ? ' (weighed by level)' : ''}.`
+                    : `Better than him in at least ${betterNeed} of the ${profile.metrics.length} ${profile.name} figures (lower where lower is better).`}
+            </>
+          )}
         </span>
       ),
     },
@@ -1084,6 +1196,33 @@ export function World() {
                   ))}
                 </select>
               </label>
+            </div>
+          </Popover>
+          <Popover
+            button={(open, toggle) => (
+              <BarButton active={open} onClick={toggle}>
+                Lines: {SOURCE_NAMES[config.benchmarks.source]}
+              </BarButton>
+            )}
+          >
+            <div className="grid gap-1 text-xs text-muted">
+              <span className="flex items-center gap-1">
+                <Segmented
+                  label="Benchmark lines from"
+                  value={config.benchmarks.source}
+                  onChange={(source) => saveBench.mutate({ ...config.benchmarks, source })}
+                  options={[
+                    ['pdf', SOURCE_NAMES.pdf],
+                    ['world', SOURCE_NAMES.world],
+                  ]}
+                />
+                <InfoTip
+                  label="About the lines"
+                  text={`Average and elite lines for the pizzas, targets and vs-line columns, for the whole app. ${SOURCE_NAMES.pdf}: MustermannFM's guide. ${SOURCE_NAMES.world}: worked out from your save (Settings › Benchmarks).`}
+                />
+              </span>
+              {saveBench.isPending && 'Saving…'}
+              {saveBench.error && `Not saved: ${saveBench.error.message}`}
             </div>
           </Popover>
           <Popover
@@ -1456,6 +1595,12 @@ export function World() {
               profileId={filters.profileId || null}
               leagueText={leagueText(row)}
               onClose={() => setPreview(null)}
+              onFindBetter={(id) => {
+                setProfileId(id)
+                setBetter(row[0])
+                setSorts([])
+                setPreview(null)
+              }}
             />
           ) : null
         })()}

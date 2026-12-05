@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 import {
+  SOURCE_NAMES,
   lineFor,
   profileLines,
   worldBenchmarks,
@@ -164,7 +165,7 @@ export function useProfileBench(
     () => ({
       lines: profile ? profileLines(profile, benchmarks.groups, line) : [],
       targets: profile ? profile.metrics.map((m) => m.target) : [],
-      source: source === 'pdf' ? 'the guide (PDF)' : 'your world',
+      source: SOURCE_NAMES[source],
     }),
     [profile, benchmarks.groups, line, source],
   )

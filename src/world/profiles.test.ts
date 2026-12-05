@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { METRICS } from './stats'
 import {
   DEFAULT_STAT_PROFILES,
+  figuresBetter,
   profileRoleNames,
   profileScores,
   type StatProfile,
@@ -58,5 +59,28 @@ describe('profileRoleNames', () => {
     expect(
       profileRoleNames('Defensive Midfielder (Screening, Pressing, Dropping, Half Back)'),
     ).toContain('half back')
+  })
+})
+
+describe('better than a player', () => {
+  it('counts the figures where one player beats another, lower-is-better turned round', () => {
+    const profile: StatProfile = {
+      id: 't',
+      name: 'Test',
+      kind: 'position',
+      positions: ['DM'],
+      metrics: [
+        { key: 'passes_completed/90' },
+        { key: 'possession_lost/90', low: true },
+        { key: 'interceptions/90' },
+        { key: 'switches_attempted/90' },
+      ],
+    }
+    const mine = { minutes: 900, passes_completed: 500, possession_lost: 50, interceptions: 10 }
+    const other = { minutes: 900, passes_completed: 600, possession_lost: 40, interceptions: 10 }
+    // More passes, fewer lost; same interceptions; no switches for either: not counted
+    expect(figuresBetter(profile, other, mine)).toBe(2)
+    expect(figuresBetter(profile, mine, other)).toBe(0)
+    expect(figuresBetter(profile, other, undefined)).toBe(0)
   })
 })

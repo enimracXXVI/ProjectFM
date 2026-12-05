@@ -28,6 +28,7 @@ export function PlayerPreview({
   profileId,
   leagueText,
   onClose,
+  onFindBetter,
 }: {
   row: WorldRow
   file: WorldFile
@@ -36,6 +37,8 @@ export function PlayerPreview({
   profileId: string | null
   leagueText: string | null
   onClose: () => void
+  /** Lists the players who did better than him in a stat profile (World's Better than). */
+  onFindBetter?: (profileId: string) => void
 }) {
   const config = useConfig()
   const navigate = useNavigate()
@@ -146,6 +149,15 @@ export function PlayerPreview({
         >
           Compare
         </button>
+        {onFindBetter && profile && (
+          <button
+            type="button"
+            onClick={() => onFindBetter(profile.id)}
+            className="min-h-10 rounded-lg border border-border px-3 hover:bg-surface-2"
+          >
+            Find better players
+          </button>
+        )}
       </div>
       {!stats ? (
         <p className="text-sm text-muted">Opening the season stats…</p>
