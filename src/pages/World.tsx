@@ -1025,47 +1025,37 @@ export function World() {
         ]
       : []),
     {
-      id: 'newgens',
-      label: 'Newgens',
-      active: newgens,
-      summary: 'only',
-      clear: () => setNewgens(false),
+      id: 'include',
+      label: 'More',
+      active: newgens || women || youth,
+      summary: [newgens && 'newgens only', women && "women's clubs", youth && 'youth / reserve']
+        .filter(Boolean)
+        .join(' · '),
+      clear: () => {
+        setNewgens(false)
+        setWomen(false)
+        setYouth(false)
+      },
       editor: (
-        <MenuToggle
-          checked={newgens}
-          onChange={setNewgens}
-          hint="Players the game made, by their IDs"
-        >
-          Newgens only
-        </MenuToggle>
-      ),
-    },
-    {
-      id: 'women',
-      label: "Women's clubs",
-      active: women,
-      summary: 'included',
-      clear: () => setWomen(false),
-      editor: (
-        <MenuToggle checked={women} onChange={setWomen}>
-          Include players at women&apos;s clubs
-        </MenuToggle>
-      ),
-    },
-    {
-      id: 'youth',
-      label: 'Youth / reserve',
-      active: youth,
-      summary: 'included',
-      clear: () => setYouth(false),
-      editor: (
-        <MenuToggle
-          checked={youth}
-          onChange={setYouth}
-          hint="Their stats are from youth and reserve games"
-        >
-          Include youth and reserve team players
-        </MenuToggle>
+        <span className="grid gap-1">
+          <MenuToggle
+            checked={newgens}
+            onChange={setNewgens}
+            hint="Players the game made, by their IDs"
+          >
+            Newgens only
+          </MenuToggle>
+          <MenuToggle checked={women} onChange={setWomen}>
+            Include players at women&apos;s clubs
+          </MenuToggle>
+          <MenuToggle
+            checked={youth}
+            onChange={setYouth}
+            hint="Their stats are from youth and reserve games"
+          >
+            Include youth and reserve team players
+          </MenuToggle>
+        </span>
       ),
     },
   ]
