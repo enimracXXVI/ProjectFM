@@ -48,6 +48,7 @@ import { positionCode, positionText } from '../lib/positionOrder'
 import { Link } from 'react-router-dom'
 import { PageHeader, Placeholder } from '../components/ui'
 import { useCurrentCareer } from '../lib/career'
+import { usePlayers } from '../data/hooks'
 import { useConfig } from '../lib/config'
 import { traitNames } from '../data/traits'
 import { attributeLabel } from '../data/config'
@@ -86,6 +87,10 @@ function addMonths(iso: string, months: number) {
 
 export function World() {
   const career = useCurrentCareer()
+  const { data: squadPlayers } = usePlayers(career.id)
+  const mySquad = (squadPlayers ?? [])
+    .filter((p) => p.in_squad && p.fm_uid != null)
+    .sort((a, b) => a.name.localeCompare(b.name))
   const config = useConfig()
   const { data, isPending, error } = useWorld(career.id)
 
@@ -895,13 +900,26 @@ export function World() {
       clear: () => setBetter(0),
       editor: (
         <span className="grid gap-2 text-xs text-muted">
-          {!better ? (
-            'Pick a player first: open him (here, or from your squad) and choose “Find better players”.'
-          ) : (
+          <label className="grid gap-1">
+            Your player
+            <select
+              value={better || ''}
+              onChange={(e) => setBetter(Number(e.target.value) || 0)}
+              className={input}
+            >
+              <option value="">Choose…</option>
+              {better && !mySquad.some((p) => p.fm_uid === better) && (
+                <option value={better}>{betterRow?.[1] ?? 'Not in this world file'}</option>
+              )}
+              {mySquad.map((p) => (
+                <option key={p.id} value={p.fm_uid!}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!!better && (
             <>
-              <span className="text-sm text-text">
-                {betterRow?.[1] ?? 'Not in this world file'}
-              </span>
               <Segmented
                 label="Better how"
                 value={betterBy}
