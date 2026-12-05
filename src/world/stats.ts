@@ -49,6 +49,15 @@ export const STAT_INFO: Record<string, { label: string; group: string; per90?: b
   rated_appearances: { label: 'Rated appearances', group: 'General' },
   average_rating: { label: 'Average rating', group: 'General' },
   player_of_the_match: { label: 'Player of the Match', group: 'General' },
+  games_won: { label: 'Games won', group: 'General' },
+  games_drawn: { label: 'Games drawn', group: 'General' },
+  games_lost: { label: 'Games lost', group: 'General' },
+  team_goals: { label: 'Team goals (on the pitch)', group: 'General', per90: true },
+  team_goals_conceded: {
+    label: 'Team goals conceded (on the pitch)',
+    group: 'General',
+    per90: true,
+  },
   goals: { label: 'Goals', group: 'Shooting', per90: true },
   expected_goals: { label: 'xG', group: 'Shooting', per90: true },
   non_penalty_expected_goals: { label: 'Non-penalty xG', group: 'Shooting', per90: true },
@@ -67,6 +76,14 @@ export const STAT_INFO: Record<string, { label: string; group: string; per90?: b
   passes_attempted: { label: 'Passes attempted', group: 'Passing', per90: true },
   passes_completed: { label: 'Passes completed', group: 'Passing', per90: true },
   progressive_passes: { label: 'Progressive passes', group: 'Passing', per90: true },
+  short_passes_attempted: { label: 'Short passes attempted', group: 'Passing', per90: true },
+  short_passes_completed: { label: 'Short passes completed', group: 'Passing', per90: true },
+  medium_passes_attempted: { label: 'Medium passes attempted', group: 'Passing', per90: true },
+  medium_passes_completed: { label: 'Medium passes completed', group: 'Passing', per90: true },
+  long_passes_attempted: { label: 'Long passes attempted', group: 'Passing', per90: true },
+  long_passes_completed: { label: 'Long passes completed', group: 'Passing', per90: true },
+  switches_attempted: { label: 'Switches of play attempted', group: 'Passing', per90: true },
+  switches_completed: { label: 'Switches of play completed', group: 'Passing', per90: true },
   crosses_attempted: { label: 'Crosses attempted', group: 'Passing', per90: true },
   crosses_completed: { label: 'Crosses completed', group: 'Passing', per90: true },
   open_play_crosses_attempted: {
@@ -115,6 +132,25 @@ export const STAT_INFO: Record<string, { label: string; group: string; per90?: b
 const RATIOS: Record<string, [string, string, string, string]> = {
   pass_pct: ['Pass completion %', 'Passing', 'passes_completed', 'passes_attempted'],
   cross_pct: ['Cross completion %', 'Passing', 'crosses_completed', 'crosses_attempted'],
+  short_pass_pct: [
+    'Short pass completion %',
+    'Passing',
+    'short_passes_completed',
+    'short_passes_attempted',
+  ],
+  medium_pass_pct: [
+    'Medium pass completion %',
+    'Passing',
+    'medium_passes_completed',
+    'medium_passes_attempted',
+  ],
+  long_pass_pct: [
+    'Long pass completion %',
+    'Passing',
+    'long_passes_completed',
+    'long_passes_attempted',
+  ],
+  switch_pct: ['Switch completion %', 'Passing', 'switches_completed', 'switches_attempted'],
   on_target_pct: ['Shots on target %', 'Shooting', 'shots_on_target', 'shots'],
   conversion_pct: ['Conversion %', 'Shooting', 'goals', 'shots'],
   tackle_pct: ['Tackles won %', 'Defending', 'tackles_completed', 'tackles_attempted'],
@@ -138,6 +174,33 @@ const DERIVED: Record<string, [string, string, (s: PlayerStats) => number]> = {
   ],
 }
 const SAVE_PCT = 'save_pct'
+const WIN_PCT = 'win_pct'
+const POINTS_PER_GAME = 'points_per_game'
+
+/** Games with a result while he played (wins, draws, losses). */
+function games(s: PlayerStats): number {
+  return (s.games_won ?? 0) + (s.games_drawn ?? 0) + (s.games_lost ?? 0)
+}
+
+/**
+ * Pass lengths and switches are kept only for lines of matches the game played in detail;
+ * a line with passes but none of them split has no split (not zero of each).
+ */
+const SPLIT_KEYS = new Set(
+  ['short', 'medium', 'long'].flatMap((l) => [`${l}_passes_attempted`, `${l}_passes_completed`]),
+)
+SPLIT_KEYS.add('switches_attempted').add('switches_completed')
+function noSplit(s: PlayerStats): boolean {
+  const split =
+    (s.short_passes_attempted ?? 0) +
+    (s.medium_passes_attempted ?? 0) +
+    (s.long_passes_attempted ?? 0)
+  return !split && (s.passes_attempted ?? 0) > 0
+}
+function splitKey(key: string): boolean {
+  const base = key.endsWith('/90') ? key.slice(0, -3) : key
+  return SPLIT_KEYS.has(base) || (RATIOS[base] !== undefined && SPLIT_KEYS.has(RATIOS[base][3]))
+}
 
 export const STAT_GROUPS = [
   'General',
@@ -167,6 +230,8 @@ export const METRICS: Metric[] = [
   ...Object.entries(RATIOS).map(([key, [label, group]]) => ({ key, label, group })),
   { key: XG_PER_SHOT, label: 'xG per shot', group: 'Shooting' },
   { key: SAVE_PCT, label: 'Save %', group: 'Goalkeeping' },
+  { key: WIN_PCT, label: 'Win ratio %', group: 'General' },
+  { key: POINTS_PER_GAME, label: 'Points per game', group: 'General' },
   ...Object.entries(DERIVED).flatMap(([key, [label, group]]) => [
     { key, label, group },
     { key: `${key}/90`, label: `${label} per 90`, group },
@@ -176,6 +241,10 @@ export const METRICS: Metric[] = [
 /** A figure for a player: a total, "<total>/90", or a share. Null when it cannot be worked out. */
 export function metricValue(s: PlayerStats | undefined, key: string): number | null {
   if (!s) return null
+  if (splitKey(key) && noSplit(s)) return null
+  if (key === WIN_PCT) return games(s) ? ((s.games_won ?? 0) / games(s)) * 100 : null
+  if (key === POINTS_PER_GAME)
+    return games(s) ? (3 * (s.games_won ?? 0) + (s.games_drawn ?? 0)) / games(s) : null
   if (key.endsWith('/90')) {
     const base = key.slice(0, -3)
     const v = DERIVED[base] ? DERIVED[base][2](s) : s[base]
@@ -193,7 +262,8 @@ export function metricValue(s: PlayerStats | undefined, key: string): number | n
 /** A figure as text: whole numbers as they are, others to 2 decimals, shares with %. */
 export function formatMetric(key: string, v: number | null): string {
   if (v === null) return '–'
-  if (key in RATIOS || key === SAVE_PCT) return `${Math.round(v)}%`
+  if (key in RATIOS || key === SAVE_PCT || key === WIN_PCT) return `${Math.round(v)}%`
+  if (key === POINTS_PER_GAME) return v.toFixed(2)
   if (key.endsWith('/90')) return v.toFixed(2)
   return Number.isInteger(v) ? String(v) : v.toFixed(2)
 }

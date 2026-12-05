@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 47
+READER_VERSION = 48
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1427,6 +1427,89 @@ def _injuries(save, club_uid):
     return out
 
 
+# FM27 numbers on each season line that fmsave does not read, by their offset in the line
+# (current season) or in the archive unit (past seasons; line offset + 13). All checked
+# against the game: team goals, team goals conceded, games won and lost (while the player
+# was on the pitch: in-game Team Goals, Tcon, Games Won/Lost), pressures (past seasons:
+# fmsave leaves them out of FM27 history) and FM's four pass pairs per player (short,
+# medium, long passes and switches of play; FM's own names, the save's order of short and
+# medium is not shown anywhere in the game: short first is the best fit, as midfielders
+# lead the first and centre-backs the second)
+_EXTRA_U16 = (
+    ("team_goals", 19), ("team_goals_conceded", 21), ("games_won", 23), ("games_lost", 25),
+    ("short_passes_attempted", 139), ("short_passes_completed", 141),
+    ("medium_passes_attempted", 143), ("medium_passes_completed", 145),
+    ("long_passes_attempted", 147), ("long_passes_completed", 149),
+    ("switches_attempted", 151), ("switches_completed", 153),
+)
+_EXTRA_HISTORY_ONLY = (("pressures_attempted", 121), ("pressures_completed", 123))
+_EXTRA_FIELDS = tuple(n for n, _ in _EXTRA_U16) + ("games_drawn",)
+# id(row) -> (row, {field: value}); rows are fmsave's cached ones, so later reads match
+_EXTRA = {}
+
+
+def _read_extras(save):
+    """Reads this season's and past seasons' lines once while noting where each line sits,
+    and keeps the numbers fmsave leaves out. Lines and rows come in the same order (one row
+    per line); if the counts differ nothing is kept."""
+    if save.info.game != "FM27":
+        return
+    from fmsave.readers import season_stats as _ss, season_history as _sh
+
+    def keep(rows, seen, base, history):
+        if not seen or len(seen) != len(rows):
+            return
+        for r, (body, at) in zip(rows, seen):
+            vals = {n: struct.unpack_from("<H", body, at + off + base)[0] for n, off in _EXTRA_U16}
+            if history:
+                for n, off in _EXTRA_HISTORY_ONLY:
+                    vals[n] = struct.unpack_from("<H", body, at + off + base)[0]
+            apps = (getattr(r, "starts", 0) or 0) + (getattr(r, "substitute_appearances", 0) or 0)
+            vals["games_drawn"] = max(0, apps - vals["games_won"] - vals["games_lost"])
+            _EXTRA[id(r)] = (r, vals)
+
+    seen = []
+    real = _ss._decode
+
+    def spy(body, offset, line_reader, rating_scale):
+        seen.append((body, offset))
+        return real(body, offset, line_reader, rating_scale)
+
+    _ss._decode = spy
+    try:
+        rows = list(save.player_season_stats())
+    except Exception:
+        rows = []
+    finally:
+        _ss._decode = real
+    keep(rows, seen, 0, False)
+
+    seen2 = []
+    meta = _sh._METADATA
+
+    class _Spy:
+        size = meta.size
+
+        def unpack_from(self, buf, at):
+            seen2.append((buf, at - 1))
+            return meta.unpack_from(buf, at)
+
+    _sh._METADATA = _Spy()
+    try:
+        rows = list(save.player_season_history())
+    except Exception:
+        rows = []
+    finally:
+        _sh._METADATA = meta
+    keep(rows, seen2, 13, True)
+
+
+def _extra(r, name):
+    """A number fmsave leaves out (see _EXTRA_U16), or None."""
+    e = _EXTRA.get(id(r))
+    return e[1].get(name) if e and e[0] is r else None
+
+
 # Season stats kept for every player in the game (the World stats), by competition kind
 _WORLD_STAT_KINDS = ("overall", "league", "cup", "continental")
 _WORLD_STAT_SKIP = {
@@ -1437,6 +1520,12 @@ _WORLD_STAT_SKIP = {
 }
 # Archived seasons read from the save's history: the most recent ones only
 _HISTORY_YEARS = 3
+
+
+def _value(r, name):
+    """A line's number: fmsave's, else the one read beside it (pressures of past seasons)."""
+    v = getattr(r, name, None)
+    return _extra(r, name) if v is None else v
 
 
 def _played(r):
@@ -1502,6 +1591,8 @@ def _world_stats(save, rows):
              and f.name not in set(getattr(type(rows[0]), "COMPUTED_FIELDS", ()) or ())]
     # Minutes for a club's reserve or youth team (team slot 1+), so the app can tell
     # stats from youth games apart from first-team ones
+    if _EXTRA:
+        names += [n for n in _EXTRA_FIELDS if n not in names]
     names = [n for n in names if n != "reserve_minutes"] + ["reserve_minutes"]
     unique = {p.uid: _pid(p) for p in save.players()}
     # One line per player, team and competition kind: FM keeps a loan and the permanent
@@ -1531,7 +1622,7 @@ def _world_stats(save, rows):
         if uid is None or not _played(r):
             continue
         key = (uid, _WORLD_STAT_KINDS.index(kind))
-        vals = [getattr(r, n, None) for n in names[:-1]]
+        vals = [_value(r, n) for n in names[:-1]]
         vals.append(r.minutes if (getattr(r, "team_slot", 0) or 0) > 0 else 0)
         vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
         if kind == "league":
@@ -1688,6 +1779,11 @@ def extract(path, check=None, report=False):
         clubs = save.managed_clubs()
         if not clubs:
             raise ValueError("No managed club found in this save.")
+        try:
+            _EXTRA.clear()
+            _read_extras(save)
+        except Exception:  # a bonus: never lose the import over it
+            _EXTRA.clear()
         club_uid = clubs[0].club_uid
         players = list(save.players().where(club_uid=club_uid))
         # By player, not by the contract's club: that is empty on some contracts
@@ -1830,6 +1926,9 @@ def extract(path, check=None, report=False):
             if uid is None or st.club_uid not in (club_uid, None):
                 continue
             row = asdict(st)
+            e = _EXTRA.get(id(st))
+            if e and e[0] is st:
+                row.update(e[1])
             row["uniqueId"] = uid
             out["stats"].append(row)
         mark("past seasons")
