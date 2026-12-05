@@ -1,4 +1,6 @@
 import { clsx } from 'clsx'
+import { MobileOptions } from '../components/MobileOptions'
+import { PlayerCard } from '../components/PlayerCard'
 import { CopyName } from '../components/CopyName'
 import { ConesIcon } from '../components/ConesIcon'
 import { Face, Flag } from '../components/Pictures'
@@ -111,6 +113,12 @@ const STAR_KEYS = new Set(['ca', 'pa'])
 const HIGH_FIRST = new Set([...STAR_KEYS, 'left_foot', 'right_foot', 'height_cm'])
 
 const PROFILE_KEYS = new Set([...PROFILE_COLS, ...HIDDEN_COLS].map((c) => c.key))
+
+const SQUAD_LINKS = [
+  ['/development', 'Development', TrendingUp],
+  ['/compare', 'Compare', Scale],
+  ['/best-xi', 'Best XI', Trophy],
+] as const
 
 export function Squad() {
   const career = useCurrentCareer()
@@ -431,14 +439,8 @@ export function Squad() {
         title="Squad"
         count={total}
         actions={
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ['/development', 'Development', TrendingUp],
-                ['/compare', 'Compare', Scale],
-                ['/best-xi', 'Best XI', Trophy],
-              ] as const
-            ).map(([to, label, Icon]) => (
+          <div className="hidden flex-wrap gap-2 md:flex">
+            {SQUAD_LINKS.map(([to, label, Icon]) => (
               <Link
                 key={to}
                 to={to}
@@ -469,104 +471,117 @@ export function Squad() {
                 placeholder="Name or position, then Enter"
                 aria-label="Filter players"
                 {...filterField}
-                className="min-h-10 w-full rounded-lg border border-border bg-surface px-3 text-base sm:w-64 md:text-sm"
+                className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base sm:w-64 sm:flex-none md:text-sm"
               />
-              <div className="md:hidden">
-                <Segmented
-                  label="Layout"
-                  value={layout}
-                  onChange={setLayout}
-                  options={[
-                    ['cards', 'Cards'],
-                    ['table', 'Table'],
-                  ]}
-                />
-              </div>
-              <div className={clsx(layout === 'table' ? 'block' : 'hidden md:block')}>
-                <Popover
-                  button={(open, toggle) => (
-                    <BarButton active={open} onClick={toggle}>
-                      Columns: {VIEW_LABELS[view]}
-                      {view === 'roles' && selectedRole ? ` · ${selectedRole.name}` : ''}
-                      {view === 'attributes'
-                        ? ` · ${role === 'goalkeepers' ? 'GK' : 'Outfield'}`
-                        : ''}
-                    </BarButton>
-                  )}
-                >
-                  <div className="grid gap-3">
-                    <ul className="grid gap-0.5 text-sm">
-                      {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
-                        <li key={v}>
-                          <button
-                            type="button"
-                            aria-pressed={view === v}
-                            onClick={() => setView(v)}
-                            className={clsx(
-                              'flex min-h-10 w-full items-center rounded-md px-2 text-left hover:bg-surface-2',
-                              view === v && 'bg-surface-2 font-semibold text-text',
-                            )}
-                          >
-                            {VIEW_LABELS[v]}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                    {view === 'roles' && (
-                      <select
-                        aria-label="Role"
-                        value={selectedRole?.id ?? ''}
-                        onChange={(e) => {
-                          setRoleId(e.target.value)
-                          setSorts([{ col: 'r:sel', asc: false }])
-                        }}
-                        className="min-h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm"
-                      >
-                        {(['ip', 'oop'] as const).map((phase) => (
-                          <optgroup
-                            key={phase}
-                            label={phase === 'ip' ? 'In possession' : 'Out of possession'}
-                          >
-                            {config.roles
-                              .filter((r) => r.phase === phase)
-                              .map((r) => (
-                                <option key={r.id} value={r.id}>
-                                  {r.name}
-                                </option>
-                              ))}
-                          </optgroup>
+              <MobileOptions id="squad" count={season ? 1 : 0}>
+                {SQUAD_LINKS.map(([to, label, Icon]) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold md:hidden"
+                  >
+                    <Icon className="size-4 text-accent" aria-hidden />
+                    {label}
+                  </Link>
+                ))}
+                <div className="basis-full md:hidden" />
+                <div className="md:hidden">
+                  <Segmented
+                    label="Layout"
+                    value={layout}
+                    onChange={setLayout}
+                    options={[
+                      ['cards', 'Cards'],
+                      ['table', 'Table'],
+                    ]}
+                  />
+                </div>
+                <div className={clsx(layout === 'table' ? 'block' : 'hidden md:block')}>
+                  <Popover
+                    button={(open, toggle) => (
+                      <BarButton active={open} onClick={toggle}>
+                        Columns: {VIEW_LABELS[view]}
+                        {view === 'roles' && selectedRole ? ` · ${selectedRole.name}` : ''}
+                        {view === 'attributes'
+                          ? ` · ${role === 'goalkeepers' ? 'GK' : 'Outfield'}`
+                          : ''}
+                      </BarButton>
+                    )}
+                  >
+                    <div className="grid gap-3">
+                      <ul className="grid gap-0.5 text-sm">
+                        {(Object.keys(VIEW_LABELS) as View[]).map((v) => (
+                          <li key={v}>
+                            <button
+                              type="button"
+                              aria-pressed={view === v}
+                              onClick={() => setView(v)}
+                              className={clsx(
+                                'flex min-h-10 w-full items-center rounded-md px-2 text-left hover:bg-surface-2',
+                                view === v && 'bg-surface-2 font-semibold text-text',
+                              )}
+                            >
+                              {VIEW_LABELS[v]}
+                            </button>
+                          </li>
                         ))}
-                      </select>
-                    )}
-                    {view === 'attributes' && (
-                      <Segmented
-                        label="Players"
-                        value={role}
-                        onChange={setRole}
-                        options={[
-                          ['outfield', 'Outfield'],
-                          ['goalkeepers', 'Goalkeepers'],
-                        ]}
-                      />
-                    )}
-                  </div>
-                </Popover>
-              </div>
-              {seasonOptions.length > 0 && (
-                <select
-                  aria-label="Season"
-                  value={season ?? ''}
-                  onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
-                  className="min-h-10 rounded-lg border border-border bg-surface px-3 text-sm"
-                >
-                  <option value="">{career.current_season ?? 'Current season'} (current)</option>
-                  {seasonOptions.map((y) => (
-                    <option key={y} value={y}>
-                      {seasonText(y)}
-                    </option>
-                  ))}
-                </select>
-              )}
+                      </ul>
+                      {view === 'roles' && (
+                        <select
+                          aria-label="Role"
+                          value={selectedRole?.id ?? ''}
+                          onChange={(e) => {
+                            setRoleId(e.target.value)
+                            setSorts([{ col: 'r:sel', asc: false }])
+                          }}
+                          className="min-h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm"
+                        >
+                          {(['ip', 'oop'] as const).map((phase) => (
+                            <optgroup
+                              key={phase}
+                              label={phase === 'ip' ? 'In possession' : 'Out of possession'}
+                            >
+                              {config.roles
+                                .filter((r) => r.phase === phase)
+                                .map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.name}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      )}
+                      {view === 'attributes' && (
+                        <Segmented
+                          label="Players"
+                          value={role}
+                          onChange={setRole}
+                          options={[
+                            ['outfield', 'Outfield'],
+                            ['goalkeepers', 'Goalkeepers'],
+                          ]}
+                        />
+                      )}
+                    </div>
+                  </Popover>
+                </div>
+                {seasonOptions.length > 0 && (
+                  <select
+                    aria-label="Season"
+                    value={season ?? ''}
+                    onChange={(e) => setSeason(e.target.value ? Number(e.target.value) : null)}
+                    className="min-h-10 rounded-lg border border-border bg-surface px-3 text-sm"
+                  >
+                    <option value="">{career.current_season ?? 'Current season'} (current)</option>
+                    {seasonOptions.map((y) => (
+                      <option key={y} value={y}>
+                        {seasonText(y)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </MobileOptions>
             </div>
             <FilterChips filters={filterDefs} />
           </section>
@@ -580,55 +595,50 @@ export function Squad() {
           >
             {players.map((p) => (
               <li key={p.id}>
-                <Link
+                <PlayerCard
                   to={`/squad/${p.id}`}
-                  className={clsx(
-                    'block card p-3 active:bg-surface-2',
-                    !p.in_squad && 'opacity-50',
-                  )}
+                  faceId={p.fm_uid}
+                  number={p.squad_number}
+                  name={p.name}
+                  dim={!p.in_squad}
                   style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
-                >
-                  <div className="@container flex items-center gap-2">
-                    <span className="w-6 shrink-0 text-right text-sm font-bold text-muted tabular-nums">
-                      {p.squad_number ?? ''}
-                    </span>
-                    <Face id={p.fm_uid} className="size-9 rounded-full ring-1 ring-white/10" />
-                    <span
-                      className="min-w-0 truncate font-semibold"
-                      style={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
-                      title={isLoanedIn(p) ? `On loan from ${p.extra['Loan from']}` : undefined}
-                    >
-                      {p.name}
-                    </span>
-                    <CopyName name={p.name} className="-my-1" />
-                    <TeamBadge player={p} />
-                    <StatusChip code={p.extra.status} />
-                    <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
-                    {/* CA/PA (when hidden values are shown) wins over age when space is short */}
-                    {config.showHidden && p.extra.CA != null && (
-                      <span className="ml-auto shrink-0 text-sm text-muted tabular-nums">
-                        {String(p.extra.CA)}/{String(p.extra.PA ?? '–')}
-                      </span>
-                    )}
-                    <span
-                      className={clsx(
-                        'shrink-0 text-sm text-muted',
-                        config.showHidden && p.extra.CA != null
-                          ? 'hidden @[20rem]:inline'
-                          : 'ml-auto',
+                  nameStyle={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
+                  nameTitle={isLoanedIn(p) ? `On loan from ${p.extra['Loan from']}` : undefined}
+                  badges={
+                    <>
+                      <TeamBadge player={p} />
+                      <StatusChip code={p.extra.status} />
+                      <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
+                    </>
+                  }
+                  right={
+                    <>
+                      {/* CA/PA (when hidden values are shown) wins over age when space is short */}
+                      {config.showHidden && p.extra.CA != null && (
+                        <span className="text-muted tabular-nums">
+                          {String(p.extra.CA)}/{String(p.extra.PA ?? '–')}
+                        </span>
                       )}
-                    >
-                      {p.age}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-[4.75rem] text-xs text-muted">
-                    <PositionPills text={p.positions} />
-                    <span className="inline-flex items-center gap-1">
-                      <Flag nation={p.nation} />
-                      {p.nation}
-                    </span>
-                  </div>
-                </Link>
+                      <span
+                        className={clsx(
+                          'text-muted',
+                          config.showHidden && p.extra.CA != null && 'hidden @[20rem]:inline',
+                        )}
+                      >
+                        {p.age}
+                      </span>
+                    </>
+                  }
+                  meta={
+                    <>
+                      <PositionPills text={p.positions} />
+                      <span className="inline-flex items-center gap-1">
+                        <Flag nation={p.nation} />
+                        {p.nation}
+                      </span>
+                    </>
+                  }
+                />
               </li>
             ))}
           </ul>
@@ -786,7 +796,7 @@ export function Squad() {
                     style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
                   >
                     <td
-                      className="sticky left-0 z-[1] bg-surface px-4 py-2.5 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2"
+                      className="sticky left-0 z-[1] bg-surface px-2 py-2.5 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2 md:px-4"
                       style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
                     >
                       <span className="inline-flex items-center gap-1 align-middle">
@@ -796,9 +806,11 @@ export function Squad() {
                         >
                           <Face
                             id={p.fm_uid}
-                            className="size-7 rounded-full bg-surface-2 ring-1 ring-white/10"
+                            className="size-7 shrink-0 rounded-full bg-surface-2 ring-1 ring-white/10"
                           />
+                          {/* Phones: a short name column, so the figures beside it can be seen */}
                           <span
+                            className="max-w-[7.5rem] truncate md:max-w-none"
                             style={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
                             title={
                               isLoanedIn(p) ? `On loan from ${p.extra['Loan from']}` : undefined
@@ -807,10 +819,14 @@ export function Squad() {
                             {p.name}
                           </span>
                         </Link>
-                        <CopyName name={p.name} />
+                        <span className="hidden md:contents">
+                          <CopyName name={p.name} />
+                        </span>
                       </span>{' '}
-                      <TeamBadge player={p} /> <StatusChip code={p.extra.status} />{' '}
-                      <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
+                      <span className="hidden md:inline">
+                        <TeamBadge player={p} /> <StatusChip code={p.extra.status} />{' '}
+                        <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
+                      </span>
                     </td>
                     {view === 'traits' ? (
                       <>
@@ -1071,7 +1087,7 @@ function SortHeader({
     <th
       className={clsx(
         sticky && 'sticky left-0 z-[1] bg-surface-2 shadow-[inset_-1px_0_0_var(--color-border)]',
-        compact ? 'px-1.5 text-center' : 'px-4',
+        compact ? 'px-1.5 text-center' : sticky ? 'px-2 md:px-4' : 'px-4',
         separator && 'border-l-2 border-border',
       )}
       aria-sort={index === 0 ? (key.asc ? 'ascending' : 'descending') : 'none'}

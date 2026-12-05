@@ -1,7 +1,7 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
 import { Flag } from '../components/Pictures'
-import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DbUpdateNotice } from '../components/DbUpdateNotice'
 import { PageHeader, Placeholder } from '../components/ui'
@@ -68,12 +68,6 @@ export function Staff() {
               className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline"
             >
               World Staff
-            </Link>
-            <Link
-              to="/staff/new"
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-accent px-4 text-sm font-semibold text-bg hover:bg-accent-strong"
-            >
-              <Plus className="size-4" aria-hidden /> Add staff
             </Link>
           </div>
         }

@@ -1,6 +1,7 @@
 import { TextInput } from '../components/TextInput'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
+import { MobileOptions } from '../components/MobileOptions'
 import {
   ChevronDown,
   Copy,
@@ -215,71 +216,73 @@ export function Tactics() {
         info="Your tactics from the save, with roles and your preferred XI"
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {tactics.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setSelected(t.id)}
+        <MobileOptions id="tactics" label={current ? `Tactic: ${current.name}` : 'Tactics'}>
+          {tactics.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSelected(t.id)}
+              className={clsx(
+                'min-h-11 rounded-full border px-4 text-sm',
+                t.id === current?.id
+                  ? 'border-accent bg-accent/15 font-semibold text-accent'
+                  : 'border-border hover:bg-surface-2',
+              )}
+            >
+              {t.name}
+            </button>
+          ))}
+          <Button variant="ghost" onClick={() => create.mutate()} disabled={create.isPending}>
+            <Plus className="size-4" aria-hidden /> New tactic
+          </Button>
+          <Link
+            to="/tactics/assistant"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent/10"
+          >
+            <Wand2 className="size-4" aria-hidden /> Build with assistant
+          </Link>
+          <select
+            aria-label="New tactic from an FM template"
+            value=""
+            disabled={fromTemplate.isPending}
+            onChange={(e) => e.target.value && fromTemplate.mutate(Number(e.target.value))}
+            className="min-h-11 max-w-full rounded-lg border border-border bg-surface-2 px-3 text-sm font-semibold"
+          >
+            <option value="">{fromTemplate.isPending ? 'Creating…' : 'From FM template…'}</option>
+            {config.tacticalStyles
+              .filter((st) => FM_TEMPLATES.some((t) => t.style === st.code))
+              .map((st) => (
+                <optgroup key={st.code} label={st.name}>
+                  {FM_TEMPLATES.map((t, i) =>
+                    t.style === st.code ? (
+                      <option key={i} value={i}>
+                        {st.name}: {t.label}
+                      </option>
+                    ) : null,
+                  )}
+                </optgroup>
+              ))}
+          </select>
+          <label
             className={clsx(
-              'min-h-11 rounded-full border px-4 text-sm',
-              t.id === current?.id
-                ? 'border-accent bg-accent/15 font-semibold text-accent'
-                : 'border-border hover:bg-surface-2',
+              'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold hover:bg-surface-2',
+              upload.isPending && 'pointer-events-none opacity-50',
             )}
           >
-            {t.name}
-          </button>
-        ))}
-        <Button variant="ghost" onClick={() => create.mutate()} disabled={create.isPending}>
-          <Plus className="size-4" aria-hidden /> New tactic
-        </Button>
-        <Link
-          to="/tactics/assistant"
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent/10"
-        >
-          <Wand2 className="size-4" aria-hidden /> Build with assistant
-        </Link>
-        <select
-          aria-label="New tactic from an FM template"
-          value=""
-          disabled={fromTemplate.isPending}
-          onChange={(e) => e.target.value && fromTemplate.mutate(Number(e.target.value))}
-          className="min-h-11 max-w-full rounded-lg border border-border bg-surface-2 px-3 text-sm font-semibold"
-        >
-          <option value="">{fromTemplate.isPending ? 'Creating…' : 'From FM template…'}</option>
-          {config.tacticalStyles
-            .filter((st) => FM_TEMPLATES.some((t) => t.style === st.code))
-            .map((st) => (
-              <optgroup key={st.code} label={st.name}>
-                {FM_TEMPLATES.map((t, i) =>
-                  t.style === st.code ? (
-                    <option key={i} value={i}>
-                      {st.name}: {t.label}
-                    </option>
-                  ) : null,
-                )}
-              </optgroup>
-            ))}
-        </select>
-        <label
-          className={clsx(
-            'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold hover:bg-surface-2',
-            upload.isPending && 'pointer-events-none opacity-50',
-          )}
-        >
-          <Upload className="size-4" aria-hidden />
-          {upload.isPending ? 'Reading…' : 'Upload FM tactic (.fmf)'}
-          <input
-            type="file"
-            accept=".fmf"
-            className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (f) upload.mutate(f)
-            }}
-          />
-        </label>
+            <Upload className="size-4" aria-hidden />
+            {upload.isPending ? 'Reading…' : 'Upload FM tactic (.fmf)'}
+            <input
+              type="file"
+              accept=".fmf"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) upload.mutate(f)
+              }}
+            />
+          </label>
+        </MobileOptions>
         <ErrorText error={upload.error ?? fromTemplate.error} />
         {versionNote && (
           <p className="w-full rounded-lg border border-sky-400/50 bg-sky-400/10 p-2 text-sm text-sky-200">
@@ -553,9 +556,13 @@ function TacticEditor({ tactic }: { tactic: TacticRow }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[26rem_minmax(0,1fr)]">
-      <Card className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
-        <div className="flex items-center gap-1">
-          <div className="flex flex-1 rounded-lg border border-border p-1" role="tablist">
+      {/* Phones: the pitch fills the card, the phase tabs and undo / redo are its top strip */}
+      <Card className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-hidden max-sm:gap-0 max-sm:p-0">
+        <div className="flex items-center gap-1 max-sm:border-b max-sm:border-emerald-900/60 max-sm:bg-emerald-950/60 max-sm:p-1">
+          <div
+            className="flex flex-1 rounded-lg border border-border p-1 max-sm:border-emerald-900/60"
+            role="tablist"
+          >
             {(
               [
                 ['ip', 'In possession'],
@@ -601,7 +608,7 @@ function TacticEditor({ tactic }: { tactic: TacticRow }) {
         </div>
         {/* Pitch: attack at the top. FM's 6 x 5 grid of positions; each row is as tall as its
             tallest card, so cards never overlap and full names fit. */}
-        <div className="relative mx-auto grid w-full max-w-md grid-cols-5 grid-rows-[repeat(6,minmax(4.5rem,auto))] gap-1 overflow-hidden rounded-xl border border-emerald-900/60 bg-emerald-950/40 p-1">
+        <div className="relative mx-auto grid w-full max-w-md grid-cols-5 grid-rows-[repeat(6,minmax(4.5rem,auto))] gap-1 overflow-hidden rounded-xl border border-emerald-900/60 bg-emerald-950/40 p-1 max-sm:max-w-none max-sm:rounded-none max-sm:border-0">
           <div className="pointer-events-none absolute inset-x-[20%] top-0 h-[10%] border-x border-b border-emerald-800/50" />
           <div className="pointer-events-none absolute inset-x-[20%] bottom-0 h-[10%] border-x border-t border-emerald-800/50" />
           <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-emerald-800/50" />

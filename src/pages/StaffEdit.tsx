@@ -45,8 +45,9 @@ export function StaffEdit() {
   const career = useCurrentCareer()
   const { data, isPending } = useStaff(career.id)
   if (isPending) return <p className="text-sm text-muted">Loading…</p>
-  const existing = id === 'new' ? null : data?.find((s) => s.id === id)
-  if (id !== 'new' && !existing) return <Placeholder>Staff member not found.</Placeholder>
+  // Staff come from the save: there is no adding them by hand
+  const existing = data?.find((s) => s.id === id)
+  if (!existing) return <Placeholder>Staff member not found.</Placeholder>
   return <StaffForm key={id} existing={existing ?? null} />
 }
 

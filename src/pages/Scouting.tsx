@@ -42,10 +42,10 @@ export function Scouting() {
       {!isPending && scouts.length === 0 && (
         <Placeholder>
           No scouts yet.{' '}
-          <Link to="/staff/new" className="text-accent underline">
-            Add a scout
+          <Link to="/import" className="text-accent underline">
+            Import your save
           </Link>{' '}
-          to start building the network.
+          to bring in your staff.
         </Placeholder>
       )}
 

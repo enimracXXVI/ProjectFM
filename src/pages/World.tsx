@@ -13,6 +13,8 @@ import { leagueName, levelOf, topLevel } from '../world/leagues'
 import { useBenchmarks, useSeasonStats, useStatsSeasons } from '../world/hooks'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { InfoTip } from '../components/ChartFrame'
+import { MobileOptions } from '../components/MobileOptions'
+import { PlayerCard } from '../components/PlayerCard'
 import { SOURCE_NAMES, meets, profileLines } from '../world/benchmarks'
 import { seasonText } from '../data/seasons'
 import { isoDate } from '../lib/format'
@@ -1116,195 +1118,225 @@ export function World() {
             aria-label="Search name"
             {...nameField}
             onSearch={(v) => (nameField.onSearch(v), setLimit(PAGE))}
-            className="min-h-10 w-full rounded-lg border border-border bg-surface px-3 text-base sm:w-64 md:text-sm"
+            className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base sm:w-64 sm:flex-none md:text-sm"
           />
-          <Popover
-            wide
-            button={(open, toggle) => (
-              <BarButton active={open || !!(role || profile || metric)} onClick={toggle}>
-                {role || profile || metric
-                  ? `Rank: ${[role?.name, profile?.name, metric?.label].filter(Boolean).join(' · ')}`
-                  : 'Rank by…'}
-              </BarButton>
-            )}
-          >
-            <div className="grid gap-3">
-              <PickList
-                value={roleId}
-                placeholder="Role"
-                onChange={pickRole}
-                options={config.roles.map((r) => ({
-                  value: r.id,
-                  label: r.name,
-                  group: r.phase === 'ip' ? 'In possession' : 'Out of possession',
-                  detail: r.positions.join(', ') || '–',
-                }))}
-              />
-              <PickList
-                value={profileId}
-                placeholder="Stat profile"
-                onChange={(v) => (setProfileId(v), setSorts([]))}
-                options={[
-                  ...(role ? config.statProfiles.filter((p) => profileFitsRole(p, role.name)) : []),
-                  ...config.statProfiles.filter((p) => !role || !profileFitsRole(p, role.name)),
-                ].map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  group:
-                    role && profileFitsRole(p, role.name)
-                      ? `For ${role.name}`
-                      : p.kind === 'role'
-                        ? 'Roles'
-                        : 'Positions',
-                }))}
-              />
-              <PickList
-                value={statKey}
-                placeholder="Stat"
-                onChange={(v) => (setStatKey(v), setSorts([]))}
-                options={METRICS.map((m) => ({ value: m.key, label: m.label, group: m.group }))}
-              />
-            </div>
-          </Popover>
-          <Popover
-            button={(open, toggle) => (
-              <BarButton active={open} onClick={toggle}>
-                Stats{statsSeason !== null ? ` ${seasonText(statsSeason)}` : ''} ·{' '}
-                {STAT_KINDS.find(([k]) => k === statKind)?.[1] ?? statKind}
-              </BarButton>
-            )}
-          >
-            <div className="grid gap-3 text-sm">
-              <label className="grid gap-1 text-xs text-muted">
-                Season
-                <select
-                  value={statsSeason ?? ''}
-                  onChange={(e) => setPickedSeason(Number(e.target.value))}
-                  className={`${input} w-36`}
-                  disabled={!seasons?.length}
-                >
-                  {(seasons ?? []).map((y) => (
-                    <option key={y} value={y}>
-                      {seasonText(y)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-xs text-muted">
-                Competitions
-                <select
-                  value={statKind}
-                  onChange={(e) => setStatKind(e.target.value as StatKind)}
-                  className={input}
-                >
-                  {STAT_KINDS.map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </Popover>
-          <Popover
-            button={(open, toggle) => (
-              <BarButton active={open} onClick={toggle}>
-                Lines: {SOURCE_NAMES[config.benchmarks.source]}
-              </BarButton>
-            )}
-          >
-            <div className="grid gap-1 text-xs text-muted">
-              <span className="flex items-center gap-1">
-                <Segmented
-                  label="Benchmark lines from"
-                  value={config.benchmarks.source}
-                  onChange={(source) => saveBench.mutate({ ...config.benchmarks, source })}
-                  options={[
-                    ['pdf', SOURCE_NAMES.pdf],
-                    ['world', SOURCE_NAMES.world],
-                  ]}
-                />
-                <InfoTip
-                  label="About the lines"
-                  text={`Average and elite lines for the pizzas, targets and vs-line columns, for the whole app. ${SOURCE_NAMES.pdf}: MustermannFM's guide. ${SOURCE_NAMES.world}: worked out from your save (Settings › Benchmarks).`}
-                />
-              </span>
-              {saveBench.isPending && 'Saving…'}
-              {saveBench.error && `Not saved: ${saveBench.error.message}`}
-            </div>
-          </Popover>
-          <Popover
-            button={(open, toggle) => (
-              <BarButton active={open} onClick={toggle}>
-                View
-              </BarButton>
-            )}
-          >
-            <div className="grid gap-1">
-              <MenuToggle checked={hideMine} onChange={setHideMine}>
-                Hide my club
-              </MenuToggle>
-              <MenuToggle
-                checked={weigh}
-                onChange={setWeigh}
-                hint="Scores and stats count for less in weaker leagues"
-              >
-                Weigh by level
-              </MenuToggle>
-            </div>
-          </Popover>
-          <Popover
-            wide
-            align="right"
-            button={(open, toggle) => (
-              <BarButton active={open} onClick={toggle}>
-                Columns{shownCols.length ? ` (${shownCols.length})` : ''}
-              </BarButton>
-            )}
-          >
-            <div className="grid gap-3">
-              <CheckList
-                inline
-                value={shownCols}
-                placeholder="Columns"
-                onChange={setShownCols}
-                options={columnOptions}
-              />
-              {rankRole && (
-                <MenuToggle checked={roleCols} onChange={setRoleCols}>
-                  {rankRole.name} key and preferred attributes as columns
-                </MenuToggle>
+          <MobileOptions id="world" count={role || profile || metric ? 1 : 0}>
+            <Popover
+              wide
+              button={(open, toggle) => (
+                <BarButton active={open || !!(role || profile || metric)} onClick={toggle}>
+                  {role || profile || metric
+                    ? `Rank: ${[role?.name, profile?.name, metric?.label].filter(Boolean).join(' · ')}`
+                    : 'Rank by…'}
+                </BarButton>
               )}
-              {profile && (
-                <MenuToggle checked={autoCols} onChange={setAutoCols}>
-                  {profile.name} figures as columns
-                </MenuToggle>
-              )}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted">Stat cells</span>
-                <Segmented
-                  label="Stat cells"
-                  value={cells}
-                  onChange={setCells}
+            >
+              <div className="grid gap-3">
+                <PickList
+                  value={roleId}
+                  placeholder="Role"
+                  onChange={pickRole}
+                  options={config.roles.map((r) => ({
+                    value: r.id,
+                    label: r.name,
+                    group: r.phase === 'ip' ? 'In possession' : 'Out of possession',
+                    detail: r.positions.join(', ') || '–',
+                  }))}
+                />
+                <PickList
+                  value={profileId}
+                  placeholder="Stat profile"
+                  onChange={(v) => (setProfileId(v), setSorts([]))}
                   options={[
-                    ['value', 'Values'],
-                    ['pct', 'Percentiles'],
-                  ]}
+                    ...(role
+                      ? config.statProfiles.filter((p) => profileFitsRole(p, role.name))
+                      : []),
+                    ...config.statProfiles.filter((p) => !role || !profileFitsRole(p, role.name)),
+                  ].map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    group:
+                      role && profileFitsRole(p, role.name)
+                        ? `For ${role.name}`
+                        : p.kind === 'role'
+                          ? 'Roles'
+                          : 'Positions',
+                  }))}
+                />
+                <PickList
+                  value={statKey}
+                  placeholder="Stat"
+                  onChange={(v) => (setStatKey(v), setSorts([]))}
+                  options={METRICS.map((m) => ({ value: m.key, label: m.label, group: m.group }))}
                 />
               </div>
-              <ColumnSets cols={cols} onApply={setCols} />
-            </div>
-          </Popover>
-          <span className="ml-auto">
-            <BarButton
-              caret={false}
-              onClick={() => void exportCsv()}
-              title="Every player matching the filters, in this order, with every stat of the season and competitions picked under Stats"
-              icon={<Download className="size-4" aria-hidden />}
+            </Popover>
+            <Popover
+              button={(open, toggle) => (
+                <BarButton active={open} onClick={toggle}>
+                  Stats{statsSeason !== null ? ` ${seasonText(statsSeason)}` : ''} ·{' '}
+                  {STAT_KINDS.find(([k]) => k === statKind)?.[1] ?? statKind}
+                </BarButton>
+              )}
             >
-              {exporting ? 'Exporting…' : 'Export CSV'}
-            </BarButton>
-          </span>
+              <div className="grid gap-3 text-sm">
+                <label className="grid gap-1 text-xs text-muted">
+                  Season
+                  <select
+                    value={statsSeason ?? ''}
+                    onChange={(e) => setPickedSeason(Number(e.target.value))}
+                    className={`${input} w-36`}
+                    disabled={!seasons?.length}
+                  >
+                    {(seasons ?? []).map((y) => (
+                      <option key={y} value={y}>
+                        {seasonText(y)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs text-muted">
+                  Competitions
+                  <select
+                    value={statKind}
+                    onChange={(e) => setStatKind(e.target.value as StatKind)}
+                    className={input}
+                  >
+                    {STAT_KINDS.map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </Popover>
+            <Popover
+              button={(open, toggle) => (
+                <BarButton active={open} onClick={toggle}>
+                  Lines: {SOURCE_NAMES[config.benchmarks.source]}
+                </BarButton>
+              )}
+            >
+              <div className="grid gap-1 text-xs text-muted">
+                <span className="flex items-center gap-1">
+                  <Segmented
+                    label="Benchmark lines from"
+                    value={config.benchmarks.source}
+                    onChange={(source) => saveBench.mutate({ ...config.benchmarks, source })}
+                    options={[
+                      ['pdf', SOURCE_NAMES.pdf],
+                      ['world', SOURCE_NAMES.world],
+                    ]}
+                  />
+                  <InfoTip
+                    label="About the lines"
+                    text={`Average and elite lines for the pizzas, targets and vs-line columns, for the whole app. ${SOURCE_NAMES.pdf}: MustermannFM's guide. ${SOURCE_NAMES.world}: worked out from your save (Settings › Benchmarks).`}
+                  />
+                </span>
+                {saveBench.isPending && 'Saving…'}
+                {saveBench.error && `Not saved: ${saveBench.error.message}`}
+              </div>
+            </Popover>
+            <Popover
+              button={(open, toggle) => (
+                <BarButton active={open} onClick={toggle}>
+                  View
+                </BarButton>
+              )}
+            >
+              <div className="grid gap-1">
+                <MenuToggle checked={hideMine} onChange={setHideMine}>
+                  Hide my club
+                </MenuToggle>
+                <MenuToggle
+                  checked={weigh}
+                  onChange={setWeigh}
+                  hint="Scores and stats count for less in weaker leagues"
+                >
+                  Weigh by level
+                </MenuToggle>
+              </div>
+            </Popover>
+            <Popover
+              wide
+              align="right"
+              button={(open, toggle) => (
+                <BarButton active={open} onClick={toggle}>
+                  Columns{shownCols.length ? ` (${shownCols.length})` : ''}
+                </BarButton>
+              )}
+            >
+              <div className="grid gap-3">
+                <CheckList
+                  inline
+                  value={shownCols}
+                  placeholder="Columns"
+                  onChange={setShownCols}
+                  options={columnOptions}
+                />
+                {rankRole && (
+                  <MenuToggle checked={roleCols} onChange={setRoleCols}>
+                    {rankRole.name} key and preferred attributes as columns
+                  </MenuToggle>
+                )}
+                {profile && (
+                  <MenuToggle checked={autoCols} onChange={setAutoCols}>
+                    {profile.name} figures as columns
+                  </MenuToggle>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted">Stat cells</span>
+                  <Segmented
+                    label="Stat cells"
+                    value={cells}
+                    onChange={setCells}
+                    options={[
+                      ['value', 'Values'],
+                      ['pct', 'Percentiles'],
+                    ]}
+                  />
+                </div>
+                <ColumnSets cols={cols} onApply={setCols} />
+              </div>
+            </Popover>
+            <span className="ml-auto">
+              <BarButton
+                caret={false}
+                onClick={() => void exportCsv()}
+                title="Every player matching the filters, in this order, with every stat of the season and competitions picked under Stats"
+                icon={<Download className="size-4" aria-hidden />}
+              >
+                {exporting ? 'Exporting…' : 'Export CSV'}
+              </BarButton>
+            </span>
+            {/* Phones: cards or table */}
+            <div
+              className="flex w-fit rounded-lg border border-border p-0.5 md:hidden"
+              role="group"
+              aria-label="Layout"
+            >
+              {(
+                [
+                  ['cards', 'Cards'],
+                  ['table', 'Table'],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={layout === v}
+                  onClick={() => setLayout(v)}
+                  className={clsx(
+                    'min-h-10 rounded-md px-3 text-sm',
+                    layout === v ? 'bg-surface-2 text-text' : 'text-muted',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </MobileOptions>
         </div>
 
         <FilterChips filters={filterDefs} />
@@ -1319,32 +1351,6 @@ export function World() {
         )}
       </section>
 
-      {/* Phones */}
-      <div
-        className="mb-3 flex w-fit rounded-lg border border-border p-0.5 md:hidden"
-        role="group"
-        aria-label="Layout"
-      >
-        {(
-          [
-            ['cards', 'Cards'],
-            ['table', 'Table'],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={layout === v}
-            onClick={() => setLayout(v)}
-            className={clsx(
-              'min-h-10 rounded-md px-3 text-sm',
-              layout === v ? 'bg-surface-2 text-text' : 'text-muted',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
       <ul
         className={clsx(
           'grid grid-cols-[minmax(0,1fr)] gap-2 md:hidden',
@@ -1353,33 +1359,73 @@ export function World() {
       >
         {shown.map(({ row, score, stat, prof }) => (
           <li key={row[0]}>
-            <Link to={`/world/${row[0]}`} className="block card p-3">
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-semibold">{row[1]}</span>
-                <CopyName name={row[1]} className="-my-1" />
-                {score !== null && <span className="font-semibold tabular-nums">{score}</span>}
-                {prof !== null && (
-                  <span
-                    className={clsx('font-semibold tabular-nums', scoreTextColor(prof))}
-                    title={profile?.name}
-                  >
-                    {prof}
+            <PlayerCard
+              to={`/world/${row[0]}`}
+              faceId={row[0]}
+              name={row[1]}
+              right={
+                <>
+                  {score !== null && (
+                    <span className="font-semibold tabular-nums" title={role?.name}>
+                      {score}
+                    </span>
+                  )}
+                  {prof !== null && (
+                    <span
+                      className={clsx('font-semibold tabular-nums', scoreTextColor(prof))}
+                      title={profile?.name}
+                    >
+                      {prof}
+                    </span>
+                  )}
+                  {metric && (
+                    <span className="font-semibold tabular-nums" title={metric.label}>
+                      {formatMetric(metric.key, stat)}
+                    </span>
+                  )}
+                  <span className="text-muted">{row[2]}</span>
+                </>
+              }
+              meta={
+                <>
+                  <PositionPills text={row[7]} />
+                  <span className="inline-flex items-center gap-1">
+                    <Flag nation={row[3]} />
+                    {row[3]}
                   </span>
-                )}
-                {metric && (
-                  <span className="font-semibold tabular-nums" title={metric.label}>
-                    {formatMetric(metric.key, stat)}
+                  <span className="min-w-0 truncate">
+                    {[row[5] ?? 'Free agent', leagueText(row)].filter(Boolean).join(' · ')}
                   </span>
-                )}
-                <span className="text-sm text-muted">{row[2]}</span>
-              </div>
-              <p className="truncate text-xs text-muted">
-                {[row[7], row[3], row[5] ?? 'Free agent', leagueText(row)]
-                  .filter(Boolean)
-                  .join(' · ')}
-                {config.showHidden && row[9] ? ` · CA ${row[9]}/${row[10]}` : ''}
-              </p>
-            </Link>
+                </>
+              }
+              figures={[
+                { label: 'Value', value: eur(row[11]) },
+                ...(config.showHidden && row[9]
+                  ? [{ label: 'CA/PA', value: `${row[9]}/${row[10]}` }]
+                  : []),
+                ...shownCols.slice(0, 10).map((c) => {
+                  const v = extraValue(row, c)
+                  const isStat = c.startsWith('s:')
+                  const pct = isStat && v !== null && pctOf ? pctOf(c, v) : null
+                  return {
+                    label: colLabel(c),
+                    value:
+                      v === null
+                        ? '–'
+                        : isStat
+                          ? cells === 'pct' && pct !== null
+                            ? pct
+                            : formatMetric(c.slice(2), v)
+                          : v,
+                    className: clsx(
+                      c.startsWith('a:') && v !== null && attrColor(v),
+                      pct !== null && scoreTextColor(pct),
+                    ),
+                    title: isStat && v !== null ? formatMetric(c.slice(2), v) : undefined,
+                  }
+                }),
+              ]}
+            />
           </li>
         ))}
       </ul>
@@ -1398,7 +1444,7 @@ export function World() {
                 label={'Player'}
                 icon={sortIcon('name')}
                 onClick={(shift) => toggleSort('name', shift)}
-                className="sticky left-0 z-[1] bg-surface-2 px-4 shadow-[inset_-1px_0_0_var(--color-border)]"
+                className="sticky left-0 z-[1] bg-surface-2 px-2 shadow-[inset_-1px_0_0_var(--color-border)] md:px-4"
               />
               {profile && (
                 <SortTh
@@ -1475,16 +1521,19 @@ export function World() {
                   preview === row[0] && 'bg-surface-2',
                 )}
               >
-                <td className="sticky left-0 z-[1] bg-surface px-4 py-2 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2">
+                <td className="sticky left-0 z-[1] bg-surface px-2 py-2 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2 md:px-4">
                   <span className="inline-flex items-center gap-1">
                     <Link
                       to={`/world/${row[0]}`}
                       className="inline-flex items-center gap-2 font-medium hover:text-accent"
                     >
-                      <Face id={row[0]} className="size-6" />
-                      {row[1]}
+                      <Face id={row[0]} className="size-6 shrink-0" />
+                      {/* Phones: a short name column, so the figures beside it can be seen */}
+                      <span className="max-w-[7.5rem] truncate md:max-w-none">{row[1]}</span>
                     </Link>
-                    <CopyName name={row[1]} />
+                    <span className="hidden md:contents">
+                      <CopyName name={row[1]} />
+                    </span>
                   </span>
                 </td>
                 {profile && (
