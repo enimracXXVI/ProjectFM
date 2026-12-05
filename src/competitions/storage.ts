@@ -1,3 +1,4 @@
+import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
 import { getCachedWorld, setCachedWorld, deleteCachedWorld } from '../world/cache'
 import type { CompetitionsFile } from './types'
@@ -31,7 +32,7 @@ async function gunzip(blob: Blob): Promise<CompetitionsFile> {
 export async function uploadCompetitions(careerId: string, file: CompetitionsFile): Promise<void> {
   if (file.season == null) return
   const path = `${await folder(careerId)}/${file.season}.json.gz`
-  const { data: old } = await supabase.storage.from(BUCKET).download(path)
+  const { data: old } = await supabase.storage.from(BUCKET).download(path, ...fresh())
   const merged = old ? mergeCompetitions(await gunzip(old).catch(() => null), file) : file
   const { error } = await supabase.storage.from(BUCKET).upload(path, await gzip(merged), {
     upsert: true,
@@ -67,7 +68,7 @@ export async function loadSeason(
   if (cached && (updatedAt === null || cached.updatedAt === updatedAt)) return gunzip(cached.blob)
   const { data: blob, error } = await supabase.storage
     .from(BUCKET)
-    .download(`${await folder(careerId)}/${season}.json.gz`)
+    .download(`${await folder(careerId)}/${season}.json.gz`, ...fresh())
   if (error || !blob) {
     if (cached) return gunzip(cached.blob)
     throw new Error(error?.message ?? 'Download failed')

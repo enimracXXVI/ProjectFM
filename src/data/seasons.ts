@@ -3,6 +3,7 @@
  * season is imported, the squad as it stood is kept here, with the players who left during
  * that season. Stored as gzip JSON next to the competitions: <user>/<career>/squads/<year>.
  */
+import { fresh } from '../lib/fresh'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import type { Career, PlayerRow } from './db'
@@ -81,7 +82,7 @@ export async function listSquadSeasons(careerId: string): Promise<number[]> {
 export async function loadSquadSeason(careerId: string, season: number): Promise<SeasonSquad> {
   const { data: blob, error } = await supabase.storage
     .from(BUCKET)
-    .download(`${await folder(careerId)}/${season}.json.gz`)
+    .download(`${await folder(careerId)}/${season}.json.gz`, ...fresh())
   if (error || !blob) return { season, squad: null, left: [] }
   const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
   return JSON.parse(text) as SeasonSquad

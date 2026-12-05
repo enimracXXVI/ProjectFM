@@ -1,3 +1,4 @@
+import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
 import { deleteCachedWorld, getCachedWorld, setCachedWorld } from './cache'
 import type { SeasonStatsFile } from './stats'
@@ -75,7 +76,9 @@ export async function loadWorld(careerId: string): Promise<LoadedWorld | null> {
   if (cached && cached.updatedAt === remoteUpdated) {
     return { file: await unpack(cached.blob), updatedAt: cached.updatedAt, fromCache: true }
   }
-  const { data: blob, error } = await supabase.storage.from(BUCKET).download(`${dir}/${NAME}`)
+  const { data: blob, error } = await supabase.storage
+    .from(BUCKET)
+    .download(`${dir}/${NAME}`, ...fresh())
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
   await setCachedWorld(careerId, { updatedAt: remoteUpdated, blob })
   return { file: await unpack(blob), updatedAt: remoteUpdated, fromCache: false }
@@ -177,7 +180,9 @@ export async function loadWorldStaff(careerId: string): Promise<WorldStaffFile |
   }
   if (cached && cached.updatedAt === updated)
     return unpack(cached.blob, 'stats') as unknown as Promise<WorldStaffFile>
-  const { data: blob, error } = await supabase.storage.from(BUCKET).download(`${dir}/${STAFF_NAME}`)
+  const { data: blob, error } = await supabase.storage
+    .from(BUCKET)
+    .download(`${dir}/${STAFF_NAME}`, ...fresh())
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
   await setCachedWorld(key, { updatedAt: updated, blob })
   return unpack(blob, 'stats') as unknown as Promise<WorldStaffFile>
@@ -205,7 +210,9 @@ export async function loadSeasonStats(
     throw new Error('These season stats are not on this device yet and could not be downloaded.')
   }
   if (cached && cached.updatedAt === updated) return unpack(cached.blob, 'stats')
-  const { data: blob, error } = await supabase.storage.from(BUCKET).download(`${dir}/${name}`)
+  const { data: blob, error } = await supabase.storage
+    .from(BUCKET)
+    .download(`${dir}/${name}`, ...fresh())
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
   await setCachedWorld(key, { updatedAt: updated, blob })
   return unpack(blob, 'stats')
@@ -223,7 +230,7 @@ export async function loadTopLeagues(careerId: string): Promise<Record<string, n
     if (error || !data?.some((f) => f.name === TOP_NAME)) return {}
     const { data: blob, error: e2 } = await supabase.storage
       .from(BUCKET)
-      .download(`${dir}/${TOP_NAME}`)
+      .download(`${dir}/${TOP_NAME}`, ...fresh())
     if (e2 || !blob) return {}
     const parsed = JSON.parse(await blob.text())
     return parsed && typeof parsed === 'object' ? parsed : {}
