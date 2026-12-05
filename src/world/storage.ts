@@ -91,6 +91,7 @@ export async function deleteWorld(careerId: string): Promise<void> {
       `${dir}/${NAME}`,
       `${dir}/${STAFF_NAME}`,
       ...seasons.map((s) => `${dir}/${statsName(s)}`),
+      `${dir}/${TOP_NAME}`,
     ])
   if (error) throw new Error(error.message)
   await deleteCachedWorld(careerId)
@@ -208,4 +209,37 @@ export async function loadSeasonStats(
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
   await setCachedWorld(key, { updatedAt: updated, blob })
   return unpack(blob, 'stats')
+}
+
+// --- Each season's top leagues (benchmarks from the user's world), set when the season is first stored ---
+
+const TOP_NAME = 'top-leagues.json'
+
+/** Top leagues by season (start year): FM league ids. Empty when none stored (or offline). */
+export async function loadTopLeagues(careerId: string): Promise<Record<string, number[]>> {
+  try {
+    const dir = await folder(careerId)
+    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
+    if (error || !data?.some((f) => f.name === TOP_NAME)) return {}
+    const { data: blob, error: e2 } = await supabase.storage
+      .from(BUCKET)
+      .download(`${dir}/${TOP_NAME}`)
+    if (e2 || !blob) return {}
+    const parsed = JSON.parse(await blob.text())
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function saveTopLeagues(
+  careerId: string,
+  top: Record<string, number[]>,
+): Promise<void> {
+  const path = `${await folder(careerId)}/${TOP_NAME}`
+  const blob = new Blob([JSON.stringify(top)], { type: 'application/json' })
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, blob, { upsert: true, contentType: 'application/json', cacheControl: '0' })
+  if (error) throw new Error(error.message)
 }

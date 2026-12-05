@@ -3,6 +3,7 @@ import type { HistoryYear } from '../world/history'
 import { DEFAULT_PLANS, type PlanSettings } from '../lib/plans'
 import { DEFAULT_CSV, type CsvSettings } from '../lib/csv'
 import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
+import { DEFAULT_BENCHMARKS, type BenchmarkSettings } from '../world/benchmarks'
 import { DEFAULT_POSITION_ORDER } from '../lib/positionOrder'
 import { supabase } from '../lib/supabase'
 import {
@@ -140,6 +141,8 @@ export interface AppConfig {
   statProfiles: StatProfile[]
   /** Pizza charts: pool minutes, who is compared, colours of the stat boxes. */
   pizza: PizzaSettings
+  /** Average and elite lines: from the guide (PDF) or the user's own world, and how. */
+  benchmarks: BenchmarkSettings
   /** CSV exports: field separator and decimal mark. */
   csv: CsvSettings
   /** Squad plans (sell, loan out, move to, competing with): names and colours. */
@@ -251,6 +254,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   mediaHandling: DEFAULT_MEDIA_THRESHOLDS,
   statProfiles: DEFAULT_STAT_PROFILES,
   pizza: DEFAULT_PIZZA,
+  benchmarks: DEFAULT_BENCHMARKS,
   csv: DEFAULT_CSV,
   plans: DEFAULT_PLANS,
   columnSets: [],
@@ -395,6 +399,12 @@ export function mergeConfig(stored: Stored): AppConfig {
       ...DEFAULT_CONFIG.pizza,
       ...stored.pizza,
       colors: { ...DEFAULT_CONFIG.pizza.colors, ...stored.pizza?.colors },
+    },
+    benchmarks: {
+      ...DEFAULT_CONFIG.benchmarks,
+      ...stored.benchmarks,
+      groups: stored.benchmarks?.groups ?? DEFAULT_CONFIG.benchmarks.groups,
+      pdf: stored.benchmarks?.pdf ?? DEFAULT_CONFIG.benchmarks.pdf,
     },
     tacticRules: { ...DEFAULT_CONFIG.tacticRules, ...stored.tacticRules },
     gameIdeas: stored.gameIdeas ?? DEFAULT_CONFIG.gameIdeas,

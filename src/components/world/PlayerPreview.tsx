@@ -2,7 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClubCrest, Face, Flag } from '../Pictures'
-import { PizzaChart } from '../PizzaChart'
+import { PizzaChart, VersusText } from '../PizzaChart'
 import { ProfileSelect } from '../ProfileSelect'
 import { scoreTextColor } from '../../lib/attributes'
 import { compareUrlWith } from '../../lib/compare'
@@ -10,6 +10,9 @@ import { useConfig } from '../../lib/config'
 import { eur } from '../../lib/money'
 import { fitsProfile } from '../../world/profiles'
 import { pizzaParts, pizzaScore, pizzaSlices } from '../../world/pizza'
+import { versus } from '../../world/benchmarks'
+import { useProfileBench } from '../../world/hooks'
+import { useCurrentCareer } from '../../lib/career'
 import { formatMetric, type PlayerStats } from '../../world/stats'
 import type { WorldFile, WorldRow } from '../../world/world'
 
@@ -52,19 +55,22 @@ export function PlayerPreview({
       })),
     [file],
   )
+  const career = useCurrentCareer()
+  const bench = useProfileBench(career.id, profile)
   const result = useMemo(() => {
     if (!profile || !stats) return null
-    const { parts, poolSize } = pizzaParts(
+    const { parts, poolSize, marks } = pizzaParts(
       profile,
       [row[0]],
       pool,
       stats,
       config.pizza.minMinutes,
       config.pizza.pool === 'league' ? (row[28] ?? null) : null,
+      bench.lines,
     )
     const mine = parts.get(row[0]) ?? []
-    return { parts: mine, poolSize, score: pizzaScore(mine) }
-  }, [profile, stats, row, pool, config.pizza])
+    return { parts: mine, poolSize, score: pizzaScore(mine), marks }
+  }, [profile, stats, row, pool, config.pizza, bench.lines])
   const s = stats?.get(row[0])
   const slices = profile ? pizzaSlices(profile) : []
 
@@ -155,19 +161,52 @@ export function PlayerPreview({
             slices={slices}
             series={[{ name: row[1], color: '#4aa3ff', parts: result.parts, score: result.score }]}
             colors={config.pizza.colors}
+            bench={{ ...bench, marks: result.marks }}
             note={`Against ${result.poolSize.toLocaleString()} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${seasonLabel ? `, ${seasonLabel}` : ''}.`}
           />
           <table className="mt-3 w-full text-sm tabular-nums">
+            <thead>
+              <tr className="text-[11px] tracking-wide text-muted uppercase">
+                <th className="pb-1 text-left font-semibold">Figure</th>
+                <th className="pb-1 text-right font-semibold">Value</th>
+                <th className="pb-1 text-right font-semibold" title="Average and elite lines">
+                  Avg · Elite
+                </th>
+                <th
+                  className="pb-1 text-right font-semibold"
+                  title="Beyond the target line (elite when none)"
+                >
+                  vs line
+                </th>
+                <th className="w-14 pb-1 text-right font-semibold">Pct</th>
+              </tr>
+            </thead>
             <tbody>
               {slices.map((sl, i) => {
                 const p = result.parts[i]
+                const l = bench.lines[i]
+                const v = versus(p?.value ?? null, l, bench.targets[i], sl.low)
                 return (
                   <tr key={sl.key} className="border-t border-border/50">
                     <td className="py-1.5 pr-2 text-muted">
                       {sl.label}
                       {sl.key.endsWith('/90') ? ' /90' : ''}
+                      {bench.targets[i] && (
+                        <span
+                          className="ml-1 text-[10px] font-semibold text-amber-300 uppercase"
+                          title={`Target: ${bench.targets[i] === 'elite' ? 'elite' : 'above average'}`}
+                        >
+                          {bench.targets[i] === 'elite' ? 'elite' : 'avg'}
+                        </span>
+                      )}
                     </td>
                     <td className="py-1.5 text-right">{formatMetric(sl.key, p?.value ?? null)}</td>
+                    <td className="py-1.5 pl-2 text-right text-xs text-muted">
+                      {l
+                        ? `${formatMetric(sl.key, l.avg)} · ${formatMetric(sl.key, l.elite)}`
+                        : '–'}
+                    </td>
+                    <td className="py-1.5 pl-2 text-right">{v ? <VersusText {...v} /> : '–'}</td>
                     <td
                       className={`w-14 py-1.5 text-right font-semibold ${p?.pct != null ? scoreTextColor(p.pct) : 'text-muted'}`}
                     >

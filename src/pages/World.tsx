@@ -5,7 +5,8 @@ import { PickList } from '../components/PickList'
 import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
 import { leagueName, levelOf, topLevel } from '../world/leagues'
-import { useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { useBenchmarks, useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { meets, profileLines } from '../world/benchmarks'
 import { seasonText } from '../data/seasons'
 import { isoDate } from '../lib/format'
 import {
@@ -114,6 +115,8 @@ export function World() {
   // Contract ending within so many months of the in-game date ('' any), free agents too
   const [expiring, setExpiring] = useUrlState<'' | '6' | '12' | '24'>('expiring', '', TEXT as never)
   const [freeAgents, setFreeAgents] = useUrlState('free', true, BOOL)
+  // Only players reaching every target of the profile ranked by (Settings › Stat profiles)
+  const [targets, setTargets] = useUrlState('targets', false, BOOL)
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
@@ -160,6 +163,7 @@ export function World() {
     youth,
     expiring,
     freeAgents,
+    targets,
   })
   const { data: seasons } = useStatsSeasons(career.id)
   // Stats season: the newest stored unless one is picked (Filters > Stats and level)
@@ -243,6 +247,15 @@ export function World() {
       new Set(config.statProfiles.flatMap((p) => p.metrics.filter((m) => m.low).map((m) => m.key))),
     [config.statProfiles],
   )
+  // The profile's benchmark lines (average and elite) and targets
+  const { line: benchLine, source: benchSource } = useBenchmarks(career.id)
+  const targetChecks = useMemo(() => {
+    if (!profile) return []
+    const lines = profileLines(profile, config.benchmarks.groups, benchLine)
+    return profile.metrics.flatMap((m, i) =>
+      m.target ? [{ key: m.key, low: !!m.low, target: m.target, line: lines[i] }] : [],
+    )
+  }, [profile, config.benchmarks.groups, benchLine])
   // Percentile scores against everyone who plays the profile's positions
   const profileScoreMap = useMemo(() => {
     if (!profile || !stats || !data) return null
@@ -367,6 +380,17 @@ export function World() {
       // A stat profile only ranks the players it compares
       const ps = profileScoreMap ? profileScoreMap.get(r[0]) : undefined
       if (profileScoreMap && !ps) continue
+      if (
+        f.targets &&
+        targetChecks.length &&
+        !targetChecks.every(
+          (t) =>
+            // A figure the source has no line for cannot be checked: it does not count
+            !t.line ||
+            meets(stats ? metricValue(stats.get(r[0]), t.key) : null, t.line, t.target, t.low),
+        )
+      )
+        continue
       const factor = Math.min(1, (level?.level ?? 0) / top)
       out.push({
         prof: ps ? (f.weigh ? Math.round(ps.score * factor) : ps.score) : null,
@@ -441,6 +465,7 @@ export function World() {
     profileScoreMap,
     profile,
     extraValue,
+    targetChecks,
   ])
 
   // Each stat column's percentile among the players listed with enough minutes
@@ -766,6 +791,36 @@ export function World() {
           {data?.file.meta.gameDate
             ? `Counted from the in-game date, ${isoDate(data.file.meta.gameDate)}.`
             : 'The world file has no in-game date: import the save again.'}
+        </span>
+      ),
+    },
+    {
+      id: 'targets',
+      label: 'Targets',
+      active: targets,
+      summary: profile ? `${profile.name} targets` : 'rank by a profile',
+      clear: () => setTargets(false),
+      editor: (
+        <span className="grid gap-2 text-xs text-muted">
+          <MenuToggle
+            checked={targets}
+            onChange={setTargets}
+            hint="Every figure with a target reaches its line"
+          >
+            Only players meeting the profile&apos;s targets
+          </MenuToggle>
+          {!profile
+            ? 'Rank by a stat profile first (Rank).'
+            : !targetChecks.length
+              ? `${profile.name} has no targets: set them in Settings › Stat profiles.`
+              : `${targetChecks.length} target${targetChecks.length > 1 ? 's' : ''}: ${targetChecks
+                  .map(
+                    (t) =>
+                      `${METRICS.find((m) => m.key === t.key)?.label ?? t.key} ${t.target === 'elite' ? 'elite' : 'above average'}${t.line ? '' : ' (no line from this source: not checked)'}`,
+                  )
+                  .join(
+                    ', ',
+                  )}. Lines from ${benchSource === 'pdf' ? 'the guide (PDF)' : 'your world'} (Settings › Benchmarks).`}
         </span>
       ),
     },

@@ -19,7 +19,7 @@ import { ChartCard } from '../components/ChartFrame'
 import { ProfileSelect } from '../components/ProfileSelect'
 import { pizzaParts, pizzaScore, pizzaSlices } from '../world/pizza'
 import { fitsProfile, profileFitsRole } from '../world/profiles'
-import { useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { useProfileBench, useSeasonStats, useStatsSeasons } from '../world/hooks'
 import { STAT_KINDS, statsIndex, type StatKind } from '../world/stats'
 import { seasonText } from '../data/seasons'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -794,6 +794,7 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
     config.pizza.pool === 'league' && first?.fm_uid != null
       ? (world?.rows.find((r) => r[0] === first.fm_uid)?.[28] ?? null)
       : null
+  const bench = useProfileBench(career.id, profile)
   const result = useMemo(() => {
     if (!file || !profile) return null
     return pizzaParts(
@@ -803,9 +804,10 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
       statsIndex(file, kind),
       config.pizza.minMinutes,
       league,
+      bench.lines,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, profile, ids.join(','), pool, kind, config.pizza.minMinutes, league])
+  }, [file, profile, ids.join(','), pool, kind, config.pizza.minMinutes, league, bench.lines])
   const select = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal'
   if (!seasons?.length)
     return {
@@ -866,6 +868,7 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
         slices={pizzaSlices(profile)}
         series={pizzaSeries}
         colors={config.pizza.colors}
+        bench={result ? { ...bench, marks: result.marks } : undefined}
         note={
           isPending
             ? 'Opening the season stats…'

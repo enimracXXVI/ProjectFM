@@ -149,6 +149,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (default: comma and decimal point).',
       },
       {
+        to: '/settings/benchmarks',
+        label: 'Benchmarks',
+        hint: 'Average and elite lines: from the guide or your world',
+        about:
+          'What average (50th percentile) and elite (80th percentile) look like for each figure, by position group: from MustermannFM’s guide or worked out from your own save (players with 1,000+ minutes in each season’s top leagues). The pizzas draw both lines and show how far a value is beyond its line; World can list players reaching a profile’s targets.',
+      },
+      {
         to: '/settings/pizza',
         label: 'Pizza charts',
         hint: 'Who players are measured against; slice colours',

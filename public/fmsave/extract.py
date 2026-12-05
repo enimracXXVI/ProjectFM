@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 46
+READER_VERSION = 47
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -327,6 +327,18 @@ def _squad_numbers_and_morale(save):
 
 # What each step of the league finder decided (Check a player reads it; nothing else does)
 _LEAGUE_DEBUG = {}
+
+
+_LEAGUES_CACHE = {}
+
+
+def _leagues_once(save):
+    """_leagues for every club, worked out once per save (the World and the stats lines share it)."""
+    key = id(save)
+    if key not in _LEAGUES_CACHE:
+        _LEAGUES_CACHE.clear()
+        _LEAGUES_CACHE[key] = _leagues(save, list(save.clubs()))
+    return _LEAGUES_CACHE[key]
 
 
 def _leagues(save, clubs):
@@ -790,7 +802,7 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
     except Exception:
         clubs, club_ids, club_rep, club_nation, women_clubs = [], {}, {}, {}, set()
     try:
-        league_of, leagues = _leagues(save, clubs)
+        league_of, leagues = _leagues_once(save) if clubs else ({}, {})
     except Exception:
         league_of, leagues = {}, {}
     contracts = {}
@@ -1434,6 +1446,49 @@ def _played(r):
                 or (getattr(r, "substitute_appearances", 0) or 0))
 
 
+def _line_leagues(save, rows):
+    """{id(line): league id} for league lines: the competition the line names (FM database
+    id, as the World's leagues), else the one most lines of the same club and team name that
+    season, else (first team) the club's league today. None when not known (a reserve team's
+    line naming nothing)."""
+    try:
+        comp_db = {c.id: c.database_id for c in save.competitions()}
+    except Exception:
+        comp_db = {}
+    try:
+        league_of = _leagues_once(save)[0]
+    except Exception:
+        league_of = {}
+    named, votes = {}, {}
+    for r in rows:
+        if _plain(r.kind) != "league":
+            continue
+        ref = getattr(r, "competition_reference", None)
+        lid = comp_db.get(ref) if ref is not None and ref != _EMPTY_NUMBER else None
+        if lid is None:
+            continue
+        named[id(r)] = lid
+        key = (getattr(r, "season_year", None), r.club_uid, getattr(r, "team_slot", 0) or 0)
+        v = votes.setdefault(key, {})
+        v[lid] = v.get(lid, 0) + 1
+    out = {}
+    for r in rows:
+        if _plain(r.kind) != "league":
+            continue
+        if id(r) in named:
+            out[id(r)] = named[id(r)]
+            continue
+        slot = getattr(r, "team_slot", 0) or 0
+        v = votes.get((getattr(r, "season_year", None), r.club_uid, slot))
+        if v:
+            out[id(r)] = max(v, key=v.get)
+        elif slot == 0 and r.club_uid in league_of:
+            out[id(r)] = league_of[r.club_uid]
+        else:
+            out[id(r)] = None
+    return out
+
+
 def _world_stats(save, rows):
     """Every player's season stats in a compact table: field names once, then one row per
     player and competition kind ([unique id, kind index, values in field order]). Rows of
@@ -1461,6 +1516,12 @@ def _world_stats(save, rows):
                 old.minutes or 0, getattr(old, "starts", 0) or 0):
             one[key] = r
     rows = list(one.values())
+    # League lines by league too, so the app can tell which league the minutes were in
+    try:
+        line_league = _line_leagues(save, rows)
+    except Exception:
+        line_league = {}
+    by_league = {}
     acc = {}
     for r in rows:
         kind = _plain(r.kind)
@@ -1473,6 +1534,17 @@ def _world_stats(save, rows):
         vals = [getattr(r, n, None) for n in names[:-1]]
         vals.append(r.minutes if (getattr(r, "team_slot", 0) or 0) > 0 else 0)
         vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
+        if kind == "league":
+            lkey = (uid, line_league.get(id(r)) or 0)
+            old = by_league.get(lkey)
+            if old is None:
+                by_league[lkey] = list(vals)
+            else:
+                ra, rb = old[names.index("rated_appearances")], vals[names.index("rated_appearances")]
+                i = names.index("average_rating")
+                rating = (old[i] * ra + vals[i] * rb) / (ra + rb) if ra + rb else 0
+                by_league[lkey] = [a + b for a, b in zip(old, vals)]
+                by_league[lkey][i] = rating
         if key in acc:
             old = acc[key]
             ra, rb = old[names.index("rated_appearances")], vals[names.index("rated_appearances")]
@@ -1501,7 +1573,22 @@ def _world_stats(save, rows):
     out = []
     for (uid, k), vals in acc.items():
         out.append([uid, k, *[round(v, 2) if isinstance(v, float) else v for v in vals]])
-    return {"kinds": list(_WORLD_STAT_KINDS), "fields": names, "rows": out}
+    # Each player's league: one league → {unique id: league}; several (a move, or lines whose
+    # league is not known: 0) → his league lines split by league
+    leagues_of = {}
+    for uid, lid in by_league:
+        leagues_of.setdefault(uid, []).append(lid)
+    league, split = {}, []
+    for uid, lids in leagues_of.items():
+        if len(lids) == 1 and lids[0]:
+            league[str(uid)] = lids[0]
+            continue
+        for lid in lids:
+            if lid:
+                split.append([uid, lid, *[round(v, 2) if isinstance(v, float) else v
+                                          for v in by_league[(uid, lid)]]])
+    return {"kinds": list(_WORLD_STAT_KINDS), "fields": names, "rows": out,
+            "league": league, "split": split}
 
 
 def _world_history(save, club_uid, last_season_rows=()):

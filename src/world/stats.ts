@@ -11,6 +11,10 @@ export interface SeasonStatsFile {
   fields: string[]
   /** [player Unique ID, kind index, ...values]. */
   rows: number[][]
+  /** League lines (reader 47): each player's league (FM database id) when all were in one. */
+  league?: Record<string, number>
+  /** League lines of players in several leagues: [Unique ID, league, ...values]. */
+  split?: number[][]
 }
 
 export type StatKind = 'overall' | 'league' | 'cup' | 'continental'
@@ -96,7 +100,7 @@ export const STAT_INFO: Record<string, { label: string; group: string; per90?: b
   distance_km: { label: 'Distance (km)', group: 'Physical', per90: true },
   high_intensity_sprints: { label: 'High intensity sprints', group: 'Physical', per90: true },
   fouls_made: { label: 'Fouls made', group: 'Discipline', per90: true },
-  yellow_cards: { label: 'Yellow cards', group: 'Discipline' },
+  yellow_cards: { label: 'Yellow cards', group: 'Discipline', per90: true },
   red_cards: { label: 'Red cards', group: 'Discipline' },
   clean_sheets: { label: 'Clean sheets', group: 'Goalkeeping', per90: true },
   goals_allowed: { label: 'Goals conceded', group: 'Goalkeeping', per90: true },

@@ -9,10 +9,22 @@ import { useConfig } from '../../lib/config'
 import { useSaveConfig } from '../../lib/useSaveConfig'
 import type { StatProfile } from '../../world/profiles'
 import { METRICS } from '../../world/stats'
+import { profileGroup } from '../../world/benchmarks'
 
 const input =
   'min-h-11 w-full min-w-0 rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm'
 const label = (key: string) => METRICS.find((m) => m.key === key)?.label ?? key
+
+const TARGET_TEXT: Record<string, string> = {
+  '': 'none, shown only',
+  avg: 'above average',
+  elite: 'elite',
+}
+const NEXT_TARGET: Record<string, 'avg' | 'elite' | undefined> = {
+  '': 'avg',
+  avg: 'elite',
+  elite: undefined,
+}
 
 /** The figures behind each World stat profile, for roles and for positions. */
 export function StatProfilesSettings() {
@@ -56,6 +68,24 @@ export function StatProfilesSettings() {
           }
           className={`${input} sm:max-w-xs`}
         />
+        <select
+          aria-label={`Benchmark group for ${p.name}`}
+          title="Position group whose average and elite lines this profile is measured against (Settings › Benchmarks)"
+          value={p.group ?? ''}
+          onChange={(e) => update(p.id, { group: e.target.value || undefined })}
+          className={`${input} sm:max-w-56`}
+        >
+          <option value="">
+            Lines:{' '}
+            {profileGroup({ ...p, group: undefined }, config.benchmarks.groups)?.name ?? 'none'}{' '}
+            (auto)
+          </option>
+          {config.benchmarks.groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              Lines: {g.name}
+            </option>
+          ))}
+        </select>
         <button
           type="button"
           aria-label={`Delete ${p.name}`}
@@ -92,6 +122,27 @@ export function StatProfilesSettings() {
             </button>
             <button
               type="button"
+              title={`Target: ${TARGET_TEXT[mt.target ?? '']} (click to change)`}
+              onClick={() =>
+                update(p.id, {
+                  metrics: p.metrics.map((x, j) =>
+                    j === i ? { ...x, target: NEXT_TARGET[x.target ?? ''] } : x,
+                  ),
+                })
+              }
+              className={clsx(
+                'h-7 min-w-12 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap uppercase',
+                mt.target === 'elite'
+                  ? 'bg-amber-400/20 text-amber-300'
+                  : mt.target === 'avg'
+                    ? 'bg-white/10 text-text'
+                    : 'text-muted hover:text-text',
+              )}
+            >
+              {mt.target === 'elite' ? 'Elite' : mt.target === 'avg' ? 'Avg' : 'No target'}
+            </button>
+            <button
+              type="button"
               aria-label={`Remove ${label(mt.key)}`}
               onClick={() => update(p.id, { metrics: p.metrics.filter((_, j) => j !== i) })}
               className="grid size-7 place-items-center rounded-full text-muted hover:text-red-400"
@@ -119,7 +170,7 @@ export function StatProfilesSettings() {
   return (
     <SettingsShell
       title="Stat profiles"
-      subtitle="The figures that matter for each role and each position. In World, ranking by a profile compares every player who plays its positions (with enough minutes) and scores him 0–100: the average of his percentiles in these figures. The arrow marks figures where lower is better."
+      subtitle="The figures that matter for each role and each position. In World, ranking by a profile compares every player who plays its positions (with enough minutes) and scores him 0–100: the average of his percentiles in these figures. The arrow marks figures where lower is better. Each figure can have a target (above average or elite): World can then list only the players who reach every target, and the pizzas show how far each value is from its line (Settings › Benchmarks)."
       dirty={JSON.stringify(form) !== prev}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}

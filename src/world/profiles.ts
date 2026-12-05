@@ -12,8 +12,11 @@ export interface StatProfile {
   kind: 'role' | 'position'
   /** FM positions of the players compared ("D (C)", "AM (L)"…). */
   positions: string[]
-  /** Figures (stats metric keys); `low` when a lower value is better. */
-  metrics: { key: string; low?: boolean }[]
+  /** Figures (stats metric keys); `low` when a lower value is better; `target`: the
+   * benchmark line a player should reach (above average or elite), none when only shown. */
+  metrics: { key: string; low?: boolean; target?: 'avg' | 'elite' }[]
+  /** Benchmark group (Settings > Benchmarks); none: the one most of its positions are in. */
+  group?: string
 }
 
 const m = (...keys: string[]) =>

@@ -1,11 +1,21 @@
-import { useQuery } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useQueries, useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
+import {
+  lineFor,
+  profileLines,
+  worldBenchmarks,
+  type Line,
+  type Target,
+  type WorldBenchmarks,
+} from './benchmarks'
+import type { StatProfile } from './profiles'
 import { useConfig } from '../lib/config'
 import { mergeSameLeagues, withLevels } from './leagues'
 import type { WorldFile } from './world'
 import {
   listStatsSeasons,
   loadSeasonStats,
+  loadTopLeagues,
   loadWorld,
   loadWorldStaff,
   type LoadedWorld,
@@ -76,4 +86,86 @@ export function useWorldStaff(careerId: string) {
     staleTime: Infinity,
     retry: 1,
   })
+}
+
+/** Each season's top leagues (benchmarks from the user's world). */
+export function useTopLeagues(careerId: string) {
+  return useQuery({
+    queryKey: ['topLeagues', careerId],
+    queryFn: () => loadTopLeagues(careerId),
+    staleTime: 60_000,
+  })
+}
+
+export interface Benchmarks {
+  /** Average and elite of a figure for a group, from the source picked in Settings. */
+  line: (group: string | null | undefined, key: string, low: boolean) => Line | null
+  source: 'pdf' | 'world'
+  /** The world source as worked out (null while loading or with the PDF source). */
+  world: WorldBenchmarks | null
+  loading: boolean
+}
+
+/**
+ * The benchmark lines for the whole app. With the world source, every stored season is opened
+ * (from this device when current) and pooled.
+ */
+export function useBenchmarks(careerId: string): Benchmarks {
+  const { benchmarks } = useConfig()
+  const isWorld = benchmarks.source === 'world'
+  const world = useWorld(careerId)
+  const seasons = useStatsSeasons(careerId)
+  const top = useTopLeagues(careerId)
+  const files = useQueries({
+    queries: (isWorld ? (seasons.data ?? []) : []).map((season) => ({
+      queryKey: ['seasonStats', careerId, season],
+      queryFn: () => loadSeasonStats(careerId, season),
+      staleTime: Infinity,
+      retry: 1,
+    })),
+  })
+  const ready = files.every((f) => !f.isPending)
+  const fileData = files.map((f) => f.data)
+  const key = fileData.map((f) => (f ? f.rows.length : 0)).join(',')
+  const computed = useMemo(() => {
+    if (!isWorld || !ready || !world.data || !seasons.data || !top.data) return null
+    return worldBenchmarks(
+      seasons.data.flatMap((season, i) => {
+        const file = fileData[i]
+        return file ? [{ season, file, top: top.data[String(season)] }] : []
+      }),
+      world.data.file.rows,
+      benchmarks,
+    )
+    // fileData changes identity each render; `key` tracks the files themselves
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isWorld, ready, world.data, seasons.data, top.data, benchmarks, key])
+  const line = useCallback(
+    (group: string | null | undefined, k: string, low: boolean) =>
+      lineFor(benchmarks, computed, group, k, low),
+    [benchmarks, computed],
+  )
+  return {
+    line,
+    source: benchmarks.source,
+    world: computed,
+    loading: isWorld && !computed,
+  }
+}
+
+/** A profile's benchmark lines and targets, for its pizza and tables. */
+export function useProfileBench(
+  careerId: string,
+  profile: StatProfile | null,
+): { lines: (Line | null)[]; targets: (Target | undefined)[]; source: string } {
+  const { benchmarks } = useConfig()
+  const { line, source } = useBenchmarks(careerId)
+  return useMemo(
+    () => ({
+      lines: profile ? profileLines(profile, benchmarks.groups, line) : [],
+      targets: profile ? profile.metrics.map((m) => m.target) : [],
+      source: source === 'pdf' ? 'the guide (PDF)' : 'your world',
+    }),
+    [profile, benchmarks.groups, line, source],
+  )
 }

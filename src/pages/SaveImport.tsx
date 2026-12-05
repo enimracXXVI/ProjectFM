@@ -20,7 +20,16 @@ import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { saveConfig } from '../data/config'
-import { uploadSeasonStats, uploadWorld, uploadWorldStaff } from '../world/storage'
+import {
+  loadTopLeagues,
+  loadWorld,
+  saveTopLeagues,
+  uploadSeasonStats,
+  uploadWorld,
+  uploadWorldStaff,
+} from '../world/storage'
+import { topLeagueIds } from '../world/benchmarks'
+import { mergeSameLeagues, withLevels } from '../world/leagues'
 import type { ReadSaveResult } from '../import/readSave'
 import { storeHistory } from '../world/history'
 
@@ -65,7 +74,13 @@ export function SaveImport({
 }) {
   const career = useCurrentCareer()
   const { setCurrentId } = useCareer()
-  const { seasonStartMonth, historyYear, competitions: leagueNames } = useConfig()
+  const {
+    seasonStartMonth,
+    historyYear,
+    competitions: leagueNames,
+    leagueLevel,
+    benchmarks,
+  } = useConfig()
   const qc = useQueryClient()
   const [into, setInto] = useState<Career | null>(null)
 
@@ -112,6 +127,27 @@ export function SaveImport({
       if (past.lines.some((l) => l.done === 'stored')) {
         await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
         await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
+      }
+      // Each season stored gets its top leagues (by level today) the first time; they stay
+      // with it after (benchmarks from your world, Settings > Benchmarks)
+      try {
+        const stored = [
+          ...(stats && season !== null ? [season] : []),
+          ...past.lines.flatMap((l) => (l.season !== null ? [l.season] : [])),
+        ]
+        const tops = await loadTopLeagues(target.id)
+        const missing = stored.filter((y) => !tops[String(y)]?.length)
+        if (missing.length) {
+          const w = await loadWorld(target.id)
+          const levels = w && withLevels(mergeSameLeagues(w.file, leagueNames), leagueLevel)
+          const ids = topLeagueIds(levels?.leagues, benchmarks.topLeagues)
+          if (ids.length) {
+            for (const y of missing) tops[String(y)] = ids
+            await saveTopLeagues(target.id, tops)
+          }
+        }
+      } catch {
+        // A bonus: never lose the import over it (Settings > Benchmarks can set them)
       }
       mark('past seasons')
       // League names follow their leagues to their real FM IDs (reader 43)

@@ -3,7 +3,33 @@ import { useState, type ReactNode } from 'react'
 import { scoreTextColor } from '../lib/attributes'
 import { formatMetric } from '../world/stats'
 import { CHART_BOX, ChartCard, ChartTip } from './ChartFrame'
-import type { PizzaPart, PizzaSlice } from '../world/pizza'
+import type { PizzaMark, PizzaPart, PizzaSlice } from '../world/pizza'
+import { versus, type Line, type Target } from '../world/benchmarks'
+
+/** Benchmark lines on the slices: where they fall, their values, each figure's target. */
+export interface PizzaBench {
+  marks: (PizzaMark | null)[]
+  lines: (Line | null)[]
+  targets: (Target | undefined)[]
+  /** Where the lines come from ("guide" or "your world"). */
+  source: string
+}
+
+const AVG_COLOR = 'rgba(255,255,255,0.75)'
+const ELITE_COLOR = '#fbbf24'
+
+/** "+52%" in green, "−12%" in red. */
+export function VersusText({ pct, against }: { pct: number; against: Target }) {
+  return (
+    <span
+      className={clsx('tabular-nums', pct >= 0 ? 'text-emerald-400' : 'text-red-400')}
+      title={`${pct >= 0 ? 'Above' : 'Below'} the ${against === 'elite' ? 'elite' : 'average'} line by ${Math.abs(pct)}%`}
+    >
+      {pct >= 0 ? '+' : '−'}
+      {Math.abs(pct)}%
+    </span>
+  )
+}
 
 export interface PizzaSeries {
   name: string
@@ -52,6 +78,7 @@ export function PizzaChart({
   colors,
   note,
   stretch,
+  bench,
 }: {
   /** Left out when the profile picker is shown instead. */
   title?: ReactNode
@@ -64,6 +91,8 @@ export function PizzaChart({
   note?: ReactNode
   /** False in a side panel: only as tall as the chart. */
   stretch?: boolean
+  /** Average and elite lines on each slice. */
+  bench?: PizzaBench
 }) {
   const [active, setActive] = useState<number | null>(null)
   const n = slices.length
@@ -81,6 +110,12 @@ export function PizzaChart({
       {note && <span className="mb-1 block">{note}</span>}
       Slice length is the percentile (0–100); the number in the middle is the average of them. Hover
       or tap a slice for the values.
+      {bench && (
+        <span className="mt-1 block">
+          Lines across a slice: average (white, dashed) and elite (gold) from {bench.source}
+          (Settings › Benchmarks).
+        </span>
+      )}
     </>
   )
   return (
@@ -143,6 +178,23 @@ export function PizzaChart({
                     )}
                     {/* Stat box band on the rim */}
                     <path d={sector(R + 3, R + 8, a1, a2)} fill={colour} />
+                    {bench?.marks[i] && (
+                      <>
+                        <path
+                          d={arc(radius(bench.marks[i]!.avg), a1, a2)}
+                          fill="none"
+                          stroke={AVG_COLOR}
+                          strokeWidth={1.75}
+                          strokeDasharray="3 2.5"
+                        />
+                        <path
+                          d={arc(radius(bench.marks[i]!.elite), a1, a2)}
+                          fill="none"
+                          stroke={ELITE_COLOR}
+                          strokeWidth={2.25}
+                        />
+                      </>
+                    )}
                     {series.slice(1).map((o) => {
                       const pct = o.parts[i]?.pct
                       return pct == null ? null : (
@@ -226,6 +278,14 @@ export function PizzaChart({
                   {slices[shown].key.endsWith('/90') && ' per 90'}
                   {slices[shown].low && ' (lower is better)'}
                 </p>
+                {bench?.lines[shown] && (
+                  <p className="mb-1 text-xs text-muted tabular-nums">
+                    Average {formatMetric(slices[shown].key, bench.lines[shown]!.avg)} · Elite{' '}
+                    {formatMetric(slices[shown].key, bench.lines[shown]!.elite)}
+                    {bench.targets[shown] &&
+                      ` · target: ${bench.targets[shown] === 'elite' ? 'elite' : 'above average'}`}
+                  </p>
+                )}
                 {series.map((s) => (
                   <p key={s.name} className="flex items-center gap-2 tabular-nums">
                     <span
@@ -239,6 +299,19 @@ export function PizzaChart({
                     <span className="w-12 text-right text-muted">
                       {s.parts[shown]?.pct != null ? `${s.parts[shown].pct}th` : '–'}
                     </span>
+                    {bench && (
+                      <span className="w-12 text-right">
+                        {(() => {
+                          const v = versus(
+                            s.parts[shown]?.value ?? null,
+                            bench.lines[shown],
+                            bench.targets[shown],
+                            slices[shown].low,
+                          )
+                          return v ? <VersusText {...v} /> : '–'
+                        })()}
+                      </span>
+                    )}
                   </p>
                 ))}
               </ChartTip>
@@ -260,6 +333,21 @@ export function PizzaChart({
                     {s.score != null && ` (${s.score})`}
                   </span>
                 ))}
+              {bench && bench.marks.some(Boolean) && (
+                <>
+                  <span className="inline-flex items-center gap-1">
+                    <span
+                      className="w-3 border-t-2 border-dashed"
+                      style={{ borderColor: AVG_COLOR }}
+                    />
+                    Average
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-0.5 w-3 rounded" style={{ backgroundColor: ELITE_COLOR }} />
+                    Elite
+                  </span>
+                </>
+              )}
               {groups.map((g) => (
                 <span key={g} className="inline-flex items-center gap-1">
                   <span

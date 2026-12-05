@@ -6,6 +6,7 @@
  */
 import { fitsProfile, type StatProfile } from './profiles'
 import { METRICS, metricValue, type PlayerStats } from './stats'
+import type { Line } from './benchmarks'
 
 export interface PizzaSettings {
   /** Minutes a player needs to be in the pool he is measured against. */
@@ -91,7 +92,9 @@ export function pizzaParts(
   stats: Map<number, PlayerStats>,
   minMinutes: number,
   league: number | null = null,
-): { parts: Map<number, PizzaPart[]>; poolSize: number } {
+  /** Benchmark lines of each figure: placed on the slices as percentiles of the same pool. */
+  lines: (Line | null)[] = [],
+): { parts: Map<number, PizzaPart[]>; poolSize: number; marks: (PizzaMark | null)[] } {
   const first = players.find((p) => p.id === ids[0])
   const women = !!first?.women
   const pool = players.filter(
@@ -121,7 +124,22 @@ export function pizzaParts(
       }),
     )
   }
-  return { parts, poolSize: pool.length }
+  const marks = profile.metrics.map((mt, i) => {
+    const l = lines[i]
+    if (!l || !sorted[i].length) return null
+    const at = (v: number) => {
+      const pct = pctOf(sorted[i], v)
+      return Math.round(mt.low ? 100 - pct : pct)
+    }
+    return { avg: at(l.avg), elite: at(l.elite) }
+  })
+  return { parts, poolSize: pool.length, marks }
+}
+
+/** Where a figure's average and elite lines fall on its slice (percentiles of the pool). */
+export interface PizzaMark {
+  avg: number
+  elite: number
 }
 
 /** Most of his minutes were for a reserve or youth team (reader 32 counts them). */

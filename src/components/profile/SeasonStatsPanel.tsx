@@ -15,11 +15,12 @@ import {
   pizzaSlices,
   type PoolPlayer,
 } from '../../world/pizza'
-import { PizzaChart } from '../PizzaChart'
+import { PizzaChart, VersusText } from '../PizzaChart'
+import { profileLines, versus } from '../../world/benchmarks'
 import { ProfileSelect } from '../ProfileSelect'
 import { useCurrentCareer } from '../../lib/career'
 import { seasonText } from '../../data/seasons'
-import { useSeasonStats, useStatsSeasons } from '../../world/hooks'
+import { useBenchmarks, useProfileBench, useSeasonStats, useStatsSeasons } from '../../world/hooks'
 import {
   METRICS,
   STAT_GROUPS,
@@ -78,19 +79,22 @@ export function SeasonStatsPanel({
     profiles[0]?.p ??
     config.statProfiles[0] ??
     null
+  const bench = useProfileBench(career.id, pizzaProfile)
+  const { line } = useBenchmarks(career.id)
   const pizza = useMemo(() => {
     if (!file || !pool || !s || !pizzaProfile) return null
-    const { parts, poolSize } = pizzaParts(
+    const { parts, poolSize, marks } = pizzaParts(
       pizzaProfile,
       [uid],
       pool,
       statsIndex(file, kind),
       minMinutes,
       config.pizza.pool === 'league' ? league : null,
+      bench.lines,
     )
     const mine = parts.get(uid) ?? []
-    return { parts: mine, poolSize, score: pizzaScore(mine) }
-  }, [file, pool, s, pizzaProfile, uid, kind, minMinutes, config.pizza.pool, league])
+    return { parts: mine, poolSize, score: pizzaScore(mine), marks }
+  }, [file, pool, s, pizzaProfile, uid, kind, minMinutes, config.pizza.pool, league, bench.lines])
   // Boxes of rows: totals (with per 90 where it means something), then shares
   const groups = useMemo(() => {
     if (!s) return []
@@ -237,62 +241,88 @@ export function SeasonStatsPanel({
                   slices={pizzaSlices(pizzaProfile)}
                   series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
                   colors={config.pizza.colors}
+                  bench={{ ...bench, marks: pizza.marks }}
                   note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
                 />
               )
             }
           >
             {profiles.length > 0 &&
-              profiles.map(({ p, score }) => (
-                <section
-                  key={p.id}
-                  id={`stats-profile-${p.id}`}
-                  className={clsx('min-w-0 scroll-mt-24 card p-4', CARD_TYPE.profile.card)}
-                >
-                  <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                    <span className="truncate">
-                      {p.kind === 'position' ? 'Position' : 'Role'} · {p.name}
-                    </span>
-                    {score && (
-                      <span className={clsx('text-base', scoreTextColor(score.score))}>
-                        {score.score}
+              profiles.map(({ p, score }) => {
+                const lines = profileLines(p, config.benchmarks.groups, line)
+                return (
+                  <section
+                    key={p.id}
+                    id={`stats-profile-${p.id}`}
+                    className={clsx('min-w-0 scroll-mt-24 card p-4', CARD_TYPE.profile.card)}
+                  >
+                    <h2 className="mb-1.5 flex items-baseline justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                      <span className="truncate">
+                        {p.kind === 'position' ? 'Position' : 'Role'} · {p.name}
                       </span>
+                      {score && (
+                        <span className={clsx('text-base', scoreTextColor(score.score))}>
+                          {score.score}
+                        </span>
+                      )}
+                    </h2>
+                    {!score ? (
+                      <p className="text-sm text-muted">
+                        Fewer than {minMinutes} minutes: not compared yet.
+                      </p>
+                    ) : (
+                      <table className="w-full text-sm tabular-nums">
+                        <tbody>
+                          {score.parts.map((x, i) => {
+                            const v = versus(
+                              x.value,
+                              lines[i],
+                              p.metrics[i]?.target,
+                              !!p.metrics[i]?.low,
+                            )
+                            return (
+                              <tr key={x.key} className="border-t border-border/40">
+                                <td className="py-1.5 pr-2 text-muted">{metricLabel(x.key)}</td>
+                                <td className="py-1.5 text-right">
+                                  {formatMetric(x.key, x.value)}
+                                </td>
+                                <td
+                                  className="w-12 py-1.5 pl-1 text-right text-xs"
+                                  title={
+                                    lines[i]
+                                      ? `Average ${formatMetric(x.key, lines[i]!.avg)} · elite ${formatMetric(x.key, lines[i]!.elite)}`
+                                      : undefined
+                                  }
+                                >
+                                  {v ? <VersusText {...v} /> : ''}
+                                </td>
+                                <td className="w-24 py-1.5 pl-2">
+                                  {x.pct !== null && (
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
+                                        <span
+                                          className={clsx(
+                                            'block h-full rounded-full',
+                                            scoreColor(x.pct),
+                                          )}
+                                          style={{ width: `${x.pct}%` }}
+                                        />
+                                      </span>
+                                      <span className="w-6 text-right text-xs text-muted">
+                                        {x.pct}
+                                      </span>
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
                     )}
-                  </h2>
-                  {!score ? (
-                    <p className="text-sm text-muted">
-                      Fewer than {minMinutes} minutes: not compared yet.
-                    </p>
-                  ) : (
-                    <table className="w-full text-sm tabular-nums">
-                      <tbody>
-                        {score.parts.map((x) => (
-                          <tr key={x.key} className="border-t border-border/40">
-                            <td className="py-1.5 pr-2 text-muted">{metricLabel(x.key)}</td>
-                            <td className="py-1.5 text-right">{formatMetric(x.key, x.value)}</td>
-                            <td className="w-24 py-1.5 pl-2">
-                              {x.pct !== null && (
-                                <span className="flex items-center gap-1.5">
-                                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
-                                    <span
-                                      className={clsx(
-                                        'block h-full rounded-full',
-                                        scoreColor(x.pct),
-                                      )}
-                                      style={{ width: `${x.pct}%` }}
-                                    />
-                                  </span>
-                                  <span className="w-6 text-right text-xs text-muted">{x.pct}</span>
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </section>
-              ))}
+                  </section>
+                )
+              })}
           </Masonry>
           {/* Row 2: the full stats, balanced so every column ends on the same line */}
           <Masonry
