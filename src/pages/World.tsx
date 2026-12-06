@@ -1122,6 +1122,7 @@ export function World() {
           />
           <MobileOptions id="world" count={role || profile || metric ? 1 : 0}>
             <Popover
+              title="Rank by"
               wide
               button={(open, toggle) => (
                 <BarButton active={open || !!(role || profile || metric)} onClick={toggle}>
@@ -1172,6 +1173,7 @@ export function World() {
               </div>
             </Popover>
             <Popover
+              title="Stats"
               button={(open, toggle) => (
                 <BarButton active={open} onClick={toggle}>
                   Stats{statsSeason !== null ? ` ${seasonText(statsSeason)}` : ''} ·{' '}
@@ -1212,6 +1214,7 @@ export function World() {
               </div>
             </Popover>
             <Popover
+              title="Benchmark lines"
               button={(open, toggle) => (
                 <BarButton active={open} onClick={toggle}>
                   Lines: {SOURCE_NAMES[config.benchmarks.source]}
@@ -1239,6 +1242,7 @@ export function World() {
               </div>
             </Popover>
             <Popover
+              title="View"
               button={(open, toggle) => (
                 <BarButton active={open} onClick={toggle}>
                   View
@@ -1259,6 +1263,7 @@ export function World() {
               </div>
             </Popover>
             <Popover
+              title="Columns"
               wide
               align="right"
               button={(open, toggle) => (
@@ -1339,7 +1344,7 @@ export function World() {
           </MobileOptions>
         </div>
 
-        <FilterChips filters={filterDefs} />
+        <FilterChips filters={filterDefs} count={`${results.length.toLocaleString()} players`} />
 
         {wantStats && statsSeason !== null && statsLoading && (
           <p className="text-xs text-muted">Opening the season stats…</p>

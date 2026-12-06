@@ -87,6 +87,7 @@ export function Staff() {
       {all.length > 0 && (
         <div className="mb-3">
           <FilterChips
+            count={`${list.length} staff`}
             filters={[
               {
                 id: 'team',

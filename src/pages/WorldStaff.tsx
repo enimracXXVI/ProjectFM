@@ -187,6 +187,7 @@ export function WorldStaff() {
               />
             </div>
             <FilterChips
+              count={`${filtered.length.toLocaleString()} staff`}
               filters={[
                 {
                   id: 'job',

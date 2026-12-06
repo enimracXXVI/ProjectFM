@@ -498,6 +498,7 @@ export function Squad() {
                 </div>
                 <div className={clsx(layout === 'table' ? 'block' : 'hidden md:block')}>
                   <Popover
+                    title="Columns"
                     button={(open, toggle) => (
                       <BarButton active={open} onClick={toggle}>
                         Columns: {VIEW_LABELS[view]}
@@ -583,7 +584,7 @@ export function Squad() {
                 )}
               </MobileOptions>
             </div>
-            <FilterChips filters={filterDefs} />
+            <FilterChips filters={filterDefs} count={`${players.length} players`} />
           </section>
 
           {/* Phones: cards */}
