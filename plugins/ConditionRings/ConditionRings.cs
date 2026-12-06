@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.18.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.19.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -803,9 +803,11 @@ namespace ProjectFM.ConditionRings
             if (e.childCount != 0 || e.parent == null) return false;
             var fcls = ClassStarting(e, "game-concepts-fatigue");
             if (fcls == null || HasClass(e, Skip)) return false;
-            // Only in table cells: elsewhere (the condition tooltip's Energy part) the same icon
-            // is not fed a number, and 1.5 printed "FM.UI.PersonReference" there
-            if (!InTableCell(e)) return false;
+            // Not in tooltips (the condition tooltip's Energy part is not fed a number: 1.5 printed
+            // "FM.UI.PersonReference" there). Elsewhere (news fitness cards...) only a whole number
+            // replaces the icon: anything else gives FM's icon back, below.
+            if (InTooltip(e)) return false;
+            bool inTable = InTableCell(e);
             var parent = e.parent;
             SIText text = null;
             for (int i = 0; i < parent.childCount; i++)
@@ -860,6 +862,11 @@ namespace ProjectFM.ConditionRings
             var raw = text.text;
             if (!string.IsNullOrEmpty(raw))
             {
+                if (!inTable && !cardLogged)
+                {
+                    cardLogged = true;
+                    Plugin.L.LogInfo($"rings: fatigue outside a table reads \"{raw}\"");
+                }
                 if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
                 {
                     // Not a number here: FM's icon back, and left alone from now on
@@ -966,6 +973,16 @@ namespace ProjectFM.ConditionRings
             }
         }
         private const string Skip = "pfm-skip";
+
+        private static bool cardLogged;
+
+        private static bool InTooltip(VisualElement e)
+        {
+            int d = 0;
+            for (var p = e.parent; p != null && d < 12; p = p.parent, d++)
+                if (HasClass(p, "sitooltip")) return true;
+            return false;
+        }
 
         private static bool InTableCell(VisualElement e)
         {
