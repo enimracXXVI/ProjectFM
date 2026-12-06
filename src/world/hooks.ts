@@ -11,6 +11,7 @@ import {
 } from './benchmarks'
 import type { StatProfile } from './profiles'
 import { useConfig } from '../lib/config'
+import { loadCaHistory } from './caHistory'
 import { mergeSameLeagues, withLevels } from './leagues'
 import type { WorldFile } from './world'
 import {
@@ -74,6 +75,16 @@ export function useSeasonStats(careerId: string, season: number | null) {
     queryKey: ['seasonStats', careerId, season],
     queryFn: () => (season === null ? null : loadSeasonStats(careerId, season)),
     enabled: season !== null,
+    staleTime: Infinity,
+    retry: 1,
+  })
+}
+
+/** Every player's CA per season (CA swings); empty until an import stores it. */
+export function useCaHistory(careerId: string) {
+  return useQuery({
+    queryKey: ['caHistory', careerId],
+    queryFn: () => loadCaHistory(careerId),
     staleTime: Infinity,
     retry: 1,
   })

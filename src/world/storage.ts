@@ -1,5 +1,6 @@
 import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
+import { CA_HISTORY_NAME } from './caHistory'
 import { deleteCachedWorld, getCachedWorld, setCachedWorld } from './cache'
 import type { SeasonStatsFile } from './stats'
 import type { WorldFile } from './world'
@@ -23,6 +24,9 @@ export async function uploadWorld(careerId: string, blob: Blob): Promise<void> {
     .upload(path, blob, { upsert: true, contentType: 'application/gzip', cacheControl: '0' })
   if (error) throw new Error(error.message)
 }
+
+/** A world file as uploaded (gzipped), opened. */
+export const readWorldBlob = (blob: Blob): Promise<WorldFile> => unpack(blob)
 
 function unpack(blob: Blob): Promise<WorldFile>
 function unpack(blob: Blob, kind: 'stats'): Promise<SeasonStatsFile>
@@ -95,6 +99,7 @@ export async function deleteWorld(careerId: string): Promise<void> {
       `${dir}/${STAFF_NAME}`,
       ...seasons.map((s) => `${dir}/${statsName(s)}`),
       `${dir}/${TOP_NAME}`,
+      `${dir}/${CA_HISTORY_NAME}`,
     ])
   if (error) throw new Error(error.message)
   await deleteCachedWorld(careerId)

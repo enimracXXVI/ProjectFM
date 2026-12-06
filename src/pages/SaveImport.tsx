@@ -1,3 +1,4 @@
+import { caOfRows, saveCaSeason } from '../world/caHistory'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -25,6 +26,7 @@ import {
   loadWorld,
   saveTopLeagues,
   uploadSeasonStats,
+  readWorldBlob,
   uploadWorld,
   uploadWorldStaff,
 } from '../world/storage'
@@ -116,6 +118,16 @@ export function SaveImport({
         await qc.invalidateQueries({ queryKey: ['seasonStats', target.id, season] })
       }
       mark('uploading season stats')
+      // Every player's CA for this season (CA swings): a bonus, never loses the import
+      if (season !== null)
+        try {
+          const w = await readWorldBlob(world)
+          await saveCaSeason(target.id, season, caOfRows(w.rows), data.gameDate ?? null)
+          await qc.invalidateQueries({ queryKey: ['caHistory', target.id] })
+        } catch {
+          // Next import stores it
+        }
+      mark('CA history')
       const past = await storeHistory(
         target,
         season,

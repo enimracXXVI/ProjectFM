@@ -5,7 +5,9 @@ import { PickList } from '../components/PickList'
 import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
 import { leagueName, levelOf, topLevel } from '../world/leagues'
-import { useBenchmarks, useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { useBenchmarks, useCaHistory, useSeasonStats, useStatsSeasons } from '../world/hooks'
+import { caBase, latestSeason } from '../world/caHistory'
+import { CaChange } from '../components/CaSwings'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { InfoTip } from '../components/ChartFrame'
 import { MobileOptions } from '../components/MobileOptions'
@@ -67,6 +69,8 @@ type SortCol =
   | 'role'
   | 'ca'
   | 'pa'
+  /** CA change since the end of an earlier season */
+  | 'cad'
   | 'value'
   | 'stat'
   | 'level'
@@ -111,6 +115,8 @@ export function World() {
   const [roleId, setRoleId] = useUrlState('roleId', '', TEXT)
   const [caMin, caMinField] = useUrlText('caMin')
   const [paMin, paMinField] = useUrlText('paMin')
+  // CA change since the end of last season: +10 gained at least 10, -10 lost at least 10
+  const [caMove, caMoveField] = useUrlText('caMove')
   const [hideMine, setHideMine] = useUrlState('hideMine', true, BOOL)
   // Season stats of every player (latest season stored): rank by a figure, minimum minutes
   const [statKey, setStatKey] = useUrlState('stat', '', TEXT)
@@ -171,6 +177,7 @@ export function World() {
     roleId,
     caMin,
     paMin,
+    caMove,
     hideMine,
     statKey,
     profileId,
@@ -188,6 +195,19 @@ export function World() {
     betterN,
   })
   const { data: seasons } = useStatsSeasons(career.id)
+  // CA at the end of last season (CA swings): none until two seasons are stored
+  const { data: caHistory } = useCaHistory(career.id)
+  const caThen = useMemo(
+    () => (config.showHidden ? caBase(caHistory, latestSeason(caHistory)) : null),
+    [caHistory, config.showHidden],
+  )
+  const caDiff = useCallback(
+    (r: WorldRow): number | null => {
+      const then = caThen?.ca.get(r[0])
+      return then != null && r[9] != null ? r[9] - then : null
+    },
+    [caThen],
+  )
   // Stats season: the newest stored unless one is picked (Filters > Stats and level)
   const [pickedSeason, setPickedSeason] = useUrlState<number | null>('statsSeason', null)
   const statsSeason =
@@ -390,6 +410,7 @@ export function World() {
     const amax = f.ageMax ? Number(f.ageMax) : null
     const cmin = config.showHidden && f.caMin ? Number(f.caMin) : null
     const pmin = config.showHidden && f.paMin ? Number(f.paMin) : null
+    const move = caThen && f.caMove && Number(f.caMove) ? Number(f.caMove) : null
     const wanted = new Set(f.positions.map(positionText))
     const wantedTraits = f.traits.map(Number)
     const newgenMin = config.fmCodes.newgenMinId || 2002000000
@@ -420,6 +441,10 @@ export function World() {
       if (amax !== null && (r[2] ?? 99) > amax) continue
       if (cmin !== null && (r[9] ?? 0) < cmin) continue
       if (pmin !== null && (r[10] ?? 0) < pmin) continue
+      if (move !== null) {
+        const d = caDiff(r)
+        if (d === null || (move > 0 ? d < move : d > move)) continue
+      }
       if (wantNations.size && !wantNations.has(r[3] ?? '') && !wantNations.has(r[4] ?? '')) continue
       if (f.regionId && regionOf(r[3]) !== f.regionId) continue
       if (q && !searchKey(r[1]).includes(q)) continue
@@ -498,7 +523,9 @@ export function World() {
                       ? o.row[9]
                       : col === 'pa'
                         ? o.row[10]
-                        : o.row[11]
+                        : col === 'cad'
+                          ? caDiff(o.row)
+                          : o.row[11]
     const compare = (a: (typeof out)[number], b: (typeof out)[number], { col, asc }: SortKey) => {
       if (col === 'name')
         return asc
@@ -522,6 +549,8 @@ export function World() {
   }, [
     data,
     filters,
+    caThen,
+    caDiff,
     role,
     config.roleWeights,
     config.showHidden,
@@ -980,26 +1009,60 @@ export function World() {
           {
             id: 'capa',
             label: 'CA / PA',
-            active: !!(caMin || paMin),
-            summary: [caMin && `CA ${caMin}+`, paMin && `PA ${paMin}+`].filter(Boolean).join(' · '),
-            clear: () => (caMinField.onSearch(''), paMinField.onSearch('')),
+            active: !!(caMin || paMin || (caThen && caMove)),
+            summary: [
+              caMin && `CA ${caMin}+`,
+              paMin && `PA ${paMin}+`,
+              caThen &&
+                caMove &&
+                `CA ${Number(caMove) > 0 ? '+' : ''}${Number(caMove)} since ${seasonText(caThen.season)}`,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            clear: () => (
+              caMinField.onSearch(''),
+              paMinField.onSearch(''),
+              caMoveField.onSearch('')
+            ),
             editor: (
-              <span className="flex items-center gap-2 text-sm text-muted">
-                <SearchInput
-                  inputMode="numeric"
-                  maxLength={3}
-                  placeholder="CA"
-                  {...caMinField}
-                  className={numBox}
-                />
-                <SearchInput
-                  inputMode="numeric"
-                  maxLength={3}
-                  placeholder="PA"
-                  {...paMinField}
-                  className={numBox}
-                />
-                <span className="text-xs">at least</span>
+              <span className="grid gap-3">
+                <span className="flex items-center gap-2 text-sm text-muted">
+                  <SearchInput
+                    inputMode="numeric"
+                    maxLength={3}
+                    placeholder="CA"
+                    {...caMinField}
+                    className={numBox}
+                  />
+                  <SearchInput
+                    inputMode="numeric"
+                    maxLength={3}
+                    placeholder="PA"
+                    {...paMinField}
+                    className={numBox}
+                  />
+                  <span className="text-xs">at least</span>
+                </span>
+                {caThen ? (
+                  <span className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                    <SearchInput
+                      inputMode="numeric"
+                      maxLength={4}
+                      placeholder="±"
+                      {...caMoveField}
+                      className={numBox}
+                    />
+                    <span className="text-xs">
+                      CA change since the end of {seasonText(caThen.season)}: 10 gained at least 10,
+                      −10 lost at least 10
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">
+                    CA change since last season: from your first import of next season (each import
+                    keeps every player&apos;s CA for its season).
+                  </span>
+                )}
               </span>
             ),
           },
@@ -1408,6 +1471,14 @@ export function World() {
                 ...(config.showHidden && row[9]
                   ? [{ label: 'CA/PA', value: `${row[9]}/${row[10]}` }]
                   : []),
+                ...(caThen && caDiff(row) !== null
+                  ? [
+                      {
+                        label: `CA since ${seasonText(caThen.season)}`,
+                        value: <CaChange diff={caDiff(row)!} />,
+                      },
+                    ]
+                  : []),
                 ...shownCols.slice(0, 10).map((c) => {
                   const v = extraValue(row, c)
                   const isStat = c.startsWith('s:')
@@ -1490,6 +1561,13 @@ export function World() {
                   label={'CA'}
                   icon={sortIcon('ca')}
                   onClick={(shift) => toggleSort('ca', shift)}
+                />
+              )}
+              {caThen && (
+                <SortTh
+                  label={'CA ±'}
+                  icon={sortIcon('cad')}
+                  onClick={(shift) => toggleSort('cad', shift)}
                 />
               )}
               {config.showHidden && (
@@ -1600,6 +1678,11 @@ export function World() {
                   {leagueCell(row, level)}
                 </td>
                 {config.showHidden && <td className="px-3 py-2">{row[9] ?? '–'}</td>}
+                {caThen && (
+                  <td className="px-3 py-2">
+                    {caDiff(row) === null ? '–' : <CaChange diff={caDiff(row)!} />}
+                  </td>
+                )}
                 {config.showHidden && <td className="px-3 py-2">{row[10] ?? '–'}</td>}
                 <td className="px-3 py-2 whitespace-nowrap">{eur(row[11])}</td>
                 {shownCols.map((c) => {
