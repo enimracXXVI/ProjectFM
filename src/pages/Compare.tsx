@@ -799,10 +799,14 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
   const reg = useMemo(() => {
     if (!file) return null
     const leagueNow = new Map(pool.map((p) => [p.id, p.league]))
-    return regulars(statsIndex(file, kind), config.pizza.regularPct, file, (id) =>
-      leagueNow.get(id),
+    return regulars(
+      statsIndex(file, kind),
+      config.pizza.regularPct,
+      file,
+      (id) => leagueNow.get(id),
+      bench.within,
     )
-  }, [file, kind, pool, config.pizza.regularPct])
+  }, [file, kind, pool, config.pizza.regularPct, bench.within])
   const result = useMemo(() => {
     if (!file || !profile || !reg) return null
     return pizzaParts(

@@ -291,7 +291,13 @@ export function World() {
     [config.statProfiles],
   )
   // The profile's benchmark lines (average and elite) and targets
-  const { line: benchLine, source: benchSource } = useBenchmarks(career.id)
+  const {
+    line: benchLine,
+    source: benchSource,
+    within,
+    levelLeagues,
+    myLeague,
+  } = useBenchmarks(career.id)
   const { save: saveBench } = useSaveConfig('benchmarks')
   const targetChecks = useMemo(() => {
     if (!profile) return []
@@ -304,8 +310,8 @@ export function World() {
   const reg = useMemo(() => {
     if (!stats || !data) return null
     const leagueNow = new Map(data.file.rows.map((r) => [r[0], r[28] ?? null]))
-    return regulars(stats, config.pizza.regularPct, statsFile, (id) => leagueNow.get(id))
-  }, [stats, data, statsFile, config.pizza.regularPct])
+    return regulars(stats, config.pizza.regularPct, statsFile, (id) => leagueNow.get(id), within)
+  }, [stats, data, statsFile, config.pizza.regularPct, within])
   // Percentile scores against the regulars who play the profile's positions
   const profileScoreMap = useMemo(() => {
     if (!profile || !stats || !data || !reg) return null
@@ -717,7 +723,65 @@ export function World() {
   // Filters: each with its chip summary, how to clear it, and its editor
   const numBox =
     'min-h-10 w-20 rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm'
+  const benchSet = config.benchmarks
+  const levelNames = levelLeagues.map((id) =>
+    leagueName(id, data.file.leagues?.[String(id)], config.competitions),
+  )
+  const compareDef: FilterDef = {
+    id: 'compare',
+    label: 'Compare with',
+    active: benchSet.scope === 'level',
+    summary: `Your league's level${myLeague !== null && levelNames[0] ? ` (${levelNames[0]})` : ''}`,
+    clear: () => saveBench.mutate({ ...benchSet, scope: 'top' }),
+    editor: (
+      <div className="grid gap-3 text-sm">
+        <span className="flex flex-wrap items-center gap-2">
+          <Segmented
+            label="Compare performances with"
+            value={benchSet.scope}
+            onChange={(scope) => saveBench.mutate({ ...benchSet, scope })}
+            options={[
+              ['top', 'Top leagues'],
+              ['level', "Your league's level"],
+            ]}
+          />
+          <InfoTip
+            label="About comparing"
+            text={`Who sets the scale for percentiles, profile scores and pizzas, and where the average and elite lines come from, for the whole app. Top leagues: the ${benchSet.topLeagues} strongest leagues (lines from ${SOURCE_NAMES.pdf} or worked out from your save). Your league's level: the ${benchSet.topLeagues} leagues closest in level to yours, lines worked out from your save, for lower-league saves (the number of leagues is in Settings › Benchmarks).`}
+          />
+        </span>
+        {benchSet.scope === 'top' ? (
+          <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            Lines from
+            <Segmented
+              label="Benchmark lines from"
+              value={benchSet.source}
+              onChange={(source) => saveBench.mutate({ ...benchSet, source })}
+              options={[
+                ['pdf', SOURCE_NAMES.pdf],
+                ['world', SOURCE_NAMES.world],
+              ]}
+            />
+          </span>
+        ) : levelNames.length ? (
+          <p className="text-xs text-muted">
+            {levelNames[0]} and the {levelNames.length - 1} leagues closest to it in level:{' '}
+            {levelNames.slice(1).join(', ')}.
+          </p>
+        ) : (
+          <p className="text-xs text-amber-300">
+            Your club&apos;s league has no level in this save: comparing with everyone.
+          </p>
+        )}
+        {saveBench.isPending && <span className="text-xs text-muted">Saving…</span>}
+        {saveBench.error && (
+          <span className="text-xs text-red-400">Not saved: {saveBench.error.message}</span>
+        )}
+      </div>
+    ),
+  }
   const filterDefs: FilterDef[] = [
+    compareDef,
     {
       id: 'pos',
       label: 'Position',
@@ -1274,34 +1338,6 @@ export function World() {
                     ))}
                   </select>
                 </label>
-              </div>
-            </Popover>
-            <Popover
-              title="Benchmark lines"
-              button={(open, toggle) => (
-                <BarButton active={open} onClick={toggle}>
-                  Lines: {SOURCE_NAMES[config.benchmarks.source]}
-                </BarButton>
-              )}
-            >
-              <div className="grid gap-1 text-xs text-muted">
-                <span className="flex items-center gap-1">
-                  <Segmented
-                    label="Benchmark lines from"
-                    value={config.benchmarks.source}
-                    onChange={(source) => saveBench.mutate({ ...config.benchmarks, source })}
-                    options={[
-                      ['pdf', SOURCE_NAMES.pdf],
-                      ['world', SOURCE_NAMES.world],
-                    ]}
-                  />
-                  <InfoTip
-                    label="About the lines"
-                    text={`Average and elite lines for the pizzas, targets and vs-line columns, for the whole app. ${SOURCE_NAMES.pdf}: MustermannFM's guide. ${SOURCE_NAMES.world}: worked out from your save (Settings › Benchmarks).`}
-                  />
-                </span>
-                {saveBench.isPending && 'Saving…'}
-                {saveBench.error && `Not saved: ${saveBench.error.message}`}
               </div>
             </Popover>
             <Popover

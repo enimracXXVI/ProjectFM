@@ -65,14 +65,19 @@ export function SeasonStatsPanel({
   const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
   const { data: file, isPending, error } = useSeasonStats(career.id, season)
   const s = useMemo(() => (file ? statsIndex(file, kind).get(uid) : undefined), [file, kind, uid])
+  const { line, within } = useBenchmarks(career.id)
   // Who is a regular this season (his league's progress): the scale every comparison uses
   const reg = useMemo(() => {
     if (!file) return null
     const leagueNow = new Map((pool ?? []).map((p) => [p.id, p.league ?? null]))
-    return regulars(statsIndex(file, kind), config.pizza.regularPct, file, (id) =>
-      leagueNow.get(id),
+    return regulars(
+      statsIndex(file, kind),
+      config.pizza.regularPct,
+      file,
+      (id) => leagueNow.get(id),
+      within,
     )
-  }, [file, kind, pool, config.pizza.regularPct])
+  }, [file, kind, pool, config.pizza.regularPct, within])
   // His stat profiles (roles and positions he plays): percentiles against that pool
   const profiles = useMemo(() => {
     if (!file || !pool || !s || !reg) return []
@@ -89,7 +94,6 @@ export function SeasonStatsPanel({
     config.statProfiles[0] ??
     null
   const bench = useProfileBench(career.id, pizzaProfile)
-  const { line } = useBenchmarks(career.id)
   const pizza = useMemo(() => {
     if (!file || !pool || !s || !pizzaProfile || !reg) return null
     const { parts, poolSize, marks } = pizzaParts(

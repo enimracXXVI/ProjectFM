@@ -3,6 +3,8 @@ import { useCallback, useMemo } from 'react'
 import {
   SOURCE_NAMES,
   lineFor,
+  myLeagueId,
+  nearLevelIds,
   profileLines,
   worldBenchmarks,
   type Line,
@@ -116,6 +118,14 @@ export interface Benchmarks {
   /** The world source as worked out (null while loading or with the PDF source). */
   world: WorldBenchmarks | null
   loading: boolean
+  /**
+   * Compared with your league's level: the leagues whose regulars set the scale (and the
+   * lines). Null when comparing with the top leagues.
+   */
+  within: ReadonlySet<number> | null
+  /** Your league and the leagues compared with, by id (shown in the filter). */
+  levelLeagues: number[]
+  myLeague: number | null
 }
 
 /**
@@ -123,9 +133,25 @@ export interface Benchmarks {
  * (from this device when current) and pooled.
  */
 export function useBenchmarks(careerId: string): Benchmarks {
-  const { benchmarks, pizza } = useConfig()
+  const { benchmarks: stored, pizza } = useConfig()
+  const atLevel = stored.scope === 'level'
+  // Your league's level is always measured with lines from the save
+  const benchmarks = useMemo(
+    () => (atLevel ? { ...stored, source: 'world' as const } : stored),
+    [stored, atLevel],
+  )
   const isWorld = benchmarks.source === 'world'
   const world = useWorld(careerId)
+  const file = world.data?.file
+  const myLeague = useMemo(() => (file ? myLeagueId(file.rows, file.meta.myClub) : null), [file])
+  const levelLeagues = useMemo(
+    () => (atLevel && file ? nearLevelIds(file.leagues, myLeague, benchmarks.topLeagues) : []),
+    [atLevel, file, myLeague, benchmarks.topLeagues],
+  )
+  const within = useMemo(
+    () => (atLevel && levelLeagues.length ? new Set(levelLeagues) : null),
+    [atLevel, levelLeagues],
+  )
   const seasons = useStatsSeasons(careerId)
   const top = useTopLeagues(careerId)
   const files = useQueries({
@@ -144,7 +170,9 @@ export function useBenchmarks(careerId: string): Benchmarks {
     return worldBenchmarks(
       seasons.data.flatMap((season, i) => {
         const file = fileData[i]
-        return file ? [{ season, file, top: top.data[String(season)] }] : []
+        return file
+          ? [{ season, file, top: atLevel ? levelLeagues : top.data[String(season)] }]
+          : []
       }),
       world.data.file.rows,
       benchmarks,
@@ -152,7 +180,18 @@ export function useBenchmarks(careerId: string): Benchmarks {
     )
     // fileData changes identity each render; `key` tracks the files themselves
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isWorld, ready, world.data, seasons.data, top.data, benchmarks, pizza.regularPct, key])
+  }, [
+    isWorld,
+    ready,
+    world.data,
+    seasons.data,
+    top.data,
+    benchmarks,
+    pizza.regularPct,
+    key,
+    atLevel,
+    levelLeagues,
+  ])
   const line = useCallback(
     (group: string | null | undefined, k: string, low: boolean) =>
       lineFor(benchmarks, computed, group, k, low),
@@ -163,6 +202,9 @@ export function useBenchmarks(careerId: string): Benchmarks {
     source: benchmarks.source,
     world: computed,
     loading: isWorld && !computed,
+    within,
+    levelLeagues,
+    myLeague,
   }
 }
 
@@ -170,15 +212,21 @@ export function useBenchmarks(careerId: string): Benchmarks {
 export function useProfileBench(
   careerId: string,
   profile: StatProfile | null,
-): { lines: (Line | null)[]; targets: (Target | undefined)[]; source: string } {
+): {
+  lines: (Line | null)[]
+  targets: (Target | undefined)[]
+  source: string
+  within: ReadonlySet<number> | null
+} {
   const { benchmarks } = useConfig()
-  const { line, source } = useBenchmarks(careerId)
+  const { line, source, within } = useBenchmarks(careerId)
   return useMemo(
     () => ({
       lines: profile ? profileLines(profile, benchmarks.groups, line) : [],
       targets: profile ? profile.metrics.map((m) => m.target) : [],
-      source: SOURCE_NAMES[source],
+      source: within ? `${SOURCE_NAMES[source]} · your league's level` : SOURCE_NAMES[source],
+      within,
     }),
-    [profile, benchmarks.groups, line, source],
+    [profile, benchmarks.groups, line, source, within],
   )
 }

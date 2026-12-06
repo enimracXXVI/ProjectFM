@@ -83,6 +83,12 @@ export function BenchmarksSettings() {
               ? 'MustermannFM’s “What good looks like in FM27” (1 December 2026): fixed numbers from players with 1,000+ minutes in top-reputation leagues. Edit them below if a new version comes out.'
               : 'Worked out from your save: every stored season, the regulars of that season’s top leagues, by position group. More seasons make them steadier.'}
           </p>
+          {form.scope === 'level' && (
+            <p className="text-amber-300">
+              World › Compare with is set to your league&apos;s level: the lines are worked out from
+              your save, from the leagues closest to yours.
+            </p>
+          )}
         </div>
       </SettingsSection>
 
@@ -97,7 +103,10 @@ export function BenchmarksSettings() {
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
-            <span className="text-muted">Top leagues (strongest by level)</span>
+            <span className="text-muted">
+              How many leagues: the strongest, or with World › Compare with › Your league&apos;s
+              level, the closest to yours
+            </span>
             <TextInput
               key={`t${version}`}
               inputMode="numeric"

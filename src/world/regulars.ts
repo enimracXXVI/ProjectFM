@@ -30,7 +30,7 @@ export interface Regulars {
   pct: number
   /** Minutes he needs to be a regular. */
   need(uid: number): number
-  /** A regular: he sets the scale for the others. */
+  /** A regular: he sets the scale for the others (in the leagues compared with, when set). */
   isRegular(uid: number): boolean
   /** Minutes for his figures to count in full: the regular minutes, and the same share of a full season. */
   full(uid: number): number
@@ -51,6 +51,8 @@ export function regulars(
   pct: number,
   file?: SeasonStatsFile | null,
   fallbackLeague?: (uid: number) => number | null | undefined,
+  /** Only players of these leagues set the scale (compared with your league's level); all when null. */
+  within?: ReadonlySet<number> | null,
 ): Regulars {
   const leagueOf = (uid: number): number | null =>
     file?.league?.[String(uid)] ?? fallbackLeague?.(uid) ?? null
@@ -69,7 +71,12 @@ export function regulars(
     full,
     pct,
     need,
-    isRegular: (uid) => minutes(uid) >= need(uid),
+    isRegular: (uid) => {
+      if (minutes(uid) < need(uid)) return false
+      if (!within) return true
+      const l = leagueOf(uid)
+      return l !== null && within.has(l)
+    },
     scored: (uid) => minutes(uid) >= FLOOR_MINUTES,
     trust: (uid) => Math.min(1, minutes(uid) / full(uid)),
     leagueOf,

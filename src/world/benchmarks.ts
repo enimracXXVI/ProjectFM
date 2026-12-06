@@ -21,6 +21,11 @@ export interface BenchmarkGroup {
 
 export interface BenchmarkSettings {
   source: 'pdf' | 'world'
+  /**
+   * Who performances are compared with: the top leagues, or the leagues closest in level to
+   * yours (lower-league saves). "level" always uses lines worked out from the save.
+   */
+  scope: 'top' | 'level'
   /** World: how many leagues (by level) count as the top leagues of a season. */
   topLeagues: number
   /** World: position rating (1–20) that puts a player in a group. */
@@ -43,6 +48,7 @@ export const DEFAULT_BENCHMARK_GROUPS: BenchmarkGroup[] = [
 
 export const DEFAULT_BENCHMARKS: BenchmarkSettings = {
   source: 'pdf',
+  scope: 'top',
   topLeagues: 8,
   rating: 20,
   groups: DEFAULT_BENCHMARK_GROUPS,
@@ -271,6 +277,40 @@ export function topLeagueIds(
     .sort(([, a], [, b]) => b.level! - a.level!)
     .slice(0, Math.max(0, count))
     .map(([id]) => Number(id))
+}
+
+/**
+ * The `count` leagues closest in level to `mine` (yours first, then the nearest, stronger
+ * first on a tie). Empty when your league has no level.
+ */
+export function nearLevelIds(
+  leagues: Record<string, { level?: number | null; notInSave?: boolean }> | undefined,
+  mine: number | null,
+  count: number,
+): number[] {
+  const own = mine === null ? undefined : leagues?.[String(mine)]
+  if (!own || own.level == null) return []
+  const at = own.level
+  return Object.entries(leagues ?? {})
+    .filter(([, l]) => !l.notInSave && l.level != null)
+    .sort(
+      ([a, x], [b, y]) =>
+        Number(b === String(mine)) - Number(a === String(mine)) ||
+        Math.abs(x.level! - at) - Math.abs(y.level! - at) ||
+        y.level! - x.level!,
+    )
+    .slice(0, Math.max(1, count))
+    .map(([id]) => Number(id))
+}
+
+/** Your club's league now (FM database id): from a player of your club in the world file. */
+export function myLeagueId(rows: WorldRow[], myClub: string | null | undefined): number | null {
+  if (!myClub) return null
+  const counts = new Map<number, number>()
+  for (const r of rows)
+    if (r[5] === myClub && r[28] != null && (r[31] ?? 0) === 0)
+      counts.set(r[28], (counts.get(r[28]) ?? 0) + 1)
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
 /** Each figure's line for a profile, in its order (null where the source has none). */

@@ -58,3 +58,17 @@ describe('profile scores with few minutes', () => {
     expect(out.get(6)!.score).toBeLessThan(out.get(1)!.score)
   })
 })
+
+describe('regulars within leagues', () => {
+  it('only players of the leagues compared with set the scale', () => {
+    const stats = new Map([
+      [1, { minutes: 3000 }],
+      [2, { minutes: 3000 }],
+    ]) as never
+    const file = { league: { '1': 10, '2': 20 } } as never
+    const r = regulars(stats, 50, file, undefined, new Set([20]))
+    expect(r.isRegular(1)).toBe(false)
+    expect(r.isRegular(2)).toBe(true)
+    expect(r.scored(1)).toBe(true)
+  })
+})
