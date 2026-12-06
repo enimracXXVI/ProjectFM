@@ -13,6 +13,9 @@ export interface CaHistory {
   seasons: Record<string, Record<string, number>>
   /** Season → in-game date of the import its CA comes from */
   at: Record<string, string | null>
+  /** Season → CA at its first import (kept, for "since the start of the season") */
+  first?: Record<string, Record<string, number>>
+  firstAt?: Record<string, string | null>
 }
 
 const BUCKET = 'world-data'
@@ -25,7 +28,7 @@ async function path(careerId: string): Promise<string> {
   return `${user.id}/${careerId}/${CA_HISTORY_NAME}`
 }
 
-const empty = (): CaHistory => ({ version: 1, seasons: {}, at: {} })
+const empty = (): CaHistory => ({ version: 1, seasons: {}, at: {}, first: {}, firstAt: {} })
 
 /** The career's CA history (empty when none stored yet). */
 export async function loadCaHistory(careerId: string): Promise<CaHistory> {
@@ -38,7 +41,13 @@ export async function loadCaHistory(careerId: string): Promise<CaHistory> {
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
   const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
   const parsed = JSON.parse(text) as Partial<CaHistory>
-  return { version: 1, seasons: parsed.seasons ?? {}, at: parsed.at ?? {} }
+  return {
+    version: 1,
+    seasons: parsed.seasons ?? {},
+    at: parsed.at ?? {},
+    first: parsed.first ?? {},
+    firstAt: parsed.firstAt ?? {},
+  }
 }
 
 /** Stores this season's CA (replacing the season's earlier copy). */
@@ -49,8 +58,16 @@ export async function saveCaSeason(
   gameDate: string | null,
 ): Promise<void> {
   const history = await loadCaHistory(careerId)
-  history.seasons[String(season)] = ca
-  history.at[String(season)] = gameDate
+  const key = String(season)
+  // The season's first import stays as its start (an older file without it: from now)
+  history.first ??= {}
+  history.firstAt ??= {}
+  if (!history.first[key]) {
+    history.first[key] = history.seasons[key] ?? ca
+    history.firstAt[key] = history.seasons[key] ? (history.at[key] ?? null) : gameDate
+  }
+  history.seasons[key] = ca
+  history.at[key] = gameDate
   const json = new Blob([JSON.stringify(history)])
   const blob = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob()
   const { error } = await supabase.storage.from(BUCKET).upload(await path(careerId), blob, {
@@ -71,33 +88,60 @@ export function caOfRows(rows: readonly (readonly unknown[])[]): Record<string, 
 export interface CaBase {
   /** The season compared with (start year). */
   season: number
+  /** True: the start of `season` (its first import); false: its end (its last import). */
+  start: boolean
   /** In-game date its CA is from. */
   at: string | null
   ca: Map<number, number>
 }
 
-/** Seasons that can be compared with `now` (before it), newest first. */
-export function earlierSeasons(history: CaHistory | undefined, now: number | null): number[] {
-  if (!history || now === null) return []
-  return Object.keys(history.seasons)
-    .map(Number)
-    .filter((s) => s < now)
-    .sort((a, b) => b - a)
+/** What CA can be compared with: the start of this season, then the end of earlier ones. */
+export interface CaChoice {
+  value: string
+  season: number
+  start: boolean
 }
 
-/** The CA of a season before `now`: `pick` when stored, else the latest one before. */
+/** The choices, newest first: "start" (this season's first import), then "2026", "2025"... */
+export function caChoices(history: CaHistory | undefined, now: number | null): CaChoice[] {
+  if (!history || now === null) return []
+  const out: CaChoice[] = []
+  if (history.first?.[String(now)]) out.push({ value: 'start', season: now, start: true })
+  for (const s of Object.keys(history.seasons)
+    .map(Number)
+    .filter((y) => y < now)
+    .sort((a, b) => b - a))
+    out.push({ value: String(s), season: s, start: false })
+  return out
+}
+
+/**
+ * The CA compared with: `pick` when it is a choice, else the end of last season when stored,
+ * else the start of this one.
+ */
 export function caBase(
   history: CaHistory | undefined,
   now: number | null,
-  pick?: number | null,
+  pick?: string | null,
 ): CaBase | null {
-  const seasons = earlierSeasons(history, now)
-  if (!history || !seasons.length) return null
-  const season = pick != null && seasons.includes(pick) ? pick : seasons[0]
+  const choices = caChoices(history, now)
+  if (!history || !choices.length) return null
+  const c = choices.find((x) => x.value === pick) ?? choices.find((x) => !x.start) ?? choices[0]
+  const key = String(c.season)
+  const src = c.start ? history.first?.[key] : history.seasons[key]
   const ca = new Map<number, number>()
-  for (const [id, v] of Object.entries(history.seasons[String(season)] ?? {})) ca.set(Number(id), v)
-  return { season, at: history.at[String(season)] ?? null, ca }
+  for (const [id, v] of Object.entries(src ?? {})) ca.set(Number(id), v)
+  return {
+    season: c.season,
+    start: c.start,
+    at: (c.start ? history.firstAt?.[key] : history.at[key]) ?? null,
+    ca,
+  }
 }
+
+/** "the start of 2027/28" / "the end of 2026/27" */
+export const caBaseText = (b: { season: number; start: boolean }, text: (y: number) => string) =>
+  `the ${b.start ? 'start' : 'end'} of ${text(b.season)}`
 
 /** The latest season stored (the season of the newest import). */
 export function latestSeason(history: CaHistory | undefined): number | null {

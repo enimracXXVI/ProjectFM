@@ -1,25 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { caBase, caOfRows, earlierSeasons, latestSeason, type CaHistory } from './caHistory'
+import { caBase, caChoices, caOfRows, latestSeason, type CaHistory } from './caHistory'
 
 const history: CaHistory = {
   version: 1,
   seasons: { '2025': { '1': 120 }, '2026': { '1': 130, '2': 90 }, '2027': { '1': 141 } },
   at: { '2025': '2026-06-30', '2026': '2027-06-30', '2027': '2027-09-04' },
+  first: { '2027': { '1': 133 } },
+  firstAt: { '2027': '2027-07-01' },
 }
 
 describe('CA history', () => {
-  it('compares with the season before by default', () => {
+  it('offers the start of this season, then the end of earlier ones', () => {
     expect(latestSeason(history)).toBe(2027)
-    expect(earlierSeasons(history, 2027)).toEqual([2026, 2025])
-    const base = caBase(history, 2027)!
-    expect(base.season).toBe(2026)
-    expect(base.ca.get(1)).toBe(130)
-    expect(base.at).toBe('2027-06-30')
+    expect(caChoices(history, 2027).map((c) => c.value)).toEqual(['start', '2026', '2025'])
   })
-  it('takes an older season when picked, nothing when there is none before', () => {
-    expect(caBase(history, 2027, 2025)!.ca.get(1)).toBe(120)
-    expect(caBase(history, 2027, 2030)!.season).toBe(2026)
-    expect(caBase(history, 2025)).toBeNull()
+  it('compares with the end of last season by default', () => {
+    const base = caBase(history, 2027)!
+    expect(base).toMatchObject({ season: 2026, start: false, at: '2027-06-30' })
+    expect(base.ca.get(1)).toBe(130)
+  })
+  it('takes the start of this season or an older season when picked', () => {
+    expect(caBase(history, 2027, 'start')).toMatchObject({ season: 2027, start: true })
+    expect(caBase(history, 2027, 'start')!.ca.get(1)).toBe(133)
+    expect(caBase(history, 2027, '2025')!.ca.get(1)).toBe(120)
+    expect(caBase(history, 2027, '2030')!.season).toBe(2026)
+  })
+  it('with one season stored: its start', () => {
+    const one: CaHistory = {
+      version: 1,
+      seasons: { '2027': { '1': 141 } },
+      at: { '2027': '2027-09-04' },
+      first: { '2027': { '1': 133 } },
+      firstAt: { '2027': '2027-07-01' },
+    }
+    expect(caBase(one, 2027)).toMatchObject({ season: 2027, start: true })
+    expect(caBase({ ...one, first: {} }, 2027)).toBeNull()
   })
   it('reads CA from world rows, skipping unknown', () => {
     expect(
@@ -27,8 +42,6 @@ describe('CA history', () => {
         [5, 'A', 20, 0, 0, 0, 0, 0, 0, 133],
         [6, 'B', 20, 0, 0, 0, 0, 0, 0, null],
       ]),
-    ).toEqual({
-      '5': 133,
-    })
+    ).toEqual({ '5': 133 })
   })
 })

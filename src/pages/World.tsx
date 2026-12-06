@@ -6,7 +6,7 @@ import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
 import { leagueName, levelOf, topLevel } from '../world/leagues'
 import { useBenchmarks, useCaHistory, useSeasonStats, useStatsSeasons } from '../world/hooks'
-import { caBase, latestSeason } from '../world/caHistory'
+import { caBase, caBaseText, caChoices, latestSeason } from '../world/caHistory'
 import { CaChange } from '../components/CaSwings'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { InfoTip } from '../components/ChartFrame'
@@ -195,12 +195,15 @@ export function World() {
     betterN,
   })
   const { data: seasons } = useStatsSeasons(career.id)
-  // CA at the end of last season (CA swings): none until two seasons are stored
+  // CA swings: against the end of last season, or the start of this one (picked in CA / PA)
   const { data: caHistory } = useCaHistory(career.id)
+  const [caSince, setCaSince] = useUrlState('caSince', '', TEXT)
+  const caOptions = useMemo(() => caChoices(caHistory, latestSeason(caHistory)), [caHistory])
   const caThen = useMemo(
-    () => (config.showHidden ? caBase(caHistory, latestSeason(caHistory)) : null),
-    [caHistory, config.showHidden],
+    () => (config.showHidden ? caBase(caHistory, latestSeason(caHistory), caSince) : null),
+    [caHistory, config.showHidden, caSince],
   )
+  const caSinceText = caThen ? caBaseText(caThen, seasonText) : ''
   const caDiff = useCallback(
     (r: WorldRow): number | null => {
       const then = caThen?.ca.get(r[0])
@@ -1079,7 +1082,7 @@ export function World() {
               paMin && `PA ${paMin}+`,
               caThen &&
                 caMove &&
-                `CA ${Number(caMove) > 0 ? '+' : ''}${Number(caMove)} since ${seasonText(caThen.season)}`,
+                `CA ${Number(caMove) > 0 ? '+' : ''}${Number(caMove)} since ${caSinceText}`,
             ]
               .filter(Boolean)
               .join(' · '),
@@ -1116,15 +1119,31 @@ export function World() {
                       {...caMoveField}
                       className={numBox}
                     />
-                    <span className="text-xs">
-                      CA change since the end of {seasonText(caThen.season)}: 10 gained at least 10,
-                      −10 lost at least 10
+                    <span className="text-xs">CA change since</span>
+                    {caOptions.length > 1 ? (
+                      <select
+                        aria-label="CA change since"
+                        value={caThen.start ? 'start' : String(caThen.season)}
+                        onChange={(e) => setCaSince(e.target.value)}
+                        className="min-h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-text"
+                      >
+                        {caOptions.map((c) => (
+                          <option key={c.value} value={c.value}>
+                            {caBaseText(c, seasonText)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="text-xs">{caSinceText}</span>
+                    )}
+                    <span className="w-full text-xs">
+                      10: gained at least 10 · −10: lost at least 10
                     </span>
                   </span>
                 ) : (
                   <span className="text-xs text-muted">
-                    CA change since last season: from your first import of next season (each import
-                    keeps every player&apos;s CA for its season).
+                    CA change: from your next save import on (each import keeps every player&apos;s
+                    CA).
                   </span>
                 )}
               </span>
@@ -1510,7 +1529,7 @@ export function World() {
                 ...(caThen && caDiff(row) !== null
                   ? [
                       {
-                        label: `CA since ${seasonText(caThen.season)}`,
+                        label: `CA since ${caThen.start ? 'start' : 'end'} ${seasonText(caThen.season)}`,
                         value: <CaChange diff={caDiff(row)!} />,
                       },
                     ]
