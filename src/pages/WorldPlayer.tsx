@@ -9,6 +9,7 @@ import {
   ProfileTabs,
   type ProfileData,
 } from '../components/profile/Profile'
+import { FindSimilar } from '../components/profile/FindSimilar'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { ClubCrest, Flag } from '../components/Pictures'
 import { InfoCard } from '../components/profile/InfoCard'
@@ -164,14 +165,17 @@ export function WorldPlayer() {
         }
         action={
           // Compare: your squad's copy when he is yours, else the world player
-          <button
-            type="button"
-            onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
-          >
-            <Scale className="size-4" aria-hidden />{' '}
-            <span className="hidden sm:inline">Compare</span>
-          </button>
+          <span className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
+            >
+              <Scale className="size-4" aria-hidden />{' '}
+              <span className="hidden sm:inline">Compare</span>
+            </button>
+            <FindSimilar uid={p.id} data={profile} />
+          </span>
         }
       />
 

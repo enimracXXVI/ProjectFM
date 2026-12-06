@@ -17,6 +17,7 @@ import { StatusChip } from '../components/StatusChip'
 import { TeamSelect } from '../components/TeamSelect'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Flag } from '../components/Pictures'
+import { FindSimilar } from '../components/profile/FindSimilar'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { InfoCard, type InfoRow } from '../components/profile/InfoCard'
 import { isoDate } from '../lib/format'
@@ -145,14 +146,17 @@ export function PlayerDetail() {
         nation={p.nation}
         extra={!p.in_squad && <span>Left the club</span>}
         action={
-          <button
-            type="button"
-            onClick={() => navigate(compareUrlWith(p.id))}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
-          >
-            <Scale className="size-4" aria-hidden />{' '}
-            <span className="hidden sm:inline">Compare</span>
-          </button>
+          <span className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => navigate(compareUrlWith(p.id))}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
+            >
+              <Scale className="size-4" aria-hidden />{' '}
+              <span className="hidden sm:inline">Compare</span>
+            </button>
+            <FindSimilar uid={p.fm_uid} data={data} />
+          </span>
         }
       />
 

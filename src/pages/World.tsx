@@ -56,6 +56,7 @@ import { attrColor, scoreTextColor } from '../lib/attributes'
 import { parsePositions, roleScore, scoreColor } from '../lib/roleFit'
 import { useWorld } from '../world/hooks'
 import { EUR_PER_GBP, eur } from '../lib/money'
+import { attributeSimilarity, performanceSimilarity } from '../world/similar'
 import { regionLookup, rowToPlayer, searchKey, type WorldRow } from '../world/world'
 import { byLastNameParts, type NameParts } from '../lib/names'
 
@@ -75,6 +76,8 @@ type SortCol =
   | 'stat'
   | 'level'
   | 'profile'
+  /** Find similar: how close to the player picked */
+  | 'like'
   /** Extra columns: an attribute (a:), a hidden value (h:) or a season stat (s:). */
   | `${'a' | 'h' | 's'}:${string}`
 
@@ -145,6 +148,10 @@ export function World() {
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
   // level rankings leave them out unless asked for
   const [youth, setYouth] = useUrlState('youth', false, BOOL)
+  // Find similar (from a player's page): players like him, by attributes in the role or by
+  // performances in the stat profile
+  const [like, setLike] = useUrlState('like', 0, NUM)
+  const [likeBy, setLikeBy] = useUrlState<'attrs' | 'stats'>('likeBy', 'attrs', TEXT as never)
   // Ranking by role: only players who can play one of the role's positions
   const [minMinutes, minMinutesField] = useUrlText('minMin')
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
@@ -193,6 +200,8 @@ export function World() {
     better,
     betterBy,
     betterN,
+    like,
+    likeBy,
   })
   const { data: seasons } = useStatsSeasons(career.id)
   // CA swings: against the end of last season, or the start of this one (picked in CA / PA)
@@ -437,11 +446,13 @@ export function World() {
       stat: number | null
       level: ReturnType<typeof levelOf>
       prof: number | null
+      like: number | null
     }[] = []
     // Ranking by stats, a stat profile or level: first-team players only unless asked for
     const ranking = !!(f.statKey || f.profileId || f.weigh)
     const beat = betterThan(f.better, f.betterBy, f.betterN, f.weigh, top)
     for (const r of file.rows) {
+      if (f.like && r[0] === f.like) continue
       if (f.hideMine && r[5] && r[5] === myClub) continue
       // Players at women's clubs only when asked for
       if (!f.women && r[30] === 1) continue
@@ -501,6 +512,7 @@ export function World() {
         // Weighed: the figure times the player's level against the strongest league's
         stat: f.weigh && stat !== null ? stat * Math.min(1, (level?.level ?? 0) / top) : stat,
         level,
+        like: null,
       })
     }
     if (role) {
@@ -512,7 +524,26 @@ export function World() {
             : score
       }
     }
-    const keys = sorts.length ? sorts : [defaultSort(profile, metric, role)]
+    // Find similar: attributes in the role, or performances in the stat profile
+    const likeRow = f.like ? file.rows.find((r) => r[0] === f.like) : undefined
+    if (likeRow && f.likeBy === 'attrs' && role) {
+      const mine = rowToPlayer(file, likeRow).attributes
+      const myScore = roleScore(mine, role, config.roleWeights)
+      for (const o of out) {
+        const theirs = rowToPlayer(file, o.row).attributes
+        o.like = attributeSimilarity(mine, theirs, role, {
+          target: myScore,
+          other: roleScore(theirs, role, config.roleWeights),
+        })
+      }
+    }
+    const likeParts = f.like ? profileScoreMap?.get(f.like)?.parts : undefined
+    if (likeParts && f.likeBy === 'stats')
+      for (const o of out) {
+        const parts = profileScoreMap?.get(o.row[0])?.parts
+        o.like = parts ? performanceSimilarity(likeParts, parts) : null
+      }
+    const keys = sorts.length ? sorts : [defaultSort(profile, metric, role, f.like)]
     const val = (o: (typeof out)[number], col: SortCol): number | string | null =>
       col.includes(':')
         ? extraValue(o.row, col)
@@ -520,21 +551,23 @@ export function World() {
           ? o.row[1]
           : col === 'age'
             ? o.row[2]
-            : col === 'profile'
-              ? o.prof
-              : col === 'level'
-                ? (o.level?.level ?? null)
-                : col === 'stat'
-                  ? o.stat
-                  : col === 'role'
-                    ? o.score
-                    : col === 'ca'
-                      ? o.row[9]
-                      : col === 'pa'
-                        ? o.row[10]
-                        : col === 'cad'
-                          ? caDiff(o.row)
-                          : o.row[11]
+            : col === 'like'
+              ? o.like
+              : col === 'profile'
+                ? o.prof
+                : col === 'level'
+                  ? (o.level?.level ?? null)
+                  : col === 'stat'
+                    ? o.stat
+                    : col === 'role'
+                      ? o.score
+                      : col === 'ca'
+                        ? o.row[9]
+                        : col === 'pa'
+                          ? o.row[10]
+                          : col === 'cad'
+                            ? caDiff(o.row)
+                            : o.row[11]
     const compare = (a: (typeof out)[number], b: (typeof out)[number], { col, asc }: SortKey) => {
       if (col === 'name')
         return asc
@@ -629,7 +662,7 @@ export function World() {
       </>
     )
 
-  const keys = sorts.length ? sorts : [defaultSort(profile, metric, role)]
+  const keys = sorts.length ? sorts : [defaultSort(profile, metric, role, like)]
   const toggleSort = (col: SortCol, shift = false) =>
     setSorts(
       pick(
@@ -783,7 +816,59 @@ export function World() {
       </div>
     ),
   }
+  // Find similar: the player picked, and what is compared
+  const likeRow = like ? (data.file.rows.find((r) => r[0] === like) ?? null) : null
+  const likeName = likeRow?.[1] ?? 'a player'
+  const likeHas = likeBy === 'attrs' ? !!role : !!profileScoreMap?.get(like)
+  const likeDef: FilterDef = {
+    id: 'like',
+    label: 'Similar to',
+    active: !!like,
+    summary: `${likeName} · ${likeBy === 'attrs' ? (role?.name ?? 'attributes') : (profile?.name ?? 'performances')}`,
+    clear: () => {
+      setLike(0)
+      setSorts([])
+    },
+    editor: (
+      <span className="grid gap-2 text-xs text-muted">
+        {!like ? (
+          'Open a player and press Find similar.'
+        ) : (
+          <>
+            <span className="flex flex-wrap items-center gap-2">
+              <Segmented
+                label="Similar in"
+                value={likeBy}
+                onChange={(v) => {
+                  setLikeBy(v)
+                  setSorts([])
+                }}
+                options={[
+                  ['attrs', 'Attributes'],
+                  ['stats', 'Performances'],
+                ]}
+              />
+              <InfoTip
+                label="About similar"
+                text="Attributes: the role's key attributes (counting double) and preferred ones, plus how close the role ratings are; the role is the one picked in Rank. Performances: the stat profile's figures as percentiles this season, compared figure by figure; the profile is the one picked in Rank. 100 is the same player; the list is sorted by it. Position, age and the other filters still apply."
+              />
+            </span>
+            {likeBy === 'attrs'
+              ? role
+                ? `${likeName} in ${role.name}: key and preferred attributes, and rating.`
+                : 'Pick a role in Rank: its attributes are compared.'
+              : !profile
+                ? 'Pick a stat profile in Rank: its figures are compared.'
+                : likeHas
+                  ? `${likeName}'s ${profile.name} figures this season.`
+                  : `${likeName} has no ${profile.name} figures this season (not enough minutes, or not in its positions): compare attributes.`}
+          </>
+        )}
+      </span>
+    ),
+  }
   const filterDefs: FilterDef[] = [
+    ...(like ? [likeDef] : []),
     compareDef,
     {
       id: 'pos',
@@ -1480,7 +1565,7 @@ export function World() {
           layout === 'table' && 'hidden',
         )}
       >
-        {shown.map(({ row, score, stat, prof }) => (
+        {shown.map(({ row, score, stat, prof, like: sim }) => (
           <li key={row[0]}>
             <PlayerCard
               to={`/world/${row[0]}`}
@@ -1522,6 +1607,16 @@ export function World() {
                 </>
               }
               figures={[
+                ...(sim !== null
+                  ? [
+                      {
+                        label: 'Similar',
+                        value: (
+                          <span className={clsx('font-semibold', scoreTextColor(sim))}>{sim}</span>
+                        ),
+                      },
+                    ]
+                  : []),
                 { label: 'Value', value: eur(row[11]) },
                 ...(config.showHidden && row[9]
                   ? [{ label: 'CA/PA', value: `${row[9]}/${row[10]}` }]
@@ -1577,6 +1672,13 @@ export function World() {
                 onClick={(shift) => toggleSort('name', shift)}
                 className="sticky left-0 z-[1] bg-surface-2 px-2 shadow-[inset_-1px_0_0_var(--color-border)] md:px-4"
               />
+              {!!like && (
+                <SortTh
+                  label={'Similar'}
+                  icon={sortIcon('like')}
+                  onClick={(shift) => toggleSort('like', shift)}
+                />
+              )}
               {profile && (
                 <SortTh
                   label={profile.name}
@@ -1648,7 +1750,7 @@ export function World() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border bg-surface tabular-nums">
-            {shown.map(({ row, score, stat, level, prof }) => (
+            {shown.map(({ row, score, stat, level, prof, like: sim }) => (
               <tr
                 key={row[0]}
                 onClick={(e) =>
@@ -1674,6 +1776,15 @@ export function World() {
                     </span>
                   </span>
                 </td>
+                {!!like && (
+                  <td className="px-3 py-2">
+                    {sim === null ? (
+                      <span className="text-muted">–</span>
+                    ) : (
+                      <span className={clsx('font-semibold', scoreTextColor(sim))}>{sim}</span>
+                    )}
+                  </td>
+                )}
                 {profile && (
                   <td className="px-3 py-2">
                     {prof === null ? (
@@ -1843,8 +1954,16 @@ function SortTh({
 type SortKey = { col: SortCol; asc: boolean }
 
 /** Without a sort picked: the profile, stat or role ranked, else value. */
-function defaultSort(profile: unknown, metric: unknown, role: unknown): SortKey {
-  const col: SortCol = profile ? 'profile' : metric ? 'stat' : role ? 'role' : 'value'
+function defaultSort(profile: unknown, metric: unknown, role: unknown, like = 0): SortKey {
+  const col: SortCol = like
+    ? 'like'
+    : profile
+      ? 'profile'
+      : metric
+        ? 'stat'
+        : role
+          ? 'role'
+          : 'value'
   return { col, asc: false }
 }
 
