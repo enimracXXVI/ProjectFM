@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace ProjectFM.MatchColumns
 {
-    [BepInPlugin("projectFM.FM27.MatchColumns", "ProjectFM Match Columns", "1.3.0")]
+    [BepInPlugin("projectFM.FM27.MatchColumns", "ProjectFM Match Columns", "1.4.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -185,6 +185,7 @@ namespace ProjectFM.MatchColumns
                     case StatsFactory: stats = t; break;
                 }
             }
+            Survey();
             if (players != null) Keep(players);
             if (kept.Count == 0)
             {
@@ -256,6 +257,70 @@ namespace ProjectFM.MatchColumns
                 try { c.RebuildLookup(); } catch (Exception e) { Plugin.L.LogWarning("match columns: view list: " + e.Message); }
                 Plugin.L.LogInfo($"match columns: view 'Fitness and Injuries' added to the match stats table ({cols.Count} columns)");
             }
+        }
+
+        // ---- Survey: FM's tables and view lists, to find the match tactics table ----
+        private readonly HashSet<string> surveyed = new();
+        private int surveyCount;
+        private static readonly string SurveyPath = System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath,
+            "projectFM.FM27.MatchColumns-tables.txt");
+
+        /// <summary>
+        /// Writes every FM table (its columns) and view list (its views and their columns) the first
+        /// time it is loaded, in the order seen, to projectFM.FM27.MatchColumns-tables.txt.
+        /// </summary>
+        [HideFromIl2Cpp]
+        private void Survey()
+        {
+            if (surveyCount > 20000) return;
+            var lines = new List<string>();
+            try
+            {
+                foreach (var t in Resources.FindObjectsOfTypeAll<TableTemplate>())
+                {
+                    if (t == null || !surveyed.Add("table " + t.name)) continue;
+                    var rows = t.RowDataList;
+                    var ids = new List<string>();
+                    for (int i = 0; rows != null && i < rows.Length; i++) ids.Add(rows[i].m_id);
+                    lines.Add($"TABLE {t.name} ({ids.Count} columns): {string.Join(", ", ids)}");
+                }
+                foreach (var c in Resources.FindObjectsOfTypeAll<StreamedTableViewSettingsCollection>())
+                {
+                    if (c == null || !surveyed.Add("views " + c.name)) continue;
+                    lines.Add($"VIEWS {c.name}");
+                    var views = c.m_tableViewSettings;
+                    for (int i = 0; views != null && i < views.Count; i++)
+                    {
+                        var v = views[i]?.PropertyValue;
+                        if (v == null) continue;
+                        var cols = v.m_tableView?.m_tableConfig;
+                        var ids = new List<string>();
+                        for (int j = 0; cols != null && j < cols.Count; j++) ids.Add(cols[j].m_columnID);
+                        string title = "";
+                        try { title = v.m_tableView.m_viewName.ToString(); } catch { }
+                        lines.Add($"  VIEW {v.name} '{title}': {string.Join(", ", ids)}");
+                    }
+                }
+                foreach (var s in Resources.FindObjectsOfTypeAll<StreamedTableViewSettings>())
+                {
+                    if (s == null || !surveyed.Add("view " + s.name)) continue;
+                    var cols = s.m_tableView?.m_tableConfig;
+                    var ids = new List<string>();
+                    for (int j = 0; cols != null && j < cols.Count; j++) ids.Add(cols[j].m_columnID);
+                    lines.Add($"VIEW {s.name}: {string.Join(", ", ids)}");
+                }
+            }
+            catch (Exception e) { lines.Add("(survey: " + e.Message + ")"); }
+            if (lines.Count == 0) return;
+            surveyCount += lines.Count;
+            try
+            {
+                if (surveyCount == lines.Count) File.WriteAllText(SurveyPath, "# FM's tables and view lists in the order they were first loaded\n");
+                File.AppendAllLines(SurveyPath, new[] { $"--- {DateTime.Now:HH:mm:ss}" });
+                File.AppendAllLines(SurveyPath, lines);
+            }
+            catch (Exception e) { Plugin.L.LogWarning("match columns: survey: " + e.Message); }
         }
 
         /// <summary>Copies of the wanted squad-table columns, made while FM's squad table is loaded.</summary>

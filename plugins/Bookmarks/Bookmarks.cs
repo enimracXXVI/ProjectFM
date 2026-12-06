@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
@@ -12,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.Bookmarks
 {
-    [BepInPlugin("projectfm.bookmarks", "ProjectFM Bookmarks", "1.5.1")]
+    [BepInPlugin("projectFM.FM27.Bookmarks", "ProjectFM Bookmarks", "1.6.0")]
     public class Plugin : BasePlugin
     {
         public override void Load()
@@ -50,59 +51,95 @@ namespace ProjectFM.Bookmarks
         internal static void Log(string msg) => L?.LogWarning(msg);
         internal static void Info(string msg) => L?.LogInfo(msg);
 
-        // ---- Settings, next to the plugin ----
-        private static readonly string ConfigPath = Path.Combine(
-            Path.GetDirectoryName(typeof(Entry).Assembly.Location) ?? Paths.PluginPath, "Bookmarks.cfg");
+        // ---- Settings: BepInEx\config\projectFM.FM27.Bookmarks.cfg, in BepInEx's own format ----
+        private static readonly string ConfigPath = Path.Combine(Paths.ConfigPath, "projectFM.FM27.Bookmarks.cfg");
         private static int limit = 12;
+        private static ConfigFile cfg;
+        private static ConfigEntry<int> limitEntry, withLabels, withoutLabels;
+        private static ConfigEntry<float> roomEntry;
+        private static ConfigEntry<bool> trainingEntry;
 
         private static void LoadSettings()
         {
             try
             {
-                if (!File.Exists(ConfigPath)) return;
-                foreach (var raw in File.ReadAllLines(ConfigPath))
+                // Bookmarks.cfg of older versions (next to the plugin, its own format): carried over once
+                var old = OldSettings();
+                cfg = new ConfigFile(ConfigPath, true, MetadataHelper.GetMetadata(typeof(Plugin)));
+                limitEntry = cfg.Bind("Bookmarks", "Limit", 12, new ConfigDescription(
+                    "The most bookmarks FM may show under Continue (fewer when they do not fit)", new AcceptableValueRange<int>(1, 50)));
+                trainingEntry = cfg.Bind("Bookmarks", "IndividualTrainingBookmark", true,
+                    "Add Individual Training under All Bookmarks (restart FM after changing)");
+                const string learned = "Learned by the plugin: set to 0 to learn it again.";
+                roomEntry = cfg.Bind("Learned", "SmallestRoom", 0f, "Room left by the longest tab row (pixels). " + learned);
+                withLabels = cfg.Bind("Learned", "MaxWithLabels", 0, "How many bookmarks fit with labels on. " + learned);
+                withoutLabels = cfg.Bind("Learned", "MaxWithoutLabels", 0, "How many bookmarks fit with labels off. " + learned);
+                if (old != null)
                 {
-                    var line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith("#")) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq < 0) continue;
-                    var k = line.Substring(0, eq).Trim().ToLowerInvariant();
-                    var v = line.Substring(eq + 1).Trim();
-                    if (!float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
-                    switch (k)
-                    {
-                        case "limit": limit = Math.Max(1, (int)n); break;
-                        case "smallestroom": if (n > 50) minRoom = n; break;
-                        case "maxwithlabels": if (n > 0) capBy[true] = (int)n; break;
-                        case "maxwithoutlabels": if (n > 0) capBy[false] = (int)n; break;
-                        case "individualtrainingbookmark": Extra.Enabled = n != 0; break;
-                    }
+                    foreach (var (k, n) in old)
+                        switch (k)
+                        {
+                            case "limit": limitEntry.Value = Math.Max(1, (int)n); break;
+                            case "smallestroom": roomEntry.Value = n; break;
+                            case "maxwithlabels": withLabels.Value = (int)n; break;
+                            case "maxwithoutlabels": withoutLabels.Value = (int)n; break;
+                            case "individualtrainingbookmark": trainingEntry.Value = n != 0; break;
+                        }
+                    cfg.Save();
                 }
+                limit = Math.Max(1, limitEntry.Value);
+                if (roomEntry.Value > 50) minRoom = roomEntry.Value;
+                if (withLabels.Value > 0) capBy[true] = withLabels.Value;
+                if (withoutLabels.Value > 0) capBy[false] = withoutLabels.Value;
+                Extra.Enabled = trainingEntry.Value;
                 L.LogInfo($"bookmarks: settings read (room {minRoom:0}px, with labels {Get(true)}, without {Get(false)}, limit {limit}, Individual Training bookmark {(Extra.Enabled ? "on" : "off")})");
             }
             catch (Exception e) { L.LogWarning("bookmarks: can't read settings: " + e.Message); }
         }
 
-        private static string Get(bool k) => capBy.TryGetValue(k, out var v) ? v.ToString() : "-";
-        private static string savedText;
+        /// <summary>Bookmarks.cfg next to the plugin (versions before 1.6), removed once read.</summary>
+        private static List<(string key, float value)> OldSettings()
+        {
+            var dir = Path.GetDirectoryName(typeof(Entry).Assembly.Location) ?? Paths.PluginPath;
+            foreach (var path in new[] { Path.Combine(dir, "Bookmarks.cfg"), Path.Combine(Paths.PluginPath, "Bookmarks.cfg") })
+            {
+                try
+                {
+                    if (!File.Exists(path)) continue;
+                    var values = new List<(string, float)>();
+                    foreach (var raw in File.ReadAllLines(path))
+                    {
+                        var line = raw.Trim();
+                        if (line.Length == 0 || line.StartsWith("#")) continue;
+                        int eq = line.IndexOf('=');
+                        if (eq < 0) continue;
+                        if (float.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
+                            values.Add((line.Substring(0, eq).Trim().ToLowerInvariant(), n));
+                    }
+                    File.Delete(path);
+                    L.LogInfo("bookmarks: settings carried over from " + path);
+                    return values;
+                }
+                catch (Exception e) { L.LogWarning("bookmarks: old settings: " + e.Message); }
+            }
+            return null;
+        }
 
+        private static string Get(bool k) => capBy.TryGetValue(k, out var v) ? v.ToString() : "-";
+
+        /// <summary>Writes what was learned (only when it changed).</summary>
         private static void SaveSettings()
         {
-            var text = string.Join("\n", new[]
+            if (cfg == null) return;
+            try
             {
-                "# ProjectFM Bookmarks: how many bookmarks FM may show under Continue.",
-                "# The plugin learns these on its own; delete a line (or the file) to learn it again.",
-                "# Limit: the most it will ever show.",
-                $"Limit = {limit}",
-                "# Room left by the longest tab row (pixels), and how many bookmarks fit there:",
-                $"SmallestRoom = {(minRoom < float.MaxValue ? minRoom.ToString("0", CultureInfo.InvariantCulture) : "")}",
-                $"MaxWithLabels = {(capBy.TryGetValue(true, out var a) ? a.ToString() : "")}",
-                $"MaxWithoutLabels = {(capBy.TryGetValue(false, out var b) ? b.ToString() : "")}",
-                "# Extra bookmark under All Bookmarks: Individual Training (1 on, 0 off; restart FM)",
-                $"IndividualTrainingBookmark = {(Extra.Enabled ? 1 : 0)}",
-            });
-            if (text == savedText) return;
-            try { File.WriteAllText(ConfigPath, text + "\n"); savedText = text; }
+                bool changed = false;
+                void Put<T>(ConfigEntry<T> e, T v) { if (!Equals(e.Value, v)) { e.Value = v; changed = true; } }
+                Put(roomEntry, minRoom < float.MaxValue ? (float)Math.Round(minRoom) : 0f);
+                Put(withLabels, capBy.TryGetValue(true, out var a) ? a : 0);
+                Put(withoutLabels, capBy.TryGetValue(false, out var b) ? b : 0);
+                if (changed) cfg.Save();
+            }
             catch (Exception e) { L.LogWarning("bookmarks: can't save settings: " + e.Message); }
         }
 
