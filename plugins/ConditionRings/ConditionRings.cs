@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.17.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.18.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -481,10 +481,31 @@ namespace ProjectFM.ConditionRings
             if (rebind && e != null) try { e.TryCast<SIText>()?.BindToData(); e.TryCast<SIStyleSetter>()?.BindToData(); } catch { }
         }
 
+        // Re-binding is not always enough: in the match bar (and rows) FM can hand a cell to the
+        // player who comes on without the old binding noticing. So every second a new hidden
+        // text is made, bound afresh, and takes the old one's place once it reads something.
         private static SIText HiddenText(VisualElement parent, string name, string path)
         {
             for (int i = 0; i < parent.childCount; i++)
-                if (parent[i].name == name) { Rebind(parent[i]); return parent[i].TryCast<SIText>(); }
+            {
+                if (parent[i].name != name) continue;
+                var old = parent[i];
+                if (!rebind) return old.TryCast<SIText>();
+                var fresh = NewHiddenText(parent, name, path);
+                if (fresh != null && !string.IsNullOrEmpty(fresh.text))
+                {
+                    old.RemoveFromHierarchy();
+                    return fresh;
+                }
+                fresh?.RemoveFromHierarchy();
+                Rebind(old);
+                return old.TryCast<SIText>();
+            }
+            return NewHiddenText(parent, name, path);
+        }
+
+        private static SIText NewHiddenText(VisualElement parent, string name, string path)
+        {
             try
             {
                 var text = new SIText { name = name };
