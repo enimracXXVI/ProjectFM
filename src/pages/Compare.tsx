@@ -1,4 +1,5 @@
 import { clsx } from 'clsx'
+import { FLOOR_MINUTES, regulars } from '../world/regulars'
 import {
   KEY_LABEL,
   KEY_ROW,
@@ -795,19 +796,26 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
       ? (world?.rows.find((r) => r[0] === first.fm_uid)?.[28] ?? null)
       : null
   const bench = useProfileBench(career.id, profile)
+  const reg = useMemo(() => {
+    if (!file) return null
+    const leagueNow = new Map(pool.map((p) => [p.id, p.league]))
+    return regulars(statsIndex(file, kind), config.pizza.regularPct, file, (id) =>
+      leagueNow.get(id),
+    )
+  }, [file, kind, pool, config.pizza.regularPct])
   const result = useMemo(() => {
-    if (!file || !profile) return null
+    if (!file || !profile || !reg) return null
     return pizzaParts(
       profile,
       ids.filter((x): x is number => x != null),
       pool,
       statsIndex(file, kind),
-      config.pizza.minMinutes,
+      reg,
       league,
       bench.lines,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [file, profile, ids.join(','), pool, kind, config.pizza.minMinutes, league, bench.lines])
+  }, [file, profile, ids.join(','), pool, kind, reg, league, bench.lines])
   const select = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal'
   if (!seasons?.length)
     return {
@@ -872,7 +880,7 @@ function useComparePizza(series: Series[]): { controls: ReactNode; chart: ReactN
         note={
           isPending
             ? 'Opening the season stats…'
-            : `${seasonText(season!)}, ${STAT_KINDS.find(([k]) => k === kind)?.[1] ?? kind}. Percentiles against ${result?.poolSize ?? 0} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${league ? ` in ${first?.name ?? 'the first player'}'s league` : ''}. Players without minutes in that season have no slice.`
+            : `${seasonText(season!)}, ${STAT_KINDS.find(([k]) => k === kind)?.[1] ?? kind}. Percentiles against ${result?.poolSize ?? 0} regulars who play ${profile.name} positions${league ? ` in ${first?.name ?? 'the first player'}'s league` : ''} (${config.pizza.regularPct}% of their league's busiest player's minutes). A player with few minutes counts partly at the regulars' average; under ${FLOOR_MINUTES} minutes he has no slice.`
         }
       />
     ),

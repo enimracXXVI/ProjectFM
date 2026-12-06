@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Masonry } from '../Masonry'
 import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
+import { needText, regulars } from '../../world/regulars'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { useMemo } from 'react'
 import { scoreTextColor } from '../../lib/attributes'
@@ -63,16 +64,23 @@ export function SeasonStatsPanel({
   const season = picked ?? seasons?.[0] ?? null
   const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
   const { data: file, isPending, error } = useSeasonStats(career.id, season)
-  const minMinutes = config.pizza.minMinutes
   const s = useMemo(() => (file ? statsIndex(file, kind).get(uid) : undefined), [file, kind, uid])
+  // Who is a regular this season (his league's progress): the scale every comparison uses
+  const reg = useMemo(() => {
+    if (!file) return null
+    const leagueNow = new Map((pool ?? []).map((p) => [p.id, p.league ?? null]))
+    return regulars(statsIndex(file, kind), config.pizza.regularPct, file, (id) =>
+      leagueNow.get(id),
+    )
+  }, [file, kind, pool, config.pizza.regularPct])
   // His stat profiles (roles and positions he plays): percentiles against that pool
   const profiles = useMemo(() => {
-    if (!file || !pool || !s) return []
+    if (!file || !pool || !s || !reg) return []
     const index = statsIndex(file, kind)
     return config.statProfiles
       .filter((p) => fitsProfile(p, positions ?? null))
-      .map((p) => ({ p, score: profileScores(p, pool, index, minMinutes).get(uid) }))
-  }, [file, pool, s, kind, config.statProfiles, positions, uid, minMinutes])
+      .map((p) => ({ p, score: profileScores(p, pool, index, reg).get(uid) }))
+  }, [file, pool, s, kind, config.statProfiles, positions, uid, reg])
   // Pizza: one profile (his first by default), percentiles against its pool
   const [pizzaId, setPizzaId] = useUrlState<string | null>('pizza', null)
   const pizzaProfile =
@@ -83,19 +91,19 @@ export function SeasonStatsPanel({
   const bench = useProfileBench(career.id, pizzaProfile)
   const { line } = useBenchmarks(career.id)
   const pizza = useMemo(() => {
-    if (!file || !pool || !s || !pizzaProfile) return null
+    if (!file || !pool || !s || !pizzaProfile || !reg) return null
     const { parts, poolSize, marks } = pizzaParts(
       pizzaProfile,
       [uid],
       pool,
       statsIndex(file, kind),
-      minMinutes,
+      reg,
       config.pizza.pool === 'league' ? league : null,
       bench.lines,
     )
     const mine = parts.get(uid) ?? []
     return { parts: mine, poolSize, score: pizzaScore(mine), marks }
-  }, [file, pool, s, pizzaProfile, uid, kind, minMinutes, config.pizza.pool, league, bench.lines])
+  }, [file, pool, s, pizzaProfile, uid, kind, reg, config.pizza.pool, league, bench.lines])
   // Boxes of rows: totals (with per 90 where it means something), then shares
   const groups = useMemo(() => {
     if (!s) return []
@@ -243,7 +251,7 @@ export function SeasonStatsPanel({
                   series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
                   colors={config.pizza.colors}
                   bench={{ ...bench, marks: pizza.marks }}
-                  note={`Percentiles against ${pizza.poolSize} players who play ${pizzaProfile.name} positions with at least ${minMinutes} minutes${config.pizza.pool === 'league' && league ? ' in his league' : ''} (Settings > Pizza charts).`}
+                  note={`Percentiles against ${pizza.poolSize} regulars who play ${pizzaProfile.name} positions${config.pizza.pool === 'league' && league ? ' in his league' : ''}. ${reg ? needText(reg, uid, s?.minutes) : ''} (Settings › Comparing players)`}
                 />
               )
             }
@@ -267,9 +275,14 @@ export function SeasonStatsPanel({
                         </span>
                       )}
                     </h2>
+                    {score && score.trust < 1 && reg && (
+                      <p className="mb-1.5 text-xs text-amber-300">
+                        {needText(reg, uid, s?.minutes)}
+                      </p>
+                    )}
                     {!score ? (
                       <p className="text-sm text-muted">
-                        Fewer than {minMinutes} minutes: not compared yet.
+                        {reg ? needText(reg, uid, s?.minutes) : 'Not compared yet.'}
                       </p>
                     ) : (
                       <table className="w-full text-sm tabular-nums">

@@ -139,7 +139,7 @@ export interface AppConfig {
   mediaHandling: MediaThresholds
   /** Figures that matter for each role and position (World stat profiles). */
   statProfiles: StatProfile[]
-  /** Pizza charts: pool minutes, who is compared, colours of the stat boxes. */
+  /** Comparing players: who is a regular (every comparison), the pizza pool, slice colours. */
   pizza: PizzaSettings
   /** Average and elite lines: from the guide (PDF) or the user's own world, and how. */
   benchmarks: BenchmarkSettings

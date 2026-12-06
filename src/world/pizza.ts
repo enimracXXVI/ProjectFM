@@ -1,16 +1,17 @@
 /**
- * Pizza charts: a player's percentile in each figure of a stat profile, against the players
- * who play the profile's positions with enough minutes (optionally only his league), not
- * counting players whose minutes were mostly for a reserve or youth team.
- * Players outside that pool (another position, few minutes) are still measured against it.
+ * Pizza charts: a player's percentile in each figure of a stat profile, against the regulars
+ * who play the profile's positions (optionally only his league; see regulars.ts), not counting
+ * players whose minutes were mostly for a reserve or youth team. Players outside that pool
+ * (another position, fewer minutes) are measured against it too.
  */
 import { fitsProfile, type StatProfile } from './profiles'
 import { METRICS, metricValue, type PlayerStats } from './stats'
 import type { Line } from './benchmarks'
+import { DEFAULT_REGULAR_PCT, counted, mostlyReserve, type Regulars } from './regulars'
 
 export interface PizzaSettings {
-  /** Minutes a player needs to be in the pool he is measured against. */
-  minMinutes: number
+  /** Share of his league's minutes (0–100) that makes a player a regular: see regulars.ts. */
+  regularPct: number
   /** Who the pool holds: everyone in the world database, or the player's league only. */
   pool: 'all' | 'league'
   /** Slice colour of each stat box (Shooting, Creating…). */
@@ -18,7 +19,7 @@ export interface PizzaSettings {
 }
 
 export const DEFAULT_PIZZA: PizzaSettings = {
-  minMinutes: 450,
+  regularPct: DEFAULT_REGULAR_PCT,
   pool: 'all',
   colors: {
     General: '#94a3b8',
@@ -90,7 +91,7 @@ export function pizzaParts(
   ids: number[],
   players: PoolPlayer[],
   stats: Map<number, PlayerStats>,
-  minMinutes: number,
+  reg: Regulars,
   league: number | null = null,
   /** Benchmark lines of each figure: placed on the slices as percentiles of the same pool. */
   lines: (Line | null)[] = [],
@@ -101,7 +102,7 @@ export function pizzaParts(
     (p) =>
       !!p.women === women &&
       fitsProfile(profile, p.positions) &&
-      (stats.get(p.id)?.minutes ?? 0) >= minMinutes &&
+      reg.isRegular(p.id) &&
       !mostlyReserve(stats.get(p.id)) &&
       (league === null || p.league === league),
   )
@@ -111,15 +112,17 @@ export function pizzaParts(
       .filter((v): v is number => v !== null)
       .sort((a, b) => a - b),
   )
+  const average = sorted.map((xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null))
   const parts = new Map<number, PizzaPart[]>()
   for (const id of ids) {
     const s = stats.get(id)
+    const trust = reg.trust(id)
     parts.set(
       id,
       profile.metrics.map((mt, i) => {
         const v = s?.minutes ? metricValue(s, mt.key) : null
-        if (v === null || !sorted[i].length) return { value: v, pct: null }
-        const pct = pctOf(sorted[i], v)
+        if (v === null || !sorted[i].length || !reg.scored(id)) return { value: v, pct: null }
+        const pct = pctOf(sorted[i], counted(v, trust, average[i]))
         return { value: v, pct: Math.round(mt.low ? 100 - pct : pct) }
       }),
     )
@@ -142,10 +145,7 @@ export interface PizzaMark {
   elite: number
 }
 
-/** Most of his minutes were for a reserve or youth team (reader 32 counts them). */
-export function mostlyReserve(s: PlayerStats | undefined): boolean {
-  return !!s?.minutes && (s.reserve_minutes ?? 0) > s.minutes / 2
-}
+export { mostlyReserve }
 
 /** Average of the known percentiles (0–100), null when none. */
 export function pizzaScore(parts: PizzaPart[]): number | null {

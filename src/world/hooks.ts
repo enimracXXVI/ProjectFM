@@ -112,7 +112,7 @@ export interface Benchmarks {
  * (from this device when current) and pooled.
  */
 export function useBenchmarks(careerId: string): Benchmarks {
-  const { benchmarks } = useConfig()
+  const { benchmarks, pizza } = useConfig()
   const isWorld = benchmarks.source === 'world'
   const world = useWorld(careerId)
   const seasons = useStatsSeasons(careerId)
@@ -137,10 +137,11 @@ export function useBenchmarks(careerId: string): Benchmarks {
       }),
       world.data.file.rows,
       benchmarks,
+      pizza.regularPct,
     )
     // fileData changes identity each render; `key` tracks the files themselves
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isWorld, ready, world.data, seasons.data, top.data, benchmarks, key])
+  }, [isWorld, ready, world.data, seasons.data, top.data, benchmarks, pizza.regularPct, key])
   const line = useCallback(
     (group: string | null | undefined, k: string, low: boolean) =>
       lineFor(benchmarks, computed, group, k, low),

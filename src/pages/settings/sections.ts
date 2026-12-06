@@ -153,14 +153,14 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'Benchmarks',
         hint: 'Average and elite lines: from the guide or your world',
         about:
-          'What average (50th percentile) and elite (80th percentile) look like for each figure, by position group: from MustermannFM’s guide or worked out from your own save (players with 1,000+ minutes in each season’s top leagues). The pizzas draw both lines and show how far a value is beyond its line; World can list players reaching a profile’s targets.',
+          'What average (50th percentile) and elite (80th percentile) look like for each figure, by position group: from MustermannFM’s guide or worked out from your own save (the regulars of each season’s top leagues). The pizzas draw both lines and show how far a value is beyond its line; World can list players reaching a profile’s targets.',
       },
       {
         to: '/settings/pizza',
-        label: 'Pizza charts',
-        hint: 'Who players are measured against; slice colours',
+        label: 'Comparing players',
+        hint: 'Who counts as a regular; pizza slice colours',
         about:
-          'Pizza charts (player Season stats tab, Compare) show a player’s percentile in each figure of a stat profile. Set the minutes a player needs to be in the comparison pool, whether the pool is everyone or only the player’s league, and the colour of each stat box.',
+          'One rule for every comparison (pizza charts, profile scores, World ranking, Better than, Compare, the ProjectFM lines): a regular has played at least a share of his league’s minutes so far. Regulars set the scale; players with fewer minutes still get a score, their figures counted partly at the regulars’ average. Also: whether pizzas compare with everyone or only the player’s league, and the colour of each stat box.',
       },
       {
         to: '/settings/statuses',

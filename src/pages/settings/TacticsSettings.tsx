@@ -1,3 +1,5 @@
+import { InfoTip } from '../../components/ChartFrame'
+import { FLOOR_MINUTES } from '../../world/regulars'
 import { TextInput } from '../../components/TextInput'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
@@ -304,26 +306,26 @@ export function PositionOrderSettings() {
   )
 }
 
-/** Pizza charts: pool minutes, who players are measured against, stat box colours. */
+/** Comparing players: who is a regular (one rule everywhere), the pizza pool, slice colours. */
 export function PizzaSettingsPage() {
   const { pizza } = useConfig()
   const { save, reset } = useSaveConfig('pizza')
   const stored = JSON.stringify(pizza)
   const [form, setForm] = useState(pizza)
-  const [minutes, setMinutes] = useState(String(pizza.minMinutes))
+  const [minutes, setMinutes] = useState(String(pizza.regularPct))
   const [prev, setPrev] = useState(stored)
   if (prev !== stored) {
     setPrev(stored)
     setForm(pizza)
-    setMinutes(String(pizza.minMinutes))
+    setMinutes(String(pizza.regularPct))
   }
   const m = Number(minutes)
-  const valid = minutes.trim() !== '' && Number.isInteger(m) && m >= 0
-  const next = { ...form, minMinutes: valid ? m : form.minMinutes }
+  const valid = minutes.trim() !== '' && Number.isInteger(m) && m >= 1 && m <= 100
+  const next = { ...form, regularPct: valid ? m : form.regularPct }
   return (
     <SettingsShell
-      title="Pizza charts"
-      subtitle="Who a player's percentiles are measured against, and the slice colours. The figures of each pizza are the stat profile's (Settings > Stat profiles)."
+      title="Comparing players"
+      subtitle="One rule for every comparison: pizza charts, profile scores, World ranking, Better than, Compare and the ProjectFM lines. The figures compared are each stat profile's (Settings › Stat profiles)."
       dirty={valid && JSON.stringify(next) !== stored}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess}
@@ -331,36 +333,41 @@ export function PizzaSettingsPage() {
       onSave={() => valid && save.mutate(next)}
       onReset={() => reset.mutate()}
     >
-      <SettingsSection id="pizza/pool" title="Compared with" className="mb-4">
+      <SettingsSection id="pizza/pool" title="Who counts as a regular" className="mb-4">
         <div className="grid gap-3">
           <label className="grid gap-1 text-sm">
-            <span className="text-muted">
-              Minutes a player needs (in the season and competitions shown) to be in the pool
+            <span className="flex items-center gap-1 text-muted">
+              A regular has played at least this share of his league&apos;s minutes so far (%)
+              <InfoTip
+                label="How players are compared"
+                text={`A league's minutes so far are the most any player in it has played this season (in the competitions shown), so every league follows its own calendar. Regulars set the scale: percentiles are worked out against them. Everyone with ${FLOOR_MINUTES} minutes (3 full games) or more still gets a score; his own figures count in proportion to his minutes, in full once he is a regular and has the same share of a full 38-game season (50%: 1,710 minutes); the rest is the regulars' average. So a few lucky games, or a league that has just started, do not put him at the top. 50%: about 19 games of a 38-game season.`}
+              />
             </span>
             <TextInput
               type="number"
-              min={0}
+              min={1}
+              max={100}
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}
               className={input}
             />
           </label>
           <label className="grid gap-1 text-sm">
-            <span className="text-muted">Players in the pool</span>
+            <span className="text-muted">Pizza charts compare with</span>
             <select
               value={form.pool}
               onChange={(e) => setForm({ ...form, pool: e.target.value as 'all' | 'league' })}
               className="min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm"
             >
-              <option value="all">Everyone in the world database who plays the positions</option>
+              <option value="all">The regulars of every league who play the positions</option>
               <option value="league">
-                Only the player&apos;s league (Compare: the first player&apos;s)
+                Only the regulars of the player&apos;s league (Compare: the first player&apos;s)
               </option>
             </select>
           </label>
         </div>
       </SettingsSection>
-      <SettingsSection id="pizza/colours" title="Slice colours">
+      <SettingsSection id="pizza/colours" title="Pizza slice colours">
         <div className="grid gap-2 sm:grid-cols-2">
           {Object.entries(form.colors).map(([group, colour]) => (
             <label key={group} className="flex items-center gap-2 text-sm">

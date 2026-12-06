@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { regulars } from './regulars'
 import { METRICS } from './stats'
 import {
   DEFAULT_STAT_PROFILES,
@@ -30,13 +31,13 @@ describe('stat profiles', () => {
       { id: 4, positions: 'ST (C)' },
     ]
     const stats = new Map([
-      [1, { minutes: 900, goals: 10, possession_lost: 10 }],
-      [2, { minutes: 900, goals: 2, possession_lost: 50 }],
-      [3, { minutes: 900, goals: 0, possession_lost: 0 }],
+      [1, { minutes: 3420, goals: 10, possession_lost: 10 }],
+      [2, { minutes: 3420, goals: 2, possession_lost: 50 }],
+      [3, { minutes: 3420, goals: 0, possession_lost: 0 }],
       [4, { minutes: 90, goals: 5, possession_lost: 0 }],
     ])
-    const out = profileScores(profile, players, stats, 450)
-    expect([...out.keys()].sort()).toEqual([1, 2]) // centre-back and short minutes left out
+    const out = profileScores(profile, players, stats, regulars(stats, 50))
+    expect([...out.keys()].sort()).toEqual([1, 2]) // centre-back and under 3 games left out
     expect(out.get(1)!.score).toBe(75)
     expect(out.get(2)!.score).toBe(25)
   })
@@ -76,8 +77,8 @@ describe('better than a player', () => {
         { key: 'switches_attempted/90' },
       ],
     }
-    const mine = { minutes: 900, passes_completed: 500, possession_lost: 50, interceptions: 10 }
-    const other = { minutes: 900, passes_completed: 600, possession_lost: 40, interceptions: 10 }
+    const mine = { minutes: 3420, passes_completed: 500, possession_lost: 50, interceptions: 10 }
+    const other = { minutes: 3420, passes_completed: 600, possession_lost: 40, interceptions: 10 }
     // More passes, fewer lost; same interceptions; no switches for either: not counted
     expect(figuresBetter(profile, other, mine)).toBe(2)
     expect(figuresBetter(profile, mine, other)).toBe(0)

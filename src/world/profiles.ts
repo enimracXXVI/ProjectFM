@@ -5,6 +5,7 @@
  */
 import { parsePositions } from '../lib/roleFit'
 import { metricValue, type PlayerStats } from './stats'
+import { counted, mostlyReserve, type Regulars } from './regulars'
 
 export interface StatProfile {
   id: string
@@ -304,28 +305,34 @@ export const fitsProfile = (profile: StatProfile, positions: string | null) =>
 export interface ProfileScore {
   /** Average percentile of the figures (0–100). */
   score: number
+  /** How much his own figures count (0–1; below 1: few minutes, see regulars.ts). */
+  trust: number
   /** Each figure: its value and percentile among the compared players (null: no value). */
   parts: { key: string; value: number | null; pct: number | null }[]
 }
 
 /**
- * Percentile scores for a profile: every player who can play its positions and has at
- * least `minMinutes` is compared with the others; a figure where lower is better counts
- * the other way round. Players outside the pool get no score.
+ * Percentile scores for a profile, against the regulars who can play its positions (see
+ * regulars.ts); everyone who plays them with 3 full games or more gets a score, his figures
+ * counted by how much he played. A figure where lower is better counts the other way round.
  */
 export function profileScores(
   profile: StatProfile,
   players: { id: number; positions: string | null }[],
   stats: Map<number, PlayerStats>,
-  minMinutes: number,
+  reg: Regulars,
 ): Map<number, ProfileScore> {
-  const pool = players.filter(
-    (p) => fitsProfile(profile, p.positions) && (stats.get(p.id)?.minutes ?? 0) >= minMinutes,
-  )
+  const fits = players.filter((p) => fitsProfile(profile, p.positions) && reg.scored(p.id))
+  const scale = fits.filter((p) => reg.isRegular(p.id) && !mostlyReserve(stats.get(p.id)))
+  const pool = fits
   const columns = profile.metrics.map((mt) => {
     const values = pool.map((p) => metricValue(stats.get(p.id), mt.key))
-    const sorted = values.filter((v): v is number => v !== null).sort((a, b) => a - b)
-    return { mt, values, sorted }
+    const regular = scale
+      .map((p) => metricValue(stats.get(p.id), mt.key))
+      .filter((v): v is number => v !== null)
+    const sorted = [...regular].sort((a, b) => a - b)
+    const average = regular.length ? regular.reduce((a, b) => a + b, 0) / regular.length : null
+    return { mt, values, sorted, average }
   })
   // Share of the pool below a value (ties count half): binary search on the sorted list
   const pctOf = (sorted: number[], v: number) => {
@@ -342,24 +349,23 @@ export function profileScores(
   }
   const out = new Map<number, ProfileScore>()
   pool.forEach((p, i) => {
-    const parts = columns.map(({ mt, values, sorted }) => {
+    const trust = reg.trust(p.id)
+    const parts = columns.map(({ mt, values, sorted, average }) => {
       const v = values[i]
-      if (v === null) return { key: mt.key, value: null, pct: null }
-      const pct = pctOf(sorted, v)
+      if (v === null || !sorted.length) return { key: mt.key, value: v, pct: null }
+      const pct = pctOf(sorted, counted(v, trust, average))
       return { key: mt.key, value: v, pct: Math.round(mt.low ? 100 - pct : pct) }
     })
     const known = parts.filter((x) => x.pct !== null)
     if (!known.length) return
     out.set(p.id, {
       score: Math.round(known.reduce((sum, x) => sum + x.pct!, 0) / known.length),
+      trust,
       parts,
     })
   })
   return out
 }
-
-/** Minutes a player needs to be compared when no minimum is set. */
-export const DEFAULT_PROFILE_MINUTES = 450
 
 /**
  * The role names a role stat profile stands for, from its shorthand name:

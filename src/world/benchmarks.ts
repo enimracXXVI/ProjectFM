@@ -7,7 +7,7 @@
  *   grouped by the positions they are rated 20 (or the rating set) in.
  */
 import { PDF_BENCHMARKS } from './benchmarkPdf'
-import { mostlyReserve } from './pizza'
+import { DEFAULT_REGULAR_PCT, mostlyReserve, regulars } from './regulars'
 import { METRICS, metricValue, statsIndex, type PlayerStats, type SeasonStatsFile } from './stats'
 import type { StatProfile } from './profiles'
 import { WORLD_POSITIONS, type WorldRow } from './world'
@@ -21,8 +21,6 @@ export interface BenchmarkGroup {
 
 export interface BenchmarkSettings {
   source: 'pdf' | 'world'
-  /** World: minutes a player needs in a season's top leagues to count. */
-  minMinutes: number
   /** World: how many leagues (by level) count as the top leagues of a season. */
   topLeagues: number
   /** World: position rating (1–20) that puts a player in a group. */
@@ -45,7 +43,6 @@ export const DEFAULT_BENCHMARK_GROUPS: BenchmarkGroup[] = [
 
 export const DEFAULT_BENCHMARKS: BenchmarkSettings = {
   source: 'pdf',
-  minMinutes: 1000,
   topLeagues: 8,
   rating: 20,
   groups: DEFAULT_BENCHMARK_GROUPS,
@@ -160,6 +157,8 @@ export function worldBenchmarks(
   seasons: { season: number; file: SeasonStatsFile; top: number[] | undefined }[],
   rows: WorldRow[],
   settings: BenchmarkSettings,
+  /** Who counts: the regulars of each season's top leagues (regulars.ts). */
+  regularPct: number = DEFAULT_REGULAR_PCT,
 ): WorldBenchmarks {
   const groupOf = new Map<number, string[]>()
   for (const r of rows) {
@@ -182,15 +181,17 @@ export function worldBenchmarks(
       continue
     }
     const list: { groups: string[]; s: PlayerStats }[] = []
-    for (const [uid, s] of topLeagueStats(file, top)) {
-      if ((s.minutes ?? 0) < settings.minMinutes || mostlyReserve(s)) continue
+    const inTop = topLeagueStats(file, top)
+    const reg = regulars(inTop, regularPct, file)
+    for (const [uid, s] of inTop) {
+      if (!reg.isRegular(uid) || mostlyReserve(s)) continue
       const groups = groupOf.get(uid)
       if (groups) list.push({ groups, s })
     }
     if (!list.length) {
       skipped.push({
         season,
-        why: `nobody with ${settings.minMinutes}+ minutes in its top leagues yet`,
+        why: 'no regulars in its top leagues yet',
       })
       continue
     }

@@ -44,8 +44,7 @@ export function BenchmarksSettings() {
   const [groupId, setGroupId] = useState(config.benchmarks.groups[0]?.id ?? '')
   const group = form.groups.find((g) => g.id === groupId) ?? form.groups[0]
   const { world, loading } = useBenchmarks(career.id)
-  const valid =
-    form.minMinutes >= 0 && form.topLeagues >= 1 && form.rating >= 1 && form.rating <= 20
+  const valid = form.topLeagues >= 1 && form.rating >= 1 && form.rating <= 20
 
   const num = (v: string, fallback: number) => {
     const n = Number(v.replace(',', '.'))
@@ -82,7 +81,7 @@ export function BenchmarksSettings() {
           <p className="text-muted">
             {form.source === 'pdf'
               ? 'MustermannFM’s “What good looks like in FM27” (1 December 2026): fixed numbers from players with 1,000+ minutes in top-reputation leagues. Edit them below if a new version comes out.'
-              : 'Worked out from your save: every stored season, players with enough minutes in that season’s top leagues, by position group. More seasons make them steadier.'}
+              : 'Worked out from your save: every stored season, the regulars of that season’s top leagues, by position group. More seasons make them steadier.'}
           </p>
         </div>
       </SettingsSection>
@@ -92,19 +91,11 @@ export function BenchmarksSettings() {
         title="ProjectFM: how it is worked out"
         className="mb-4"
       >
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="grid gap-1 text-sm">
-            <span className="text-muted">Minutes in the top leagues in a season</span>
-            <TextInput
-              key={`m${version}`}
-              inputMode="numeric"
-              defaultValue={String(form.minMinutes)}
-              onBlur={(e) =>
-                setForm({ ...form, minMinutes: Math.round(num(e.target.value, form.minMinutes)) })
-              }
-              className={input}
-            />
-          </label>
+        <p className="mb-3 text-sm text-muted">
+          From the regulars of each season&apos;s top leagues (who counts as a regular: Settings ›
+          Comparing players).
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
             <span className="text-muted">Top leagues (strongest by level)</span>
             <TextInput

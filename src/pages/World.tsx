@@ -1,11 +1,6 @@
 import { clsx } from 'clsx'
 import { CopyName } from '../components/CopyName'
-import {
-  DEFAULT_PROFILE_MINUTES,
-  figuresBetter,
-  profileFitsRole,
-  profileScores,
-} from '../world/profiles'
+import { figuresBetter, profileFitsRole, profileScores } from '../world/profiles'
 import { PickList } from '../components/PickList'
 import { CheckList } from '../components/CheckList'
 import { fmNation } from '../import/save'
@@ -14,6 +9,7 @@ import { useBenchmarks, useSeasonStats, useStatsSeasons } from '../world/hooks'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { InfoTip } from '../components/ChartFrame'
 import { MobileOptions } from '../components/MobileOptions'
+import { regulars } from '../world/regulars'
 import { PlayerCard } from '../components/PlayerCard'
 import { SOURCE_NAMES, meets, profileLines } from '../world/benchmarks'
 import { seasonText } from '../data/seasons'
@@ -284,17 +280,22 @@ export function World() {
       m.target ? [{ key: m.key, low: !!m.low, target: m.target, line: lines[i] }] : [],
     )
   }, [profile, config.benchmarks.groups, benchLine])
-  // Percentile scores against everyone who plays the profile's positions
+  // Who is a regular this season (his league's progress): the scale of every comparison
+  const reg = useMemo(() => {
+    if (!stats || !data) return null
+    const leagueNow = new Map(data.file.rows.map((r) => [r[0], r[28] ?? null]))
+    return regulars(stats, config.pizza.regularPct, statsFile, (id) => leagueNow.get(id))
+  }, [stats, data, statsFile, config.pizza.regularPct])
+  // Percentile scores against the regulars who play the profile's positions
   const profileScoreMap = useMemo(() => {
-    if (!profile || !stats || !data) return null
-    const minMin = filters.minMinutes ? Number(filters.minMinutes) : DEFAULT_PROFILE_MINUTES
+    if (!profile || !stats || !data || !reg) return null
     return profileScores(
       profile,
       data.file.rows.map((r) => ({ id: r[0], positions: r[7] })),
       stats,
-      minMin,
+      reg,
     )
-  }, [profile, stats, data, filters.minMinutes])
+  }, [profile, stats, data, reg])
 
   // The player to beat (Better than): his row, profile score (weighed like the others when
   // weighing by level) and stats, and how many figures a player must beat him in
@@ -536,11 +537,10 @@ export function World() {
     betterThan,
   ])
 
-  // Each stat column's percentile among the players listed with enough minutes
+  // Each stat column's percentile among the regulars listed
   const pctOf = useMemo(() => {
-    if (!stats) return null
-    const min = filters.minMinutes ? Number(filters.minMinutes) : DEFAULT_PROFILE_MINUTES
-    const pool = results.filter((o) => (stats.get(o.row[0])?.minutes ?? 0) >= min)
+    if (!stats || !reg) return null
+    const pool = results.filter((o) => reg.isRegular(o.row[0]))
     const sorted = new Map<string, number[]>()
     for (const c of shownCols) {
       if (!c.startsWith('s:')) continue
@@ -567,7 +567,7 @@ export function World() {
       const pct = Math.round(((lo + (end - lo) / 2) / list.length) * 100)
       return lowKeys.has(col.slice(2)) ? 100 - pct : pct
     }
-  }, [stats, results, shownCols, filters.minMinutes, lowKeys])
+  }, [stats, reg, results, shownCols, lowKeys])
 
   if (isPending)
     return (
@@ -1648,6 +1648,7 @@ export function World() {
               row={row}
               file={data.file}
               stats={stats}
+              reg={reg}
               seasonLabel={statsSeason !== null ? seasonText(statsSeason) : null}
               profileId={filters.profileId || null}
               leagueText={leagueText(row)}

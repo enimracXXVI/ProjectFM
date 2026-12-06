@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { needText, type Regulars } from '../../world/regulars'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClubCrest, Face, Flag } from '../Pictures'
@@ -24,6 +25,7 @@ export function PlayerPreview({
   row,
   file,
   stats,
+  reg,
   seasonLabel,
   profileId,
   leagueText,
@@ -33,6 +35,8 @@ export function PlayerPreview({
   row: WorldRow
   file: WorldFile
   stats: Map<number, PlayerStats> | null
+  /** Who is a regular this season: the scale of the pizza (regulars.ts) */
+  reg: Regulars | null
   seasonLabel: string | null
   profileId: string | null
   leagueText: string | null
@@ -61,19 +65,19 @@ export function PlayerPreview({
   const career = useCurrentCareer()
   const bench = useProfileBench(career.id, profile)
   const result = useMemo(() => {
-    if (!profile || !stats) return null
+    if (!profile || !stats || !reg) return null
     const { parts, poolSize, marks } = pizzaParts(
       profile,
       [row[0]],
       pool,
       stats,
-      config.pizza.minMinutes,
+      reg,
       config.pizza.pool === 'league' ? (row[28] ?? null) : null,
       bench.lines,
     )
     const mine = parts.get(row[0]) ?? []
     return { parts: mine, poolSize, score: pizzaScore(mine), marks }
-  }, [profile, stats, row, pool, config.pizza, bench.lines])
+  }, [profile, stats, reg, row, pool, config.pizza, bench.lines])
   const s = stats?.get(row[0])
   const slices = profile ? pizzaSlices(profile) : []
 
@@ -174,7 +178,7 @@ export function PlayerPreview({
             series={[{ name: row[1], color: '#4aa3ff', parts: result.parts, score: result.score }]}
             colors={config.pizza.colors}
             bench={{ ...bench, marks: result.marks }}
-            note={`Against ${result.poolSize.toLocaleString()} players who play ${profile.name} positions with at least ${config.pizza.minMinutes} minutes${seasonLabel ? `, ${seasonLabel}` : ''}.`}
+            note={`Against ${result.poolSize.toLocaleString()} regulars who play ${profile.name} positions${seasonLabel ? `, ${seasonLabel}` : ''}. ${reg ? needText(reg, row[0], s?.minutes) : ''}`}
           />
           <table className="mt-3 w-full text-sm tabular-nums">
             <thead>
