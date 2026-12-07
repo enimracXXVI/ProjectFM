@@ -36,5 +36,5 @@ __pycache__/
 
 # BepInEx plugins: the game's code and build output
 plugins/.bepinex
-plugins/*/bin/
-plugins/*/obj/
+plugins/**/bin/
+plugins/**/obj/

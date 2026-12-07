@@ -167,16 +167,16 @@ export function NotesPanel({ limit, scope }: { limit?: number; scope?: NoteLink 
       />
 
       {/* Filters */}
-      <div className={scope ? 'hidden' : 'mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center'}>
-        {/* Phones: one row that scrolls sideways; wider screens wrap */}
-        <div className="-mx-1 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-1 sm:contents [&::-webkit-scrollbar]:hidden">
+      <div className={scope ? 'hidden' : 'mt-3 grid gap-2 sm:flex sm:items-center'}>
+        {/* One row, never wrapping: categories scroll sideways when they do not fit beside the search */}
+        <div className="-mx-1 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-1 py-0.5 sm:mx-0 sm:min-w-0 sm:flex-1 sm:px-0 [&::-webkit-scrollbar]:hidden">
           {[{ id: 'all', name: 'All', color: '' }, ...noteCategories].map((c) => (
             <button
               key={c.id}
               type="button"
               onClick={() => setCategory(c.id)}
               className={clsx(
-                'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap',
+                'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap sm:px-2.5 sm:text-[13px]',
                 category === c.id
                   ? 'border-accent bg-accent/15 font-semibold text-text'
                   : 'border-border text-muted hover:text-text',
@@ -197,7 +197,7 @@ export function NotesPanel({ limit, scope }: { limit?: number; scope?: NoteLink 
           placeholder="Search"
           value={query}
           onSearch={setQuery}
-          className={`${field} w-full sm:ml-auto sm:w-48`}
+          className={`${field} w-full sm:w-44 sm:shrink-0`}
         />
       </div>
 

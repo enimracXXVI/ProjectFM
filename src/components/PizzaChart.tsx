@@ -7,7 +7,7 @@ import type { PizzaMark, PizzaPart, PizzaSlice } from '../world/pizza'
 import { versus, type Line, type Target } from '../world/benchmarks'
 
 /** Benchmark lines on the slices: where they fall, their values, each figure's target. */
-export interface PizzaBench {
+interface PizzaBench {
   marks: (PizzaMark | null)[]
   lines: (Line | null)[]
   targets: (Target | undefined)[]
@@ -31,7 +31,7 @@ export function VersusText({ pct, against }: { pct: number; against: Target }) {
   )
 }
 
-export interface PizzaSeries {
+interface PizzaSeries {
   name: string
   color: string
   parts: PizzaPart[]

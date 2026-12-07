@@ -34,7 +34,7 @@ type Config = Pick<
   | 'tacticRules'
 >
 
-export interface BriefingSlot {
+interface BriefingSlot {
   /** FM position in and out of possession (e.g. "DCL", "DMC → DCL"). */
   where: string
   roles: string

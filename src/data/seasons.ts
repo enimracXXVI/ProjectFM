@@ -7,15 +7,13 @@ import { fresh } from '../lib/fresh'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import type { Career, PlayerRow } from './db'
+import { check } from './queries/client'
+import { gunzipText, gzipJson } from '../lib/gzip'
+import { careerFolder, WORLD_BUCKET } from '../lib/storage'
 
-const BUCKET = 'world-data'
+const BUCKET = WORLD_BUCKET
 
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data as T
-}
-
-export interface SeasonSquad {
+interface SeasonSquad {
   /** Year the season starts (2026 = 2026/27). */
   season: number
   /** The squad at the end of the season (null until the season is closed). */
@@ -34,10 +32,7 @@ export function seasonYear(label: string | null | undefined): number | null {
  * Season of a save from its game date: the year it starts in when the date is on or after the
  * season's start month, else the year before. null without a date.
  */
-export function seasonFromDate(
-  gameDate: string | null | undefined,
-  startMonth: number,
-): number | null {
+function seasonFromDate(gameDate: string | null | undefined, startMonth: number): number | null {
   const m = gameDate?.match(/^(\d{4})-(\d{2})/)
   if (!m) return null
   const year = Number(m[1])
@@ -57,20 +52,10 @@ export function saveSeasonOf(
 
 export const seasonText = (year: number) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`
 
-async function folder(careerId: string): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  const user = data.session?.user
-  if (!user) throw new Error('Not signed in')
-  return `${user.id}/${careerId}/squads`
-}
-
-async function gzip(data: unknown): Promise<Blob> {
-  const json = new Blob([JSON.stringify(data)])
-  return new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob()
-}
+const folder = (careerId: string) => careerFolder(careerId, 'squads')
 
 /** Years with a stored squad, newest first. */
-export async function listSquadSeasons(careerId: string): Promise<number[]> {
+async function listSquadSeasons(careerId: string): Promise<number[]> {
   const { data, error } = await supabase.storage.from(BUCKET).list(await folder(careerId))
   if (error) throw new Error(error.message)
   return (data ?? [])
@@ -79,18 +64,17 @@ export async function listSquadSeasons(careerId: string): Promise<number[]> {
     .sort((a, b) => b - a)
 }
 
-export async function loadSquadSeason(careerId: string, season: number): Promise<SeasonSquad> {
+async function loadSquadSeason(careerId: string, season: number): Promise<SeasonSquad> {
   const { data: blob, error } = await supabase.storage
     .from(BUCKET)
     .download(`${await folder(careerId)}/${season}.json.gz`, ...fresh())
   if (error || !blob) return { season, squad: null, left: [] }
-  const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
-  return JSON.parse(text) as SeasonSquad
+  return JSON.parse(await gunzipText(blob)) as SeasonSquad
 }
 
 async function saveSquadSeason(careerId: string, file: SeasonSquad): Promise<void> {
   const path = `${await folder(careerId)}/${file.season}.json.gz`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, await gzip(file), {
+  const { error } = await supabase.storage.from(BUCKET).upload(path, await gzipJson(file), {
     upsert: true,
     contentType: 'application/gzip',
     cacheControl: '0',

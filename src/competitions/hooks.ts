@@ -4,7 +4,7 @@ import { listSeasons, loadSeason } from './storage'
 import { onlySeason, seasonsIn } from './split'
 
 /** A season to show, and the stored file its fixtures are in. */
-export interface SeasonEntry {
+interface SeasonEntry {
   season: number
   updatedAt: string
   /** The stored season file holding it: the same season, or (a new season the save already
@@ -16,7 +16,7 @@ export interface SeasonEntry {
  * Seasons to show, newest first: every stored season, plus any season the newest stored
  * file already has fixtures for (Serie A's next calendar before the next import).
  */
-export function useSeasons(careerId: string) {
+function useSeasons(careerId: string) {
   return useQuery({
     queryKey: ['competitions', careerId, 'seasons'],
     queryFn: async (): Promise<SeasonEntry[]> => {

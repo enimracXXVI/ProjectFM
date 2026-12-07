@@ -9,12 +9,12 @@ import type { RoleDef } from '../data/roles'
 import { COMPLEXITY_MAX, roleIdOf, type FmInstruction } from './fm'
 import type { TacticSlot } from './types'
 
-export interface ComplexityItem {
+interface ComplexityItem {
   label: string
   points: number
 }
 
-export interface PlayerComplexity {
+interface PlayerComplexity {
   slot: number
   points: number
   items: ComplexityItem[]

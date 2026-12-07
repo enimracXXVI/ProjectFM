@@ -4,7 +4,7 @@ import { Masonry } from '../Masonry'
 import { InfoTip } from '../ChartFrame'
 import { clsx } from 'clsx'
 import { needText, regulars } from '../../world/regulars'
-import { TEXT, useUrlState } from '../../lib/urlState'
+import { useUrlState, oneOf } from '../../lib/urlState'
 import { useMemo } from 'react'
 import { scoreTextColor } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
@@ -62,7 +62,11 @@ export function SeasonStatsPanel({
   const { data: seasons, isPending: listing } = useStatsSeasons(career.id)
   const [picked, setPicked] = useUrlState<number | null>('stats-season', null)
   const season = picked ?? seasons?.[0] ?? null
-  const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
+  const [kind, setKind] = useUrlState<StatKind>(
+    'stats-kind',
+    'overall',
+    oneOf({ overall: true, league: true, cup: true, continental: true }),
+  )
   const { data: file, isPending, error } = useSeasonStats(career.id, season)
   const s = useMemo(() => (file ? statsIndex(file, kind).get(uid) : undefined), [file, kind, uid])
   const { line, within } = useBenchmarks(career.id)

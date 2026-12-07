@@ -2,7 +2,7 @@ import { Trophy } from 'lucide-react'
 import { clsx } from 'clsx'
 import { Link } from 'react-router-dom'
 import { Emblem } from '../components/Emblem'
-import { PageHeader, Placeholder } from '../components/ui'
+import { PageHeader, ImportButton, Placeholder } from '../components/ui'
 import type { Achievement } from '../competitions/records'
 import { useAllCompetitions } from '../competitions/hooks'
 import { achievements } from '../competitions/records'
@@ -27,12 +27,7 @@ export function Achievements() {
       ) : error ? (
         <Placeholder>{error.message}</Placeholder>
       ) : list.length === 0 ? (
-        <Placeholder>
-          Import your save to see your standings.{' '}
-          <Link to="/import" className="text-accent underline">
-            Import
-          </Link>
-        </Placeholder>
+        <Placeholder action={<ImportButton />}>Import your save to see your standings.</Placeholder>
       ) : (
         <>
           <section className="relative mb-5 overflow-hidden card p-5">

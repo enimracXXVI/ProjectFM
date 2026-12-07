@@ -10,13 +10,13 @@ export interface MyGame {
 }
 
 /** Every game of the club this season, all competitions, by date. */
-export function myGames(file: CompetitionsFile): MyGame[] {
+function myGames(file: CompetitionsFile): MyGame[] {
   return file.competitions
     .flatMap((comp) => myFixtures(file, comp).map((f) => ({ f, comp })))
     .sort((a, b) => (a.f.date ?? '').localeCompare(b.f.date ?? ''))
 }
 
-export interface SeasonSummary {
+interface SeasonSummary {
   last: MyGame[]
   next: MyGame | null
   league: { comp: SaveCompetition; row: TableRow; clubs: number } | null

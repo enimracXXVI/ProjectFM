@@ -3,6 +3,8 @@
     ProjectFM's BepInEx plugins for FM27. They build against the user's own BepInEx: copy
     FM27's BepInEx\core and BepInEx\interop folders into plugins/.bepinex (not committed, as
     they hold the game's code). Build with: dotnet build -c Release plugins/<Name>
+    Test-bench and research tools (Dev Loader and its test modules, Screen Dump) sit in
+    plugins/dev: dotnet build -c Release plugins/dev/<Name>. They are not shipped.
   -->
   <PropertyGroup>
     <BepInExDir Condition="'$(BepInExDir)' == ''">$(MSBuildThisFileDirectory).bepinex/</BepInExDir>

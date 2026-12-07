@@ -7,7 +7,7 @@
 import type { Fixture } from './types'
 
 export type Venue = 'all' | 'home' | 'away'
-export type Outcome = 'W' | 'D' | 'L'
+type Outcome = 'W' | 'D' | 'L'
 
 export interface TableRow {
   club: number

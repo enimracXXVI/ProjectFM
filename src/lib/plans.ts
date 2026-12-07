@@ -11,8 +11,8 @@ export const PLAN_KINDS: PlanKind[] = ['sell', 'loan', 'move']
 const OLD_MOVES = ['promote', 'demote']
 
 /** Keys in players.extra. */
-export const PLAN_KEY = 'plan'
-export const PLAN_TEAM_KEY = 'planTeam'
+const PLAN_KEY = 'plan'
+const PLAN_TEAM_KEY = 'planTeam'
 export const RIVALS_KEY = 'rivals'
 
 /** Teams a player can be moved to (the two he is not in). */

@@ -6,6 +6,8 @@
  */
 import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
+import { gunzipText, gzipJson } from '../lib/gzip'
+import { careerFolder, WORLD_BUCKET } from '../lib/storage'
 
 export interface CaHistory {
   version: 1
@@ -18,15 +20,10 @@ export interface CaHistory {
   firstAt?: Record<string, string | null>
 }
 
-const BUCKET = 'world-data'
+const BUCKET = WORLD_BUCKET
 export const CA_HISTORY_NAME = 'ca-history.json.gz'
 
-async function path(careerId: string): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  const user = data.session?.user
-  if (!user) throw new Error('Not signed in')
-  return `${user.id}/${careerId}/${CA_HISTORY_NAME}`
-}
+const path = async (careerId: string) => `${await careerFolder(careerId)}/${CA_HISTORY_NAME}`
 
 const empty = (): CaHistory => ({ version: 1, seasons: {}, at: {}, first: {}, firstAt: {} })
 
@@ -39,8 +36,7 @@ export async function loadCaHistory(careerId: string): Promise<CaHistory> {
   if (!list?.some((f) => f.name === CA_HISTORY_NAME)) return empty()
   const { data: blob, error } = await supabase.storage.from(BUCKET).download(p, ...fresh())
   if (error || !blob) throw new Error(error?.message ?? 'Download failed')
-  const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
-  const parsed = JSON.parse(text) as Partial<CaHistory>
+  const parsed = JSON.parse(await gunzipText(blob)) as Partial<CaHistory>
   return {
     version: 1,
     seasons: parsed.seasons ?? {},
@@ -68,8 +64,7 @@ export async function saveCaSeason(
   }
   history.seasons[key] = ca
   history.at[key] = gameDate
-  const json = new Blob([JSON.stringify(history)])
-  const blob = await new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob()
+  const blob = await gzipJson(history)
   const { error } = await supabase.storage.from(BUCKET).upload(await path(careerId), blob, {
     upsert: true,
     contentType: 'application/gzip',
@@ -85,7 +80,7 @@ export function caOfRows(rows: readonly (readonly unknown[])[]): Record<string, 
   return out
 }
 
-export interface CaBase {
+interface CaBase {
   /** The season compared with (start year). */
   season: number
   /** True: the start of `season` (its first import); false: its end (its last import). */
@@ -96,7 +91,7 @@ export interface CaBase {
 }
 
 /** What CA can be compared with: the start of this season, then the end of earlier ones. */
-export interface CaChoice {
+interface CaChoice {
   value: string
   season: number
   start: boolean

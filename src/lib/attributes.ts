@@ -33,7 +33,7 @@ export function valueColor(name: string, v: AttributeValue | undefined): string 
 }
 
 /** A 0–100 score on the 1–20 attribute scale (0 → 1, 100 → 20), for the same colours. */
-export const scoreAsAttr = (score: number) => 1 + (score / 100) * 19
+const scoreAsAttr = (score: number) => 1 + (score / 100) * 19
 
 /** Text colour for a 0–100 score (role fit), matching the attribute colours. */
 export const scoreTextColor = (score: number) => attrColor(scoreAsAttr(score))

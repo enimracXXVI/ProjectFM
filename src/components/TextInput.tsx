@@ -15,7 +15,7 @@ import {
 const LAYOUT =
   /^(?:[a-z0-9]+:)*!?(?:flex-1|flex-none|grow|grow-0|shrink|shrink-0|basis-\S+|col-span-\S+|col-start-\S+|row-span-\S+|w-\S+|max-w-\S+|min-w-\S+|self-\S+|justify-self-\S+|order-\S+|m-\S+|mx-\S+|my-\S+|mt-\S+|mb-\S+|ml-\S+|mr-\S+|ms-\S+|me-\S+|-m\S*)$/
 
-export type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
+type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
   /** Called on Enter, when the box loses focus, and after the X empties it. */
   onCommit?: (value: string) => void
   ref?: Ref<HTMLInputElement>

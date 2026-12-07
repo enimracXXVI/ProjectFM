@@ -1,10 +1,9 @@
 import { clsx } from 'clsx'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { CopyName } from './CopyName'
 import { Face } from './Pictures'
 
-export interface CardFigure {
+interface CardFigure {
   label: string
   value: ReactNode
   className?: string
@@ -12,9 +11,11 @@ export interface CardFigure {
 }
 
 /**
- * A player as a card on phones: the same look for your squad and the world. Shirt number
- * (squad), face, name, badges, then on the right the scores and age; a line with positions,
- * nation and club; and the figures that matter for the list as a small grid.
+ * A player as a card on phones: the same look for your squad and the world. First line: shirt
+ * number (squad), face and the name, with the whole width so it is rarely cut. Second line:
+ * positions, nation and club, then on the right the badges (status, plans), the scores and
+ * age. Then the figures that matter for the list as a small grid. (Copying a name is on the
+ * player's page.)
  */
 export function PlayerCard({
   to,
@@ -51,30 +52,26 @@ export function PlayerCard({
       className={clsx('block card p-3 active:bg-surface-2', dim && 'opacity-50')}
       style={style}
     >
-      <div className="@container flex items-center gap-2">
+      <div className="flex items-center gap-2">
         {number !== undefined && (
           <span className="w-6 shrink-0 text-right text-sm font-bold text-muted tabular-nums">
             {number ?? ''}
           </span>
         )}
         <Face id={faceId} className="size-9 shrink-0 rounded-full ring-1 ring-white/10" />
-        <span className="min-w-0 truncate font-semibold" style={nameStyle} title={nameTitle}>
+        <span className="min-w-0 flex-1 truncate font-semibold" style={nameStyle} title={nameTitle}>
           {name}
         </span>
-        <CopyName name={name} className="-my-1" />
-        {badges && (
-          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">{badges}</span>
-        )}
-        <span className="ml-auto flex shrink-0 items-center gap-2 text-sm">{right}</span>
       </div>
-      {meta && (
-        <div
-          className={clsx(
-            'mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted',
-            indent,
-          )}
-        >
-          {meta}
+      {(meta || badges || right) && (
+        <div className={clsx('-mt-1.5 flex items-center gap-2', indent)}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            {meta}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
+            {badges && <span className="flex items-center gap-1">{badges}</span>}
+            {right}
+          </div>
         </div>
       )}
       {!!figures?.length && (

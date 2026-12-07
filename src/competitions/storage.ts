@@ -2,26 +2,19 @@ import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
 import { getCachedWorld, setCachedWorld, deleteCachedWorld } from '../world/cache'
 import type { CompetitionsFile } from './types'
+import { gunzipText, gzipJson } from '../lib/gzip'
+import { careerFolder, WORLD_BUCKET } from '../lib/storage'
 
-const BUCKET = 'world-data'
+const BUCKET = WORLD_BUCKET
 
-async function folder(careerId: string): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  const user = data.session?.user
-  if (!user) throw new Error('Not signed in')
-  return `${user.id}/${careerId}/competitions`
-}
+const folder = (careerId: string) => careerFolder(careerId, 'competitions')
 
 const cacheKey = (careerId: string, season: number) => `competitions:${careerId}:${season}`
 
-async function gzip(data: unknown): Promise<Blob> {
-  const json = new Blob([JSON.stringify(data)])
-  return new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob()
-}
+const gzip = gzipJson
 
 async function gunzip(blob: Blob): Promise<CompetitionsFile> {
-  const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text()
-  return JSON.parse(text) as CompetitionsFile
+  return JSON.parse(await gunzipText(blob)) as CompetitionsFile
 }
 
 /**

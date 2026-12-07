@@ -77,7 +77,7 @@ export function slotScore(p: PlayerRow, slot: TacticSlot, ctx: FitContext): numb
   return scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
 }
 
-export interface SlotFit {
+interface SlotFit {
   slot: number
   player: PlayerRow | null
   score: number | null

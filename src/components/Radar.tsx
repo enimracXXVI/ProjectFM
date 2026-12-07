@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { CHART_BOX, ChartCard, ChartTip } from './ChartFrame'
 
-export interface RadarSeries {
+interface RadarSeries {
   name: string
   color: string
   /** One value per axis (1–20); null when unknown. */

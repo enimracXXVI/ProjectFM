@@ -92,7 +92,7 @@ export function slotPositions(code: PositionCode): string[] {
   return [`${base} (${side})`]
 }
 
-export interface BestXiSlot {
+interface BestXiSlot {
   slot: number
   position: PositionCode
   player: PlayerSeason | null

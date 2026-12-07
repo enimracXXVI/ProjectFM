@@ -3,12 +3,7 @@ import { leagueName, levelOf } from '../world/leagues'
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NotesPanel } from '../components/NotesPanel'
-import {
-  ProfileStrip,
-  ProfileTab,
-  ProfileTabs,
-  type ProfileData,
-} from '../components/profile/Profile'
+import { ProfileStrip, ProfileTab, ProfileTabs } from '../components/profile/Profile'
 import { FindSimilar } from '../components/profile/FindSimilar'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { ClubCrest, Flag } from '../components/Pictures'
@@ -23,10 +18,11 @@ import { useCurrentCareer } from '../lib/career'
 import { compareUrlWith } from '../lib/compare'
 import { useConfig } from '../lib/config'
 import { eur, eurWagePerYear } from '../lib/money'
-import { TEXT, useUrlState } from '../lib/urlState'
+import { useUrlState, oneOf } from '../lib/urlState'
 import { useWorld } from '../world/hooks'
 import { rowToPlayer } from '../world/world'
 import { ReachLines } from './PlayerDetail'
+import { type ProfileData } from '../components/profile/shared'
 
 type Tab = 'profile' | 'stats' | 'contract' | 'notes'
 
@@ -35,7 +31,11 @@ export function WorldPlayer() {
   const career = useCurrentCareer()
   const config = useConfig()
   const navigate = useNavigate()
-  const [tab, setTab] = useUrlState<Tab>('tab', 'profile', TEXT as never)
+  const [tab, setTab] = useUrlState<Tab>(
+    'tab',
+    'profile',
+    oneOf({ profile: true, stats: true, contract: true, notes: true }),
+  )
   const { data, isPending, error } = useWorld(career.id)
   const { data: squad } = usePlayers(career.id)
 

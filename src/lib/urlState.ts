@@ -14,7 +14,7 @@ export function useUrlState<T>(
   const read = (raw: string | null) => {
     if (raw === null) return initial
     try {
-      return codec.parse(raw)
+      return fitShape(initial, codec.parse(raw))
     } catch {
       return initial
     }
@@ -33,6 +33,24 @@ export function useUrlState<T>(
   return [value, set]
 }
 
+/**
+ * A value read from the address in the shape the page expects, so a link written or edited by
+ * hand cannot break the page: one value where a list is expected becomes a list of one, a
+ * number where text is expected becomes text, anything else of the wrong kind is the default.
+ */
+export function fitShape<T>(initial: T, value: unknown): T {
+  if (Array.isArray(initial)) {
+    if (Array.isArray(value)) return value as T
+    return (typeof value === 'string' || typeof value === 'number' ? [value] : initial) as T
+  }
+  if (initial === null || initial === undefined) return value as T
+  if (Array.isArray(value)) return initial
+  if (typeof initial === 'string' && typeof value === 'number') return String(value) as T
+  if (typeof initial !== typeof value) return initial
+  if (typeof value === 'number' && Number.isNaN(value)) return initial
+  return value as T
+}
+
 const JSON_CODEC = {
   // Links written by hand (?tactic=<id>) are plain text, not JSON
   parse: (s: string) => {
@@ -48,6 +66,20 @@ const JSON_CODEC = {
 
 /** Plain text, e.g. a tab name or a search box. */
 export const TEXT = { parse: (s: string) => s, format: (s: string) => s }
+
+/**
+ * One of a fixed set of choices (a tab, a view…), each listed as a key, so leaving one out is a
+ * type error. A value the page does not know (an old or hand-edited link) reads as the default.
+ */
+export function oneOf<T extends string>(choices: Record<T, true>) {
+  return {
+    parse: (s: string): T => {
+      if (!Object.hasOwn(choices, s)) throw new Error(`Unknown choice: ${s}`)
+      return s as T
+    },
+    format: (v: T) => v,
+  }
+}
 
 /** On / off. */
 export const BOOL = { parse: (s: string) => s === '1', format: (b: boolean) => (b ? '1' : '0') }

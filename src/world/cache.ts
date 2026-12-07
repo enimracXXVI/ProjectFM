@@ -11,7 +11,7 @@ function open(): Promise<IDBDatabase> {
   })
 }
 
-export interface CachedWorld {
+interface CachedWorld {
   updatedAt: string
   blob: Blob
 }

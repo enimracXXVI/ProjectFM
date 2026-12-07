@@ -18,7 +18,7 @@ import {
   type Tie,
   type TieSide,
 } from '../competitions/view'
-import { NUM, TEXT, useUrlState } from '../lib/urlState'
+import { NUM, TEXT, useUrlState, oneOf } from '../lib/urlState'
 import { FixtureRow, ResultBadge, Tabs } from './competitionParts'
 
 const fmtDate = (d: string | null) =>
@@ -64,7 +64,11 @@ export function CupRounds({
   const groups = useMemo(() => groupRounds(rounds), [rounds])
   const flags = useMemo(() => isInternational(comp.fixtures), [comp.fixtures])
   const columns = useMemo(() => bracket(rounds), [rounds])
-  const [view, setView] = useUrlState<'rounds' | 'bracket'>('view', 'rounds', TEXT as never)
+  const [view, setView] = useUrlState<'rounds' | 'bracket'>(
+    'view',
+    'rounds',
+    oneOf({ rounds: true, bracket: true }),
+  )
   const mineIn = (g: RoundGroup) =>
     g.parts.some(({ round }) =>
       gamesOf(round).some((f) => f.home === file.club || f.away === file.club),
@@ -77,7 +81,7 @@ export function CupRounds({
     groups.filter(played).at(-1)?.key ??
     groups[0]?.key ??
     ''
-  const [picked, setPicked] = useUrlState<string>('round', fallback, TEXT as never)
+  const [picked, setPicked] = useUrlState('round', fallback, TEXT)
   const current = groups.find((g) => g.key === picked) ?? groups.find((g) => g.key === fallback)
   if (!current) return <p className="text-sm text-muted">No rounds yet.</p>
   return (
@@ -433,7 +437,11 @@ function LeaguePhase({
   flags: boolean
   zones: { direct: number; playoff: number } | null
 }) {
-  const [view, setView] = useUrlState<'table' | 'matchdays'>('phase-view', 'table', TEXT as never)
+  const [view, setView] = useUrlState<'table' | 'matchdays'>(
+    'phase-view',
+    'table',
+    oneOf({ table: true, matchdays: true }),
+  )
   const mds = matchdayCount(fixtures)
   const lastPlayed = fixtures
     .filter((f) => f.played)

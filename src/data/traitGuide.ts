@@ -24,7 +24,3 @@ export function guideFor(trait: string, list: TraitGuideEntry[]): TraitGuideEntr
   if (!own && !fm) return null
   return { trait, suits: own?.suits ?? fm?.suits ?? [], about: own?.about ?? fm?.about }
 }
-
-/** What suits a trait, by its name. */
-export const suitsFor = (trait: string, list: TraitGuideEntry[]) =>
-  guideFor(trait, list)?.suits ?? null

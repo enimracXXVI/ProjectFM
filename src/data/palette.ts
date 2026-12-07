@@ -7,7 +7,7 @@ import tailwindTheme from 'tailwindcss/theme.css?raw'
 import { DEFAULT_BADGE } from './statusInfo'
 import { SERIES_COLORS } from '../lib/seriesColors'
 
-export interface Swatch {
+interface Swatch {
   name: string
   hex: string
   rgb: [number, number, number]
@@ -39,7 +39,7 @@ export function oklchToRgb(text: string): [number, number, number] | null {
   ]
 }
 
-export function hexToRgb(hex: string): [number, number, number] {
+function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '')
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number]
 }

@@ -23,7 +23,7 @@ import {
   type LeagueInfo,
 } from './dump'
 
-export type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
+type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
 export const READER_VERSION = 48
@@ -208,7 +208,7 @@ export function contractFields(c: SaveData['contracts'][number]): Record<string,
 }
 
 /** The player's real name when it differs from the name FM shows. */
-export function realName(p: SaveData['players'][number]): Record<string, string> {
+function realName(p: SaveData['players'][number]): Record<string, string> {
   const full = p.legalName || p.fullName
   return { 'Full name': full && full !== p.name ? full : '' }
 }
@@ -219,7 +219,7 @@ const per90 = (v: unknown, minutes: number) => dp2(minutes > 0 ? (num(v) / minut
 const pct = (a: unknown, b: unknown) => `${num(b) > 0 ? Math.round((num(a) / num(b)) * 100) : 0}%`
 
 /** Stats columns, keyed like FM's stats view export where the save has the figure. */
-export function statsFields(s: SaveData['stats'][number]): Record<string, string> {
+function statsFields(s: SaveData['stats'][number]): Record<string, string> {
   const min = num(s.minutes)
   const subs = num(s.substitute_appearances)
   const out: Record<string, string> = {
@@ -262,7 +262,7 @@ export function statsFields(s: SaveData['stats'][number]): Record<string, string
   return out
 }
 
-export interface SavePlayerUpdate {
+interface SavePlayerUpdate {
   uniqueId: number
   leftFoot: string | null
   rightFoot: string | null
@@ -338,7 +338,7 @@ export const KNOWLEDGE_WORDS: Record<number, string> = {
   100: 'Complete',
 }
 export const knowledgeWord = (n: number) => withValue(KNOWLEDGE_WORDS[n] ?? UNKNOWN_WORD, n)
-export const isUnconfirmedKnowledge = isUnknownWord
+const isUnconfirmedKnowledge = isUnknownWord
 
 const NATIONS = fmNations as Record<string, string>
 /** Nation name for an FM database id (names taken from the user's own dump). */
@@ -363,7 +363,7 @@ const SCOUT_ATTR: [string, string, number][] = [
   ['tactical_knowledge', 'Tactical Knowledge', 5],
 ]
 
-export interface SaveScout {
+interface SaveScout {
   fm_uid: number
   name: string
   age: number | null

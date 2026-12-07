@@ -7,14 +7,9 @@ import { SeasonStatsPanel } from '../components/profile/SeasonStatsPanel'
 import { useWorld } from '../world/hooks'
 import { useMemo } from 'react'
 import { DevChart } from '../components/profile/DevChart'
-import {
-  ProfileStrip,
-  ProfileTab,
-  ProfileTabs,
-  type ProfileData,
-} from '../components/profile/Profile'
+import { ProfileStrip, ProfileTab, ProfileTabs } from '../components/profile/Profile'
 import { StatusChip } from '../components/StatusChip'
-import { TeamSelect } from '../components/TeamSelect'
+import { TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Flag } from '../components/Pictures'
 import { FindSimilar } from '../components/profile/FindSimilar'
@@ -37,8 +32,9 @@ import { useCurrentCareer } from '../lib/career'
 import { compareUrlWith } from '../lib/compare'
 import { useConfig } from '../lib/config'
 import { reachBand, reachForHeight } from '../lib/reach'
-import { TEXT, useUrlState } from '../lib/urlState'
+import { useUrlState, oneOf } from '../lib/urlState'
 import { FOCUS_KEY } from '../training/focus'
+import { type ProfileData } from '../components/profile/shared'
 
 const HIDDEN_LIST = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
 
@@ -49,7 +45,11 @@ export function PlayerDetail() {
   const config = useConfig()
   const career = useCurrentCareer()
   const navigate = useNavigate()
-  const [urlTab, setTab] = useUrlState<Tab | 'notes'>('tab', 'profile', TEXT as never)
+  const [urlTab, setTab] = useUrlState<Tab | 'notes'>(
+    'tab',
+    'profile',
+    oneOf({ profile: true, development: true, contract: true, stats: true, notes: true }),
+  )
   // Notes moved onto the Profile tab: old links to the Notes tab land there
   const tab: Tab = urlTab === 'notes' ? 'profile' : urlTab
   const { data: p, isPending, error } = usePlayer(id)
@@ -74,7 +74,7 @@ export function PlayerDetail() {
     trainedBy: focus?.name,
     feet: [p.left_foot, p.right_foot],
     info: [
-      { label: 'Team', value: <TeamSelect player={p} /> },
+      { label: 'Team', value: <TeamName player={p} /> },
       { label: 'Height', value: p.height_cm ? `${p.height_cm} cm` : null },
       { label: 'Personality', value: p.personality },
       ...(status ? [{ label: 'Status', value: status }] : []),

@@ -10,19 +10,11 @@ import {
   squadCheck,
   teamConflicts,
 } from './ideas'
-import {
-  applyPlayers,
-  applyTeam,
-  buildAll,
-  candidateShapes,
-  ideaShapes,
-  playerSuggestions,
-  PLAYER_RULES,
-  TEAM_RULES,
-  teamSuggestions,
-} from './builder'
+import { buildAll, candidateShapes, ideaShapes } from './builder'
 import { defaultTeamCodes } from './fm'
 import { FORMATIONS } from './positions'
+import { applyPlayers, playerSuggestions, PLAYER_RULES } from './playerRules'
+import { applyTeam, TEAM_RULES, teamSuggestions } from './teamRules'
 
 const ATTRS = Object.keys(DEFAULT_CONFIG.attributes)
 const player = (id: string, positions: string, v: number, extra: Record<string, number> = {}) =>
