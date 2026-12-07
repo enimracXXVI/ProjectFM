@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Emblem } from '../components/Emblem'
 import { InfoTip } from '../components/ChartFrame'
-import { leagueTable, matchdayCount, matchdayOf } from '../competitions/league'
+import { leaguePhaseTable, matchdayCount, matchdayOf } from '../competitions/league'
 import type { CompetitionsFile, Fixture, SaveCompetition } from '../competitions/types'
 import {
   bracket,
@@ -447,7 +447,7 @@ function LeaguePhase({
     .filter((f) => f.played)
     .reduce((m, f) => Math.max(m, matchdayOf(f)), 1)
   const [md, setMd] = useUrlState<number>('md', lastPlayed, NUM)
-  const rows = useMemo(() => leagueTable(fixtures), [fixtures])
+  const rows = useMemo(() => leaguePhaseTable(fixtures, file.squads), [fixtures, file.squads])
   const info = useMemo(() => {
     const m = new Map<number, { nation?: number | null; crest?: number | null }>()
     for (const f of fixtures) {
@@ -477,6 +477,27 @@ function LeaguePhase({
             ]}
           />
         </div>
+        <span className="mb-3">
+          <InfoTip
+            label="Teams level on points"
+            text={
+              <span className="grid gap-1">
+                <span>Teams level on points, UEFA&apos;s rules (Article 18):</span>
+                <span>
+                  1. Goal difference · 2. Goals scored · 3. Away goals · 4. Wins · 5. Away wins
+                </span>
+                <span>
+                  Once every game is played: 6. Opponents&apos; points · 7. Opponents&apos; goal
+                  difference · 8. Opponents&apos; goals · 9. Fewer disciplinary points (yellow 1,
+                  red 3; only when FM kept the match reports)
+                </span>
+                <span className="text-muted">
+                  Still level: by name (UEFA then uses the club coefficient, not in the save).
+                </span>
+              </span>
+            }
+          />
+        </span>
         {zones && (
           <span className="mb-3">
             <InfoTip

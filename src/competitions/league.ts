@@ -189,3 +189,81 @@ export function positionsByMatchday(fixtures: Fixture[]): Map<number, number[]> 
 export function matchCountLabel(fixtures: Fixture[]): string {
   return `${fixtures.filter(isPlayed).length} of ${fixtures.length} games played.`
 }
+
+/** A match report's cards (both teams), as the save keeps them. */
+export interface ReportCards {
+  date: string
+  home: number
+  away: number
+  homePlayers?: { yellow: number; red: number }[]
+  awayPlayers?: { yellow: number; red: number }[]
+}
+
+/** UEFA disciplinary points of one team's players in a match: red 3 (sent off for two yellows
+ *  too), yellow 1. */
+const discipline = (players: { yellow: number; red: number }[]) =>
+  players.reduce((s, p) => s + (p.red > 0 ? 3 : Math.min(p.yellow, 1)), 0)
+
+/**
+ * A UEFA league phase (Champions League, Europa League, Conference League), UEFA's rules
+ * (Article 18): points, then goal difference, goals scored, away goals, wins, away wins.
+ * Once every game is played, then: points, goal difference and goals of the opponents
+ * played, then fewer disciplinary points (only when every game of both teams has a match
+ * report). Still level: by short name (UEFA's club coefficient is not in the save).
+ */
+export function leaguePhaseTable(fixtures: Fixture[], reports: ReportCards[] = []): TableRow[] {
+  const rows = tally(fixtures, 'all', clubsOf(fixtures))
+  const byClub = new Map(rows.map((r) => [r.club, r]))
+  const played = fixtures.filter(isPlayed)
+  const complete = fixtures.length > 0 && played.length === fixtures.length
+  const reportOf = new Map(reports.map((r) => [`${r.date.slice(0, 10)}|${r.home}|${r.away}`, r]))
+  const extra = new Map(
+    rows.map((r) => [
+      r.club,
+      { awayGoals: 0, awayWins: 0, oppPoints: 0, oppGd: 0, oppGf: 0, cards: 0 as number | null },
+    ]),
+  )
+  for (const f of played) {
+    const report = reportOf.get(`${(f.date ?? '').slice(0, 10)}|${f.home}|${f.away}`)
+    for (const [club, opp, gf, ga, home] of [
+      [f.home!, f.away!, f.hg!, f.ag!, true],
+      [f.away!, f.home!, f.ag!, f.hg!, false],
+    ] as const) {
+      const e = extra.get(club)
+      const o = byClub.get(opp)
+      if (!e || !o) continue
+      if (!home) {
+        e.awayGoals += gf
+        if (gf > ga) e.awayWins++
+      }
+      e.oppPoints += o.points
+      e.oppGd += o.gd
+      e.oppGf += o.gf
+      const players = home ? report?.homePlayers : report?.awayPlayers
+      e.cards = e.cards === null || !players ? null : e.cards + discipline(players)
+    }
+  }
+  rows.sort((a, b) => {
+    const x = extra.get(a.club)!
+    const y = extra.get(b.club)!
+    const steps = [
+      b.points - a.points,
+      b.gd - a.gd,
+      b.gf - a.gf,
+      y.awayGoals - x.awayGoals,
+      b.won - a.won,
+      y.awayWins - x.awayWins,
+      ...(complete
+        ? [
+            y.oppPoints - x.oppPoints,
+            y.oppGd - x.oppGd,
+            y.oppGf - x.oppGf,
+            x.cards !== null && y.cards !== null ? x.cards - y.cards : 0,
+          ]
+        : []),
+    ]
+    return steps.find((d) => d !== 0) ?? a.short.localeCompare(b.short)
+  })
+  rows.forEach((r, i) => (r.position = i + 1))
+  return rows
+}
