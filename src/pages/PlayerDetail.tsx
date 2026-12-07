@@ -7,12 +7,7 @@ import { SeasonStatsPanel } from '../components/profile/SeasonStatsPanel'
 import { useWorld } from '../world/hooks'
 import { useMemo } from 'react'
 import { DevChart } from '../components/profile/DevChart'
-import {
-  ProfileStrip,
-  ProfileTab,
-  ProfileTabs,
-  type ProfileData,
-} from '../components/profile/Profile'
+import { ProfileStrip, ProfileTab, ProfileTabs } from '../components/profile/Profile'
 import { StatusChip } from '../components/StatusChip'
 import { TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
@@ -39,6 +34,7 @@ import { useConfig } from '../lib/config'
 import { reachBand, reachForHeight } from '../lib/reach'
 import { TEXT, useUrlState } from '../lib/urlState'
 import { FOCUS_KEY } from '../training/focus'
+import { type ProfileData } from '../components/profile/shared'
 
 const HIDDEN_LIST = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
 

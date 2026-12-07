@@ -24,14 +24,7 @@ import {
   type FitContext,
 } from '../tactics/analysis'
 import { firstTeam, slotPosition } from '../tactics/assistant'
-import {
-  applyPlayers,
-  buildAll,
-  ideaShapes,
-  playerSuggestions,
-  teamSuggestions,
-  type BuiltTactic,
-} from '../tactics/builder'
+import { buildAll, ideaShapes, type BuiltTactic } from '../tactics/builder'
 import { defaultTeamCodes, fmPositions, inFmPositionOrder, rolesAt, shapeOf } from '../tactics/fm'
 import {
   applyCodes,
@@ -46,6 +39,8 @@ import {
 import { POSITION_TEXT, formationLabel } from '../tactics/positions'
 import type { TacticSlot } from '../tactics/types'
 import { roleWarnings } from '../tactics/warnings'
+import { applyPlayers, playerSuggestions } from '../tactics/playerRules'
+import { teamSuggestions } from '../tactics/teamRules'
 
 type Step = 'idea' | 'shape' | 'roles' | 'team' | 'players' | 'save'
 const STEPS: [Step, string][] = [

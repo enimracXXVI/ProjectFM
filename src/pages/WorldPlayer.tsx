@@ -3,12 +3,7 @@ import { leagueName, levelOf } from '../world/leagues'
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NotesPanel } from '../components/NotesPanel'
-import {
-  ProfileStrip,
-  ProfileTab,
-  ProfileTabs,
-  type ProfileData,
-} from '../components/profile/Profile'
+import { ProfileStrip, ProfileTab, ProfileTabs } from '../components/profile/Profile'
 import { FindSimilar } from '../components/profile/FindSimilar'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { ClubCrest, Flag } from '../components/Pictures'
@@ -27,6 +22,7 @@ import { TEXT, useUrlState } from '../lib/urlState'
 import { useWorld } from '../world/hooks'
 import { rowToPlayer } from '../world/world'
 import { ReachLines } from './PlayerDetail'
+import { type ProfileData } from '../components/profile/shared'
 
 type Tab = 'profile' | 'stats' | 'contract' | 'notes'
 

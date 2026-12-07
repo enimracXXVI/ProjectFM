@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { SettingsShell } from '../../components/SettingsShell'
 import { useConfig } from '../../lib/config'
 import { useSaveConfig } from '../../lib/useSaveConfig'
-import { PLAYER_RULES, TEAM_RULES } from '../../tactics/builder'
+
 import { ROLE_LINKS, TEAM_CONFLICTS } from '../../tactics/ideas'
 import { SettingsSection } from '../../components/SettingsSection'
+import { PLAYER_RULES } from '../../tactics/playerRules'
+import { TEAM_RULES } from '../../tactics/teamRules'
 
 /** The tactic assistant's rules of thumb: each on or off. */
 export function TacticRulesSettings() {

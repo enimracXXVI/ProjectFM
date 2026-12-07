@@ -5,7 +5,7 @@ import { positionCode } from '../../lib/positionOrder'
 import { allRoleFits } from '../../lib/roleFit'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { profileFitsRole } from '../../world/profiles'
-import type { ProfileData } from './Profile'
+import { type ProfileData } from './shared'
 
 /**
  * Opens World with players like this one: in the role highlighted on his profile (else his
