@@ -14,7 +14,7 @@ import {
   type ProfileData,
 } from '../components/profile/Profile'
 import { StatusChip } from '../components/StatusChip'
-import { TeamSelect } from '../components/TeamSelect'
+import { TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Flag } from '../components/Pictures'
 import { FindSimilar } from '../components/profile/FindSimilar'
@@ -74,7 +74,7 @@ export function PlayerDetail() {
     trainedBy: focus?.name,
     feet: [p.left_foot, p.right_foot],
     info: [
-      { label: 'Team', value: <TeamSelect player={p} /> },
+      { label: 'Team', value: <TeamName player={p} /> },
       { label: 'Height', value: p.height_cm ? `${p.height_cm} cm` : null },
       { label: 'Personality', value: p.personality },
       ...(status ? [{ label: 'Status', value: status }] : []),

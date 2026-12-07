@@ -4,7 +4,7 @@ import { Flag } from '../components/Pictures'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DbUpdateNotice } from '../components/DbUpdateNotice'
-import { PageHeader, Placeholder } from '../components/ui'
+import { PageHeader, ImportButton, Placeholder } from '../components/ui'
 import type { StaffRow } from '../data/db'
 import { useStaff } from '../data/hooks'
 import { STAFF_GROUPS, groupOf, jobOrder, type StaffGroup } from '../data/staffJobs'
@@ -82,7 +82,9 @@ export function Staff() {
       )}
       {error && <Placeholder>{error.message}</Placeholder>}
       {!isPending && all.length === 0 && (
-        <Placeholder>No staff yet. Import your FM save to bring in all your staff.</Placeholder>
+        <Placeholder action={<ImportButton />}>
+          No staff yet. Import your FM save to bring in all your staff.
+        </Placeholder>
       )}
       {all.length > 0 && (
         <div className="mb-3">

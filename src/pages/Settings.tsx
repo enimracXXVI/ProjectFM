@@ -3,13 +3,16 @@ import { SearchInput } from '../components/TextInput'
 import { clsx } from 'clsx'
 import {
   Binoculars,
+  ChevronDown,
   ChevronRight,
   Database,
   Dumbbell,
   Shirt,
   Smartphone,
   Upload,
+  UserSearch,
   Users,
+  Wand2,
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -21,7 +24,7 @@ import { useConfig } from '../lib/config'
 import { useChecks } from '../lib/useChecks'
 import { useSaveConfig } from '../lib/useSaveConfig'
 import { setPassword, signOut } from '../lib/authActions'
-import { SETTINGS_GROUPS } from './settings/sections'
+import { SETTINGS_GROUPS, type SettingsGroup } from './settings/sections'
 
 /** Each settings group's icon and colour. */
 const GROUP_ICON: Record<string, [LucideIcon, string]> = {
@@ -31,6 +34,8 @@ const GROUP_ICON: Record<string, [LucideIcon, string]> = {
   'Roles and tactics': [Shirt, 'bg-amber-500/15 text-amber-300'],
   Training: [Dumbbell, 'bg-rose-500/15 text-rose-300'],
   'Staff and scouting': [Binoculars, 'bg-teal-500/15 text-teal-300'],
+  'Player details': [UserSearch, 'bg-emerald-500/15 text-emerald-300'],
+  'Tactic assistant': [Wand2, 'bg-amber-500/15 text-amber-300'],
   'FM game data': [Database, 'bg-slate-400/15 text-slate-300'],
 }
 
@@ -40,6 +45,7 @@ export function SettingsPage() {
   const [password, setValue] = useState('')
   const [confirm, setConfirm] = useState('')
   const [query, setQuery] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const q = query.trim().toLowerCase()
   const [state, setState] = useState<{ busy?: boolean; done?: boolean; error?: unknown }>({})
 
@@ -76,54 +82,9 @@ export function SettingsPage() {
       <div className="gap-4 lg:columns-2 2xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
         <HiddenValuesCard />
 
-        {SETTINGS_GROUPS.map((g) => {
-          const items = g.items.filter(
-            (it) => !q || `${g.title} ${it.label} ${it.hint} ${it.about}`.toLowerCase().includes(q),
-          )
-          if (!items.length) return null
-          return (
-            <Card key={g.title}>
-              <h2 className="mb-2 flex items-center gap-2.5 font-semibold">
-                {GROUP_ICON[g.title] && (
-                  <span
-                    className={clsx(
-                      'grid size-8 shrink-0 place-items-center rounded-lg',
-                      GROUP_ICON[g.title][1],
-                    )}
-                  >
-                    {(() => {
-                      const Icon = GROUP_ICON[g.title][0]
-                      return <Icon className="size-4" aria-hidden />
-                    })()}
-                  </span>
-                )}
-                {g.title}
-                {g.intro && <InfoTip text={g.intro} />}
-              </h2>
-              <ul className="grid">
-                {items.map((it) => (
-                  <li key={it.to}>
-                    <Link
-                      to={it.to}
-                      className="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-2"
-                    >
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium">
-                          {it.to === '/check' && checks.total
-                            ? `${it.label} (${checks.total})`
-                            : it.label}
-                        </span>
-                        <span className="block text-xs text-muted">{it.hint}</span>
-                      </span>
-                      <ChevronRight className="size-4 text-muted" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )
-        })}
-
+        {SETTINGS_GROUPS.filter((g) => !g.advanced).map((g) => (
+          <GroupCard key={g.title} group={g} q={q} checksTotal={checks.total} />
+        ))}
         <Card>
           <p className="text-sm text-muted">Signed in as</p>
           <p className="font-medium break-all">{session?.user.email}</p>
@@ -161,7 +122,85 @@ export function SettingsPage() {
           </form>
         </Card>
       </div>
+
+      {/* Rarely changed pages: closed until opened, open while searching */}
+      <details
+        open={advancedOpen || !!q}
+        onToggle={(e) => !q && setAdvancedOpen(e.currentTarget.open)}
+        className="group mt-2 [&_summary::-webkit-details-marker]:hidden"
+      >
+        <summary className="mb-4 flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-muted select-none hover:text-text">
+          <ChevronDown
+            className="size-4 -rotate-90 transition-transform group-open:rotate-0"
+            aria-hidden
+          />
+          Advanced and FM reference
+          <span className="font-normal">
+            · traits, tactic assistant, training, FM codes and names
+          </span>
+        </summary>
+        <div className="gap-4 lg:columns-2 2xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
+          {SETTINGS_GROUPS.filter((g) => g.advanced).map((g) => (
+            <GroupCard key={g.title} group={g} q={q} checksTotal={checks.total} />
+          ))}
+        </div>
+      </details>
     </>
+  )
+}
+
+/** One settings group: its icon, title and pages (only those matching the search). */
+function GroupCard({
+  group: g,
+  q,
+  checksTotal,
+}: {
+  group: SettingsGroup
+  q: string
+  checksTotal: number
+}) {
+  const items = g.items.filter(
+    (it) => !q || `${g.title} ${it.label} ${it.hint} ${it.about}`.toLowerCase().includes(q),
+  )
+  if (!items.length) return null
+  return (
+    <Card>
+      <h2 className="mb-2 flex items-center gap-2.5 font-semibold">
+        {GROUP_ICON[g.title] && (
+          <span
+            className={clsx(
+              'grid size-8 shrink-0 place-items-center rounded-lg',
+              GROUP_ICON[g.title][1],
+            )}
+          >
+            {(() => {
+              const Icon = GROUP_ICON[g.title][0]
+              return <Icon className="size-4" aria-hidden />
+            })()}
+          </span>
+        )}
+        {g.title}
+        {g.intro && <InfoTip text={g.intro} />}
+      </h2>
+      <ul className="grid">
+        {items.map((it) => (
+          <li key={it.to}>
+            <Link
+              to={it.to}
+              className="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-2"
+            >
+              <span className="flex-1">
+                <span className="block text-sm font-medium">
+                  {it.to === '/check' && checksTotal ? `${it.label} (${checksTotal})` : it.label}
+                </span>
+                <span className="block text-xs text-muted">{it.hint}</span>
+              </span>
+              <ChevronRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
   )
 }
 

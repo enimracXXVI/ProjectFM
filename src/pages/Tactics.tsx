@@ -23,7 +23,7 @@ import { TEXT, useUrlState } from '../lib/urlState'
 import { useConfirm } from '../components/confirm'
 import { DbUpdateNotice } from '../components/DbUpdateNotice'
 import { Button, ErrorText } from '../components/form'
-import { Card, PageHeader, Placeholder } from '../components/ui'
+import { Card, PageHeader, ImportButton, Placeholder } from '../components/ui'
 import { deleteTactic, isMissingTable, saveTactic } from '../data/api'
 import type { PlayerRow } from '../data/db'
 import { usePlayers, useTactics } from '../data/hooks'
@@ -294,7 +294,9 @@ export function Tactics() {
       {current ? (
         <TacticEditor key={current.id + current.updated_at} tactic={current} />
       ) : (
-        <Placeholder>Import your save to bring in your tactics, or create one.</Placeholder>
+        <Placeholder action={<ImportButton />}>
+          Import your save to bring in your tactics, or start one with the buttons above.
+        </Placeholder>
       )}
     </>
   )

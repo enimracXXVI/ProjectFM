@@ -5,7 +5,7 @@ import { ArrowLeft, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { PickList } from '../components/PickList'
-import { Card, PageHeader, Placeholder } from '../components/ui'
+import { Card, PageHeader, ImportButton, Placeholder } from '../components/ui'
 import { saveTactic } from '../data/api'
 import type { PlayerRow } from '../data/db'
 import { roleShort } from '../data/roles'
@@ -199,7 +199,11 @@ export function TacticAssistant() {
 
   if (isPending) return <p className="text-sm text-muted">Loading…</p>
   if (!squad.length)
-    return <Placeholder>Import your save first: the assistant builds from your squad.</Placeholder>
+    return (
+      <Placeholder action={<ImportButton />}>
+        Import your save first: the assistant builds from your squad.
+      </Placeholder>
+    )
 
   const build = () => {
     if (!idea) return

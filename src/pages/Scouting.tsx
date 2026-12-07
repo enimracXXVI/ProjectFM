@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import { ChevronRight, Crown, Globe } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ErrorText } from '../components/form'
-import { Card, PageHeader, Placeholder } from '../components/ui'
+import { Card, PageHeader, ImportButton, Placeholder } from '../components/ui'
 import { useStaff } from '../data/hooks'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
@@ -40,12 +40,8 @@ export function Scouting() {
       <ErrorText error={save.error} />
 
       {!isPending && scouts.length === 0 && (
-        <Placeholder>
-          No scouts yet.{' '}
-          <Link to="/import" className="text-accent underline">
-            Import your save
-          </Link>{' '}
-          to bring in your staff.
+        <Placeholder action={<ImportButton />}>
+          No scouts yet. Import your save to bring in your staff.
         </Placeholder>
       )}
 

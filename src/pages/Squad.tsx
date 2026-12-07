@@ -11,9 +11,9 @@ import { BOOL, SORT, TEXT, useUrlState, useUrlText } from '../lib/urlState'
 import { seasonText, seasonYear, useSquadSeason, useSquadSeasons } from '../data/seasons'
 import { Link } from 'react-router-dom'
 import { StatusChip } from '../components/StatusChip'
-import { TeamBadge, TeamSelect } from '../components/TeamSelect'
+import { TeamBadge, TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
-import { PageHeader, Placeholder } from '../components/ui'
+import { PageHeader, ImportButton, Placeholder } from '../components/ui'
 import { FIELD_INFO, isGoalkeeper } from '../data/attributeInfo'
 import { attributeLabel, isLoanedIn, tableSections } from '../data/config'
 import type { PlayerRow } from '../data/db'
@@ -455,12 +455,9 @@ export function Squad() {
       />
 
       {total === 0 && !isPast ? (
-        <Placeholder>
-          No players yet.{' '}
-          <Link to="/import" className="text-accent underline">
-            Import your squad
-          </Link>{' '}
-          from an FM export.
+        <Placeholder action={<ImportButton />}>
+          No players yet. Import your FM save to bring in your squad, with attributes, positions,
+          contracts and season stats.
         </Placeholder>
       ) : (
         <>
@@ -912,7 +909,7 @@ export function Squad() {
                     ) : view === 'profile' ? (
                       [
                         <td key="team" className="px-4 py-1.5">
-                          {isPast ? <TeamBadge player={p} /> : <TeamSelect player={p} />}
+                          {isPast ? <TeamBadge player={p} /> : <TeamName player={p} />}
                         </td>,
                         <td key="plan" className="px-4 py-1.5 whitespace-nowrap">
                           {planOf(p).kind || planOf(p).rivals.length ? (

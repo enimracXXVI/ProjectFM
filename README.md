@@ -2,7 +2,7 @@
 
 Companion web app for Football Manager careers: squads, staff, scouting, stats and achievements. Installable PWA for phone and desktop.
 
-See [PLAN.md](PLAN.md) for scope and decisions, [TODO.md](TODO.md) for what's next.
+See [TODO.md](TODO.md) for what's next.
 
 Live: https://enimracxxvi.github.io/ProjectFM/ (after GitHub Pages is enabled)
 

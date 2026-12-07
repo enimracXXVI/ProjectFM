@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { CaSwings } from '../components/CaSwings'
 import { Segmented } from '../components/filters/FilterBar'
 import { Sparkline } from '../components/Sparkline'
-import { Card, PageHeader, Placeholder, Stat } from '../components/ui'
+import { Card, PageHeader, ImportButton, Placeholder, Stat } from '../components/ui'
 import { attributeLabel } from '../data/config'
 import { useCareerSnapshots, usePlayers } from '../data/hooks'
 import { useCurrentCareer } from '../lib/career'
@@ -96,12 +96,8 @@ export function Development() {
           </div>
 
           {rows.length === 0 ? (
-            <Placeholder>
-              Nothing to compare yet. Development needs at least two imports of your squad
-              attributes view.{' '}
-              <Link to="/import" className="text-accent underline">
-                Import
-              </Link>{' '}
+            <Placeholder action={<ImportButton label="Import again" />}>
+              Nothing to compare yet. Development needs at least two imports of your save: import
               again after some in-game time.
             </Placeholder>
           ) : (

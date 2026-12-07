@@ -3,6 +3,13 @@ import { useState } from 'react'
 import { useConfig } from '../lib/config'
 import { nationId, pictureUrl, type PictureKind } from '../lib/pictures'
 
+/**
+ * Whether a loaded picture is the site's "not found" stand-in: a missing face, crest or flag comes
+ * back as a 1×1 GIF (no error), which would otherwise be stretched into a white square or circle.
+ * Its size can be read without the site's permission, unlike its pixels.
+ */
+const isStandIn = (img: HTMLImageElement) => img.naturalWidth <= 2 || img.naturalHeight <= 2
+
 /** A picture from the online database; hidden when off, without an id, or not found. */
 function Picture({
   kind,
@@ -28,6 +35,7 @@ function Picture({
       referrerPolicy="no-referrer"
       draggable={false}
       onError={() => setFailed(url)}
+      onLoad={(e) => isStandIn(e.currentTarget) && setFailed(url)}
       className={clsx('shrink-0 object-contain', className)}
     />
   )
@@ -103,7 +111,11 @@ export function Face({ id, className }: { id: number | null | undefined; classNa
       referrerPolicy="no-referrer"
       draggable={false}
       onError={() => setState({ url, bad: true })}
-      onLoad={() => checkBlank(url, (isBlank) => isBlank && setState({ url, bad: true }))}
+      onLoad={(e) =>
+        isStandIn(e.currentTarget)
+          ? setState({ url, bad: true })
+          : checkBlank(url, (isBlank) => isBlank && setState({ url, bad: true }))
+      }
       className={clsx('shrink-0 object-contain', className)}
     />
   )

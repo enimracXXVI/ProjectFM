@@ -46,7 +46,7 @@ import { ColumnSets } from '../components/world/ColumnSets'
 import { PlayerPreview } from '../components/world/PlayerPreview'
 import { positionCode, positionText } from '../lib/positionOrder'
 import { Link } from 'react-router-dom'
-import { PageHeader, Placeholder } from '../components/ui'
+import { PageHeader, ImportButton, Placeholder } from '../components/ui'
 import { useCurrentCareer } from '../lib/career'
 import { usePlayers } from '../data/hooks'
 import { useConfig } from '../lib/config'
@@ -652,12 +652,8 @@ export function World() {
     return (
       <>
         <PageHeader title="World" />
-        <Placeholder>
-          No world database yet.{' '}
-          <Link to="/import" className="text-accent underline">
-            Import your FM save
-          </Link>{' '}
-          to fill it with every player.
+        <Placeholder action={<ImportButton />}>
+          No world database yet. Import your FM save to fill it with every player in the game.
         </Placeholder>
       </>
     )

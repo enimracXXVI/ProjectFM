@@ -12,6 +12,8 @@ export interface SettingsItem {
 export interface SettingsGroup {
   title: string
   intro: string
+  /** Rarely changed: under Advanced and FM reference, closed until opened or searched. */
+  advanced?: boolean
   items: SettingsItem[]
 }
 
@@ -61,13 +63,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         hint: 'What every settings page is for',
         about: 'This guide.',
       },
-      {
-        to: '/settings/database',
-        label: 'Database',
-        hint: 'Every table and file, and what an import does',
-        about:
-          'Where the app keeps your data (Supabase tables and files) and what each import changes. Only needed when something looks wrong.',
-      },
     ],
   },
   {
@@ -100,11 +95,19 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about:
           'The colours marking a role’s key and preferred attributes (FM27’s green and blue by default, changeable), and a reference of every colour the app uses.',
       },
+      {
+        to: '/settings/csv',
+        label: 'CSV export',
+        hint: 'Separator and decimal mark for Excel',
+        about:
+          'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (default: comma and decimal point).',
+      },
     ],
   },
   {
     title: 'Players',
-    intro: 'How players are shown: attributes, hidden values, traits, contract and stats.',
+    intro:
+      'How players are shown: attributes, contract and stats, plans, statuses and comparisons.',
     items: [
       {
         to: '/settings/attributes',
@@ -121,39 +124,17 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'Which contract and stats figures are shown, their order, names and tooltips, and which box each stat sits in on the player page (General, Attacking…).',
       },
       {
-        to: '/settings/traits',
-        label: 'Player traits',
-        hint: 'Names, what each trait does and what suits it',
+        to: '/settings/plans',
+        label: 'Squad plans',
+        hint: 'Names and colours of Sell, Loan out, Move to, Competing with',
         about:
-          'Every trait by the number the save stores it under: its name, FM27’s description and what suits it. Traits named (?) are not confirmed yet.',
+          'Plans you set on Squad or a player’s page (sell, loan out, move to another team, competing with teammates). They stay through imports; here you rename them and pick their colours.',
       },
       {
-        to: '/settings/media-handling',
-        label: 'Media handling',
-        hint: 'Thresholds that give the media handling style from hidden values',
-        about:
-          'How the media handling style (Evasive, Reserved, Outspoken, Unflappable, Level-headed, Media-friendly) is worked out from the hidden values: the community Personality / Media Handling guide, adapted to FM27. It matches all 93 players checked in FM27; every threshold is editable.',
-      },
-      {
-        to: '/settings/stat-profiles',
-        label: 'Stat profiles',
-        hint: 'The stats that matter for each role and position',
-        about:
-          'For each role and each position, the season stats that matter (xG, progressive passes, tackles won…). World ranks players by a profile: 0–100, the average of their percentiles against the players who play that position.',
-      },
-      {
-        to: '/settings/csv',
-        label: 'CSV export',
-        hint: 'Separator and decimal mark for Excel',
-        about:
-          'World can export the players matching its filters, with every season stat, as a CSV file. Set the field separator and decimal mark your Excel expects (default: comma and decimal point).',
-      },
-      {
-        to: '/settings/benchmarks',
-        label: 'Benchmarks',
-        hint: 'Average and elite lines: from the guide or your world',
-        about:
-          'What average (50th percentile) and elite (80th percentile) look like for each figure, by position group: from MustermannFM’s guide or worked out from your own save (the regulars of each season’s top leagues). The pizzas draw both lines and show how far a value is beyond its line; World can list players reaching a profile’s targets.',
+        to: '/settings/statuses',
+        label: 'Statuses',
+        hint: 'Meaning, description and colours of FM status codes',
+        about: 'The squad status codes (injured, unhappy, wants to leave…) and their colours.',
       },
       {
         to: '/settings/pizza',
@@ -163,23 +144,17 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
           'One rule for every comparison (pizza charts, profile scores, World ranking, Better than, Compare, the ProjectFM lines): a regular has played at least a share of his league’s minutes so far. Regulars set the scale; players with fewer minutes still get a score, their figures counted partly at the regulars’ average. Also: whether pizzas compare with everyone or only the player’s league, and the colour of each stat box.',
       },
       {
-        to: '/settings/statuses',
-        label: 'Statuses',
-        hint: 'Meaning, description and colours of FM status codes',
-        about: 'The squad status codes (injured, unhappy, wants to leave…) and their colours.',
-      },
-      {
-        to: '/settings/personality',
-        label: 'Personality and feet',
-        hint: 'Personality ranges and rules, foot strength words',
+        to: '/settings/benchmarks',
+        label: 'Benchmarks',
+        hint: 'Average and elite lines: from the guide or your world',
         about:
-          'The ranges of hidden values that give each personality, the rules when two fit, and the words for foot strength (Weak … Very Strong) by value.',
+          'What average (50th percentile) and elite (80th percentile) look like for each figure, by position group: from MustermannFM’s guide or worked out from your own save (the regulars of each season’s top leagues). The pizzas draw both lines and show how far a value is beyond its line; World can list players reaching a profile’s targets.',
       },
     ],
   },
   {
     title: 'Roles and tactics',
-    intro: 'Role scores and the tactics editor.',
+    intro: 'How role scores are worked out and what the tactic briefing flags.',
     items: [
       {
         to: '/settings/roles',
@@ -195,97 +170,11 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about: 'How much key, preferred and other attributes count when scoring a role.',
       },
       {
-        to: '/settings/older-roles',
-        label: 'Older roles',
-        hint: 'Roles from older FMs, hidden unless shown',
-        about: 'Roles FM27 still knows from older FMs but no longer offers. Off by default.',
-      },
-      {
-        to: '/settings/role-warnings',
-        label: 'Role warnings',
-        hint: "FM's warnings about role combinations",
-        about: 'The warnings FM gives for role combinations (two playmakers…), with their limits.',
-      },
-      {
-        to: '/settings/plans',
-        label: 'Squad plans',
-        hint: 'Names and colours of Sell, Loan out, Move to, Competing with',
-        about:
-          'Plans you set on Squad or a player’s page (sell, loan out, move to another team, competing with teammates). They stay through imports; here you rename them and pick their colours.',
-      },
-      {
-        to: '/settings/position-order',
-        label: 'Sort orders',
-        hint: 'How Squad sorts by Position (GK, DR, DC, DL…) and Playing Time',
-        about:
-          'The order of FM’s positions when Squad sorts by Position. Each player sorts under his best-rated position; on a tie, the one earlier in the list.',
-      },
-      {
         to: '/settings/tactics',
         label: 'Tactics page',
         hint: 'What the tactic briefing flags; rating needed to play a position',
         about:
           'What the briefing on the Tactics page checks and warns about, and the FM position rating (default 15) a player needs to count as able to play a position when you pick players for a tactic.',
-      },
-      {
-        to: '/settings/game-ideas',
-        label: 'Game ideas',
-        hint: 'How the tactic assistant thinks: Counter-attack, Possession, Catenaccio…',
-        about:
-          'Each way of playing the tactic assistant offers: what it needs from each line of the team, the roles that carry it out, the team instructions that go together, and player instructions it adds or never suggests. Change any of it, or add your own idea.',
-      },
-      {
-        to: '/settings/tactic-rules',
-        label: 'Tactic assistant rules',
-        hint: 'Role pairings, instructions that clash, instructions from attributes',
-        about:
-          'Rules of thumb the assistant (and the Tactics page briefing) uses: roles that need a partner (a winger cutting inside needs a full-back who gives width…), team instructions that work against each other (direct passing at a low tempo…), and team and player instructions worked out from attributes. Switch off any you disagree with.',
-      },
-      {
-        to: '/settings/tactical-styles',
-        label: 'Tactical styles',
-        hint: "FM's styles, their mentality and team instructions",
-        about:
-          'FM’s styles (Gegenpress, Tiki-Taka…): the mentality and team instructions each sets. Clean Slate is what a tactic has when no other style is picked.',
-      },
-      {
-        to: '/settings/instructions',
-        label: 'Team instructions',
-        hint: 'Every instruction, its options and FM codes',
-        about:
-          'Every team instruction with its options, the codes FM stores in saves and tactic files, and complexity points.',
-      },
-      {
-        to: '/settings/player-instructions',
-        label: 'Player instructions',
-        hint: 'Every player instruction, its options and codes',
-        about: 'Every player instruction with its options and the codes FM stores.',
-      },
-    ],
-  },
-  {
-    title: 'Training',
-    intro: 'Training schedules and individual focuses.',
-    items: [
-      {
-        to: '/settings/training-sessions',
-        label: 'Training sessions',
-        hint: "FM's sessions, codes, descriptions and colours",
-        about:
-          'Every training session with its FM code (needed to send schedules to FM), description and colour.',
-      },
-      {
-        to: '/settings/training-focuses',
-        label: 'Training focuses',
-        hint: 'Individual focuses and the attributes they train',
-        about: 'The individual training focuses and which attributes each works on.',
-      },
-      {
-        to: '/settings/training-roles',
-        label: 'Training roles',
-        hint: 'How the save numbers the roles players train',
-        about:
-          "The numbers the save uses for each player's role training (Squad > Training). Out of possession they follow FM's own role list; in possession only the roles seen in your saves are known, so a new one shows as a number you can name here.",
       },
     ],
   },
@@ -314,10 +203,134 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     ],
   },
   {
+    title: 'Player details',
+    intro: 'Traits, personality, media handling, stat profiles and sort orders. Rarely changed.',
+    advanced: true,
+    items: [
+      {
+        to: '/settings/traits',
+        label: 'Player traits',
+        hint: 'Names, what each trait does and what suits it',
+        about:
+          'Every trait by the number the save stores it under: its name, FM27’s description and what suits it. Traits named (?) are not confirmed yet.',
+      },
+      {
+        to: '/settings/personality',
+        label: 'Personality and feet',
+        hint: 'Personality ranges and rules, foot strength words',
+        about:
+          'The ranges of hidden values that give each personality, the rules when two fit, and the words for foot strength (Weak … Very Strong) by value.',
+      },
+      {
+        to: '/settings/media-handling',
+        label: 'Media handling',
+        hint: 'Thresholds that give the media handling style from hidden values',
+        about:
+          'How the media handling style (Evasive, Reserved, Outspoken, Unflappable, Level-headed, Media-friendly) is worked out from the hidden values: the community Personality / Media Handling guide, adapted to FM27. It matches all 93 players checked in FM27; every threshold is editable.',
+      },
+      {
+        to: '/settings/stat-profiles',
+        label: 'Stat profiles',
+        hint: 'The stats that matter for each role and position',
+        about:
+          'For each role and each position, the season stats that matter (xG, progressive passes, tackles won…). World ranks players by a profile: 0–100, the average of their percentiles against the players who play that position.',
+      },
+      {
+        to: '/settings/position-order',
+        label: 'Sort orders',
+        hint: 'How Squad sorts by Position (GK, DR, DC, DL…) and Playing Time',
+        about:
+          'The order of FM’s positions when Squad sorts by Position. Each player sorts under his best-rated position; on a tie, the one earlier in the list.',
+      },
+    ],
+  },
+  {
+    title: 'Tactic assistant',
+    intro:
+      'How the tactic assistant thinks, FM’s styles and role warnings, and roles from older FMs. Rarely changed.',
+    advanced: true,
+    items: [
+      {
+        to: '/settings/game-ideas',
+        label: 'Game ideas',
+        hint: 'How the tactic assistant thinks: Counter-attack, Possession, Catenaccio…',
+        about:
+          'Each way of playing the tactic assistant offers: what it needs from each line of the team, the roles that carry it out, the team instructions that go together, and player instructions it adds or never suggests. Change any of it, or add your own idea.',
+      },
+      {
+        to: '/settings/tactic-rules',
+        label: 'Tactic assistant rules',
+        hint: 'Role pairings, instructions that clash, instructions from attributes',
+        about:
+          'Rules of thumb the assistant (and the Tactics page briefing) uses: roles that need a partner (a winger cutting inside needs a full-back who gives width…), team instructions that work against each other (direct passing at a low tempo…), and team and player instructions worked out from attributes. Switch off any you disagree with.',
+      },
+      {
+        to: '/settings/tactical-styles',
+        label: 'Tactical styles',
+        hint: "FM's styles, their mentality and team instructions",
+        about:
+          'FM’s styles (Gegenpress, Tiki-Taka…): the mentality and team instructions each sets. Clean Slate is what a tactic has when no other style is picked.',
+      },
+      {
+        to: '/settings/role-warnings',
+        label: 'Role warnings',
+        hint: "FM's warnings about role combinations",
+        about: 'The warnings FM gives for role combinations (two playmakers…), with their limits.',
+      },
+      {
+        to: '/settings/older-roles',
+        label: 'Older roles',
+        hint: 'Roles from older FMs, hidden unless shown',
+        about: 'Roles FM27 still knows from older FMs but no longer offers. Off by default.',
+      },
+    ],
+  },
+  {
+    title: 'Training',
+    intro: 'Training schedules and individual focuses.',
+    advanced: true,
+    items: [
+      {
+        to: '/settings/training-sessions',
+        label: 'Training sessions',
+        hint: "FM's sessions, codes, descriptions and colours",
+        about:
+          'Every training session with its FM code (needed to send schedules to FM), description and colour.',
+      },
+      {
+        to: '/settings/training-focuses',
+        label: 'Training focuses',
+        hint: 'Individual focuses and the attributes they train',
+        about: 'The individual training focuses and which attributes each works on.',
+      },
+      {
+        to: '/settings/training-roles',
+        label: 'Training roles',
+        hint: 'How the save numbers the roles players train',
+        about:
+          "The numbers the save uses for each player's role training (Squad > Training). Out of possession they follow FM's own role list; in possession only the roles seen in your saves are known, so a new one shows as a number you can name here.",
+      },
+    ],
+  },
+  {
     title: 'FM game data',
     intro:
       'Numbers and words read from FM27’s own files. Only change these after a game update or for a new FM.',
+    advanced: true,
     items: [
+      {
+        to: '/settings/instructions',
+        label: 'Team instructions',
+        hint: 'Every instruction, its options and FM codes',
+        about:
+          'Every team instruction with its options, the codes FM stores in saves and tactic files, and complexity points.',
+      },
+      {
+        to: '/settings/player-instructions',
+        label: 'Player instructions',
+        hint: 'Every player instruction, its options and codes',
+        about: 'Every player instruction with its options and the codes FM stores.',
+      },
       {
         to: '/settings/fm-codes',
         label: 'FM codes',
@@ -345,6 +358,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         hint: 'Morale words, competitions, cup rounds, staff jobs',
         about:
           'Words FM shows for values the save stores as numbers (morale, cup rounds, staff jobs) and your competitions’ names.',
+      },
+      {
+        to: '/settings/database',
+        label: 'Database',
+        hint: 'Every table and file, and what an import does',
+        about:
+          'Where the app keeps your data (Supabase tables and files) and what each import changes. Only needed when something looks wrong.',
       },
     ],
   },

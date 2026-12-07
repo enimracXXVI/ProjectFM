@@ -1,6 +1,5 @@
 import type { DevSnapshot } from '../lib/development'
 import { TRAINING_KEYS } from '../training/individual'
-import type { Team } from './teams'
 import { supabase } from '../lib/supabase'
 import { jobTitle, STAFF_ATTRS } from './staffJobs'
 import { personalityName } from '../lib/personality'
@@ -638,14 +637,6 @@ export async function importFmSave(opts: {
     staffRemoved: staff.removed ?? 0,
     staffNeedsUpdate: staff.needsUpdate,
   }
-}
-
-/** Moves a player between first team, U20 and U18 (kept in extra, untouched by imports). */
-export async function setPlayerTeam(player: PlayerRow, team: Team): Promise<void> {
-  const extra = { ...player.extra }
-  if (team === 'first') delete extra.team
-  else extra.team = team
-  check(await supabase.from('players').update({ extra }).eq('id', player.id))
 }
 
 /** Sets or clears (null) some of a player's extra fields, keeping the rest. */

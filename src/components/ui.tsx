@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import type { ComponentType, ReactNode } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Upload } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
 import { InfoTip } from './ChartFrame'
 import { sections } from './nav'
 
@@ -88,14 +89,28 @@ export function Stat({
   )
 }
 
-export function Placeholder({ children }: { children: ReactNode }) {
+export function Placeholder({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <Card className="border-dashed text-center text-sm text-muted">
       <div className="flex flex-col items-center gap-3 py-8">
         <SectionIcon big />
         <p className="max-w-xl text-balance">{children}</p>
+        {action && <div className="mt-1 flex flex-wrap justify-center gap-2">{action}</div>}
       </div>
     </Card>
+  )
+}
+
+/** The way out of an empty page: a button to the Import page. */
+export function ImportButton({ label = 'Import your save' }: { label?: string }) {
+  return (
+    <Link
+      to="/import"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-bg transition-colors hover:bg-accent-strong"
+    >
+      <Upload className="size-4" aria-hidden />
+      {label}
+    </Link>
   )
 }
 

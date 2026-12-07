@@ -5,7 +5,7 @@ import { Emblem } from '../components/Emblem'
 import { NotesPanel } from '../components/NotesPanel'
 import { Face } from '../components/Pictures'
 import { SectionLinks } from '../components/SectionLinks'
-import { Placeholder } from '../components/ui'
+import { ImportButton } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
 import {
   ordinal,
@@ -128,6 +128,7 @@ export function Dashboard() {
         </div>
       </section>
 
+      {squad.length === 0 && <Welcome />}
       <SectionLinks />
       {checks.total > 0 && (
         <Link
@@ -178,23 +179,39 @@ export function Dashboard() {
         </div>
       )}
 
-      {squad.length === 0 && (
-        <div className="mt-6">
-          <Placeholder>
-            <span className="block">
-              Start by{' '}
-              <Link to="/import" className="text-accent underline">
-                importing your squad
-              </Link>
-              .
-            </span>
-          </Placeholder>
-        </div>
-      )}
       <div className="mt-4">
         <NotesPanel limit={8} />
       </div>
     </>
+  )
+}
+
+/** A new career with nothing imported: what one import brings in, and the button to do it. */
+function Welcome() {
+  return (
+    <section className="mb-4 card p-5 sm:p-6">
+      <h2 className="text-lg font-bold">Bring in your save</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">
+        One import of your FM save fills the whole app. Import again whenever you want it up to
+        date: development, CA swings and season history build up with every import.
+      </p>
+      <ul className="mt-4 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          ['Squad', 'Attributes, positions, contracts, plans and season stats'],
+          ['Staff and scouting', 'Your staff, their ratings and your scouting network'],
+          ['Tactics and training', 'Your tactics, schedules and individual focuses'],
+          ['World and competitions', 'Every player in the game, tables, fixtures and results'],
+        ].map(([title, text]) => (
+          <li key={title} className="rounded-xl border border-border bg-surface-2/40 p-3">
+            <span className="block font-semibold">{title}</span>
+            <span className="block text-xs text-muted">{text}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4">
+        <ImportButton />
+      </div>
+    </section>
   )
 }
 
