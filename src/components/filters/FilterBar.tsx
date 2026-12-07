@@ -1,6 +1,13 @@
 import { clsx } from 'clsx'
 import { ChevronDown, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type TouchEvent,
+} from 'react'
 
 const isPhone = () => !!window.matchMedia?.('(max-width: 767.98px)').matches
 
@@ -162,6 +169,21 @@ export function Popover({
   const close = () => set(false)
   useBackCloses(open, close)
   const { sheet, handlers } = useSwipeDown(close)
+  // Wider screens: slide the panel back in when it would run off either side of the window
+  useLayoutEffect(() => {
+    const el = sheet.current
+    if (!open || !el || isPhone()) return
+    el.style.marginLeft = ''
+    const r = el.getBoundingClientRect()
+    const gap = 8
+    const shift =
+      r.right > window.innerWidth - gap
+        ? window.innerWidth - gap - r.right
+        : r.left < gap
+          ? gap - r.left
+          : 0
+    if (shift) el.style.marginLeft = `${shift}px`
+  }, [open, sheet])
   return (
     <div ref={box} className={clsx('relative', className)}>
       {button(open, () => set(!open))}
@@ -270,10 +292,18 @@ function FilterChip({
             type="button"
             onClick={toggle}
             aria-expanded={isOpen}
-            className={clsx('max-w-72 truncate py-1 pl-3', summary ? 'pr-1' : 'pr-1.5')}
+            className={clsx(
+              'inline-flex min-h-9 max-w-72 items-center py-1 pl-3',
+              summary ? 'pr-1' : 'pr-2.5',
+            )}
           >
-            <span className="text-muted">{label}</span>
-            {summary ? <span className="ml-1.5 text-text">{summary}</span> : null}
+            <span className="truncate">
+              <span className="text-muted">{label}</span>
+              {summary ? <span className="ml-1.5 text-text">{summary}</span> : null}
+            </span>
+            {!summary && (
+              <ChevronDown className="ml-1.5 size-3.5 shrink-0 text-muted" aria-hidden />
+            )}
           </button>
           {summary ? (
             <button
@@ -284,9 +314,7 @@ function FilterChip({
             >
               <X className="size-3.5" aria-hidden />
             </button>
-          ) : (
-            <ChevronDown className="mr-2.5 size-3.5 text-muted" aria-hidden />
-          )}
+          ) : null}
         </span>
       )}
     >
