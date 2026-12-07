@@ -30,7 +30,7 @@ export interface UnknownRound {
   examples: string[]
 }
 
-export interface TacticCheck {
+interface TacticCheck {
   name: string
   /** Role numbers from the save that match no role in Settings > Roles, with where they are. */
   codes: { code: string; phase: 'ip' | 'oop'; position: string | null }[]
@@ -47,7 +47,7 @@ export interface UnknownTrait {
   }[]
 }
 
-export interface UnknownJob {
+interface UnknownJob {
   code: number
   names: string[]
 }

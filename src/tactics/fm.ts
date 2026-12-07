@@ -356,7 +356,7 @@ export function rolesAt(
 }
 
 /** FM's order for listing positions: goalkeeper up to the strikers, right to left in each line. */
-export const FM_ORDER = [
+const FM_ORDER = [
   'GK',
   'DR',
   'DCR',
@@ -531,7 +531,7 @@ export const defaultTeamCodes = (defs: FmInstruction[]) =>
   defs.flatMap((d) => (d.default ? [d.default] : []))
 
 /** The option a role is forced to on one instruction (FM sets it; the file does not). */
-export function lockedOption(
+function lockedOption(
   def: FmInstruction,
   rule: { allowed: number[]; forced: number[] },
 ): FmOption | null {
@@ -555,7 +555,7 @@ export function playerChoices(
 }
 
 /** Codes set in a little-endian bit field given as bytes. */
-export function bitsOfBytes(bytes: number[]): number[] {
+function bitsOfBytes(bytes: number[]): number[] {
   const out: number[] = []
   bytes.forEach((b, i) => {
     for (let k = 0; k < 8; k++) if ((b >> k) & 1) out.push(i * 8 + k)
@@ -564,7 +564,7 @@ export function bitsOfBytes(bytes: number[]): number[] {
 }
 
 /** Codes set in a 64-bit number (given as text). */
-export function bitsOfText(text: string | null | undefined): number[] {
+function bitsOfText(text: string | null | undefined): number[] {
   if (!text) return []
   const n = BigInt(text)
   const out: number[] = []
@@ -573,7 +573,7 @@ export function bitsOfText(text: string | null | undefined): number[] {
 }
 
 /** The role a stored role number names, for one phase. */
-export function roleForCode(
+function roleForCode(
   roles: RoleDef[],
   phase: RolePhase,
   stored: string | null | undefined,
@@ -585,7 +585,7 @@ export function roleForCode(
 }
 
 /** The FM position a stored position number names. */
-export const positionForMask = (codes: FmCodes, mask: number | null | undefined) =>
+const positionForMask = (codes: FmCodes, mask: number | null | undefined) =>
   mask == null ? null : (codes.positions.find((p) => p.mask === mask) ?? null)
 
 /** Conflicting pairs among a tactic's team instruction codes, as option labels. */

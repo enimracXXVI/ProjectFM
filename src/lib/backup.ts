@@ -11,10 +11,10 @@ import { userId } from './storage'
  */
 
 export const BACKUP_FORMAT = 'projectfm-backup'
-export const BACKUP_VERSION = 1
+const BACKUP_VERSION = 1
 
 /** The career's tables, in the order they are restored (rows that others point to first). */
-export const BACKUP_TABLES = [
+const BACKUP_TABLES = [
   'imports',
   'players',
   'player_snapshots',
@@ -23,11 +23,11 @@ export const BACKUP_TABLES = [
   'match_log',
   'notes',
 ] as const
-export type BackupTable = (typeof BACKUP_TABLES)[number]
+type BackupTable = (typeof BACKUP_TABLES)[number]
 
 type Row = Record<string, unknown>
 
-export interface BackupFile {
+interface BackupFile {
   bucket: string
   /** Path inside the career's folder (after `<user id>/<career id>/`). */
   path: string
@@ -36,7 +36,7 @@ export interface BackupFile {
   data: string
 }
 
-export interface Backup {
+interface Backup {
   format: typeof BACKUP_FORMAT
   version: number
   createdAt: string

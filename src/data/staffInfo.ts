@@ -10,11 +10,11 @@ export interface StaffSection {
   attributes: string[]
 }
 
-export const MENTAL_SECTION: StaffSection = {
+const MENTAL_SECTION: StaffSection = {
   label: 'Mental Attributes',
   attributes: ['Adaptability', 'Authority', 'Determination', 'Motivating', 'People Management'],
 }
-export const KNOWLEDGE_SECTION: StaffSection = {
+const KNOWLEDGE_SECTION: StaffSection = {
   label: 'Knowledge',
   attributes: [
     'Judging Player Ability',
@@ -24,7 +24,7 @@ export const KNOWLEDGE_SECTION: StaffSection = {
     'Tactical Knowledge',
   ],
 }
-export const COACHING_SECTION: StaffSection = {
+const COACHING_SECTION: StaffSection = {
   label: 'Coaching Attributes',
   attributes: [
     'Attacking',
@@ -39,11 +39,11 @@ export const COACHING_SECTION: StaffSection = {
   ],
 }
 
-export const SCOUTING_SECTION: StaffSection = {
+const SCOUTING_SECTION: StaffSection = {
   label: 'Scouting Attributes',
   attributes: ['Analysing Data'],
 }
-export const MEDICAL_SECTION: StaffSection = {
+const MEDICAL_SECTION: StaffSection = {
   label: 'Medical Attributes',
   attributes: ['Physiotherapy', 'Sports Science'],
 }
@@ -66,9 +66,6 @@ export const STAFF_TABS: [StaffTab, string, StaffSection[]][] = [
   ['scouting', 'Scouting', [SCOUTING_SECTION, MENTAL_SECTION, KNOWLEDGE_SECTION]],
   ['medical', 'Medical', [MEDICAL_SECTION, MENTAL_SECTION, KNOWLEDGE_SECTION]],
 ]
-
-/** The scouting tab's sections (used where only scouts are shown). */
-export const STAFF_SECTIONS: StaffSection[] = STAFF_TABS[2][2]
 
 /** FM's "Key Attributes" for a job, as highlighted on the user's FM staff screens. */
 export const KEY_ATTRIBUTES_BY_JOB: Record<string, string[]> = {
@@ -182,8 +179,6 @@ export const DEFAULT_KNOWLEDGE_LEVELS = [
   'Outstanding',
   'Complete',
 ]
-
-export const STAFF_ROLES = ['Scout', 'Chief Scout'] as const
 
 /** Colour for a rating word by its position on the scale (red → amber → white → green). */
 export function ratingColor(word: string | undefined, scale: string[]): string {

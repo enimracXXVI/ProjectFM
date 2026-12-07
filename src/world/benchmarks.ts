@@ -12,7 +12,7 @@ import { METRICS, metricValue, statsIndex, type PlayerStats, type SeasonStatsFil
 import type { StatProfile } from './profiles'
 import { WORLD_POSITIONS, type WorldRow } from './world'
 
-export interface BenchmarkGroup {
+interface BenchmarkGroup {
   id: string
   name: string
   /** Position codes (WORLD_POSITIONS: GK, DC, DL, WBL, DM, MC, ML, AMC, AML, ST…). */
@@ -35,7 +35,7 @@ export interface BenchmarkSettings {
   pdf: Record<string, Record<string, [number, number]>>
 }
 
-export const DEFAULT_BENCHMARK_GROUPS: BenchmarkGroup[] = [
+const DEFAULT_BENCHMARK_GROUPS: BenchmarkGroup[] = [
   { id: 'gk', name: 'Goalkeepers', positions: ['GK'] },
   { id: 'cb', name: 'Central defenders', positions: ['DC'] },
   { id: 'wd', name: 'Wide defenders', positions: ['DL', 'DR', 'WBL', 'WBR'] },
@@ -145,7 +145,7 @@ export function topLeagueStats(file: SeasonStatsFile, top: number[]): Map<number
 }
 
 /** The groups a player is in: every group with a position he is rated `rating` or more in. */
-export function groupsOf(row: WorldRow, groups: BenchmarkGroup[], rating: number): string[] {
+function groupsOf(row: WorldRow, groups: BenchmarkGroup[], rating: number): string[] {
   const ratings = row[24]
   if (!ratings) return []
   return groups

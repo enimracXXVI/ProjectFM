@@ -27,7 +27,7 @@ export async function deleteCareer(id: string): Promise<void> {
   check(await supabase.from('careers').delete().eq('id', id))
 }
 
-export interface FreshStart {
+interface FreshStart {
   /** Squad players, their history and the import log. */
   squad: boolean
   /** Staff and the scouting network (scouts, heads of region). */
@@ -53,7 +53,7 @@ export async function startFresh(career: Career, what: FreshStart): Promise<void
 export const BUCKET = 'career-images'
 
 /** Path inside the bucket from a public URL, so old files can be deleted. */
-export function storagePath(url: string | null): string | null {
+function storagePath(url: string | null): string | null {
   const marker = `/object/public/${BUCKET}/`
   const i = url?.indexOf(marker) ?? -1
   return url && i >= 0 ? decodeURIComponent(url.slice(i + marker.length)) : null

@@ -16,12 +16,12 @@ import {
 } from '../import/dump'
 import type { AttributeValue } from '../import/types'
 
-export const WORLD_VERSION = 1
+const WORLD_VERSION = 1
 
 /** Attribute order of each row's `attrs` array. */
-export const WORLD_ATTRS = Object.keys(ATTRIBUTE_INFO)
+const WORLD_ATTRS = Object.keys(ATTRIBUTE_INFO)
 /** Hidden values kept per player (files saved before personality was added hold only the first five). */
-export const WORLD_HIDDEN = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
+const WORLD_HIDDEN = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
 /** Order of each row's position ratings. */
 export const WORLD_POSITIONS = [
   'GK',
@@ -108,7 +108,7 @@ const UNSET_REP = 0xffff
  * unset reputation (their names are not readable, the dump shows "?"). FMSuperScout's own
  * app hides the same players.
  */
-export function isActivePlayer(p: DumpPerson): boolean {
+function isActivePlayer(p: DumpPerson): boolean {
   const rep = (p as unknown as { worldRep?: number }).worldRep
   if (!p.club && rep === UNSET_REP) return false
   return p.name !== '?'

@@ -13,7 +13,7 @@ export interface Change {
   diff: number
 }
 
-export interface DevRow {
+interface DevRow {
   playerId: string
   /** Sum of attribute changes between the first and last import in the window. */
   gain: number

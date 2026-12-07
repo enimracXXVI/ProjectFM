@@ -8,7 +8,7 @@ import { fromSave, type FmCodes } from './fm'
 import { styleText, type TacticalStyle } from './styles'
 import type { SaveTactics } from './types'
 
-export interface FmTemplate {
+interface FmTemplate {
   /** Code of the tactical style it belongs to. */
   style: string
   /** Shape in possession / out of possession, as FM names the file. */

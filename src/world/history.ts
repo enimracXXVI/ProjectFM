@@ -11,7 +11,7 @@ import { deleteSeasonStats, listStatsFiles, uploadSeasonStats } from './storage'
 
 export type HistoryYear = 'auto' | 'start' | 'end'
 
-export interface HistoryLine {
+interface HistoryLine {
   /** The year as the save keeps it. */
   year: number
   /** The season it was stored as (start year); null when not stored as a past season. */
@@ -24,7 +24,7 @@ export interface HistoryLine {
   done: 'stored' | 'kept' | 'this season'
 }
 
-export interface HistoryResult {
+interface HistoryResult {
   lines: HistoryLine[]
   /** How the years were read: "start", "end" (or why none were stored). */
   note: string | null

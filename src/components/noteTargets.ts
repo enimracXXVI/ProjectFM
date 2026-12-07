@@ -5,7 +5,7 @@ import { byLastName } from '../lib/names'
 import { usePlayers, useStaff } from '../data/hooks'
 import { matchLinkHref, matchLinkKey, type NoteLink } from '../data/notes'
 
-export interface LinkTarget {
+interface LinkTarget {
   link: NoteLink
   label: string
   href: string

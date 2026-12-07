@@ -25,13 +25,13 @@ import { check, isMissingColumn } from './client'
 import { listPlayers } from './players'
 import { listStaff, saveScouting } from './staff'
 
-export interface ImportSummary {
+interface ImportSummary {
   added: number
   updated: number
   left: number
 }
 
-export const CORE_FIELDS = [
+const CORE_FIELDS = [
   'fm_uid',
   'name',
   'positions',
@@ -45,7 +45,7 @@ export const CORE_FIELDS = [
   'personality',
 ] as const satisfies readonly (keyof ImportedPlayer)[]
 
-export type ExistingPlayer = Pick<
+type ExistingPlayer = Pick<
   PlayerRow,
   (typeof CORE_FIELDS)[number] | 'id' | 'attributes' | 'extra' | 'in_squad'
 >
@@ -86,7 +86,7 @@ export const stableJson = (o: Record<string, unknown>) =>
   )
 
 /** Each player's most recent development copy (read newest first, page by page). */
-export async function lastCopies(careerId: string, wanted: Set<string>) {
+async function lastCopies(careerId: string, wanted: Set<string>) {
   type Copy = {
     player_id: string
     age: number | null
@@ -116,7 +116,7 @@ export async function lastCopies(careerId: string, wanted: Set<string>) {
  * snapshot per player for development history, and for full-squad imports marks
  * players missing from the file as gone.
  */
-export async function importPlayers(opts: {
+async function importPlayers(opts: {
   careerId: string
   season: string | null
   importId: string
@@ -214,14 +214,8 @@ export async function importPlayers(opts: {
   return { added: inserts.length, updated: updates.length, left }
 }
 
-export interface DumpImportResult {
-  players: ImportSummary
-  scoutsAdded: number
-  scoutsUpdated: number
-}
-
 /** What one FM save import changed. */
-export interface FmImportResult {
+interface FmImportResult {
   season: string | null
   players: ImportSummary
   staffAdded: number
@@ -338,7 +332,7 @@ export async function importFmSave(opts: {
   }
 }
 
-export async function importScoutsOnly(career: Career, data: SaveData) {
+async function importScoutsOnly(career: Career, data: SaveData) {
   const staff = await listStaff(career.id)
   const {
     learned,
@@ -395,7 +389,7 @@ export async function importScoutsOnly(career: Career, data: SaveData) {
 }
 
 /** Every member of staff from the save: job, team, attributes, personality, names. */
-export async function importAllStaff(career: Career, data: SaveData) {
+async function importAllStaff(career: Career, data: SaveData) {
   const staff = await listStaff(career.id)
   const {
     learned,

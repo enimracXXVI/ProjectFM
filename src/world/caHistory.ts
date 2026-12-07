@@ -80,7 +80,7 @@ export function caOfRows(rows: readonly (readonly unknown[])[]): Record<string, 
   return out
 }
 
-export interface CaBase {
+interface CaBase {
   /** The season compared with (start year). */
   season: number
   /** True: the start of `season` (its first import); false: its end (its last import). */
@@ -91,7 +91,7 @@ export interface CaBase {
 }
 
 /** What CA can be compared with: the start of this season, then the end of earlier ones. */
-export interface CaChoice {
+interface CaChoice {
   value: string
   season: number
   start: boolean

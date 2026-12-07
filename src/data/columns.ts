@@ -19,7 +19,7 @@ export interface ExtraColumn {
 }
 
 /** Default boxes for stats columns on the player page; columns not listed go to Other. */
-export const DEFAULT_STAT_GROUPS: Record<string, string> = {
+const DEFAULT_STAT_GROUPS: Record<string, string> = {
   Apps: 'General',
   Starts: 'General',
   'Sub apps': 'General',
@@ -71,7 +71,7 @@ export interface ExtraView {
   columns: ExtraColumn[]
 }
 
-export const CONTRACT_VIEW: ExtraView = {
+const CONTRACT_VIEW: ExtraView = {
   label: 'Contract',
   columns: [
     {
@@ -117,7 +117,7 @@ export const CONTRACT_VIEW: ExtraView = {
   ],
 }
 
-export const STATS_VIEW: ExtraView = {
+const STATS_VIEW: ExtraView = {
   label: 'Stats',
   columns: [
     'Apps',
@@ -168,6 +168,3 @@ export const RESERVED_EXTRA_KEYS = new Set([
   ...HIDDEN_EXTRA_KEYS,
   ...READER_EXTRA_KEYS,
 ])
-
-/** Coach star ratings shown with the profile. */
-export const RATING_KEYS = ['Ability', 'Potential'] as const

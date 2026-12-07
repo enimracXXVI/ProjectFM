@@ -26,7 +26,7 @@ interface PyodideLike {
 
 let ready: Promise<PyodideLike> | null = null
 
-export type ReaderCopy = 'latest' | 'known-good'
+type ReaderCopy = 'latest' | 'known-good'
 
 async function boot(base: string, copy: ReaderCopy): Promise<PyodideLike> {
   const indexURL = new URL('pyodide/', base).href

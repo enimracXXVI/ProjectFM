@@ -179,8 +179,8 @@ const STAFF_ATTR: Record<string, string> = {
 }
 
 /** FM job ids for scouting staff. */
-export const JOB_SCOUT = 14
-export const JOB_CHIEF_SCOUT = 44
+const JOB_SCOUT = 14
+const JOB_CHIEF_SCOUT = 44
 
 /**
  * FM27 foot strength words and the lowest 1–20 value of each. Checked against the user's
@@ -213,7 +213,7 @@ export interface ImportWords {
 }
 
 /** "Strong (16)" relabelled with the Settings words; other text is kept. */
-export function refoot(text: string | null, w: ImportWords): string | null {
+function refoot(text: string | null, w: ImportWords): string | null {
   const n = text ? valueOf(text) : null
   return n == null ? text : footWithValue(n, w.footWords, w.footMins)
 }
@@ -255,7 +255,7 @@ export const MORALE_WORDS: Record<number, string> = {
   17: 'Excellent',
   20: 'Perfect',
 }
-export const moraleWord = (n: number) => withValue(MORALE_WORDS[n] ?? UNKNOWN_WORD, n)
+const moraleWord = (n: number) => withValue(MORALE_WORDS[n] ?? UNKNOWN_WORD, n)
 
 /** The reader's squad number when it found one (255 = not found). */
 export const readerSquadNumber = (p: DumpPerson): number | null =>
@@ -352,9 +352,6 @@ export function playerFromDump(p: DumpPerson): ImportedPlayer {
   }
 }
 
-/** True for dumps written by the ProjectFM Reader (feet, condition, morale, positions). */
-export const isReaderDump = (meta: DumpMeta) => (meta as { projectfm?: number }).projectfm === 1
-
 /** Fields a dump import provides; everything else on a player is left as it was. */
 export const DUMP_PRESENT = {
   core: new Set([
@@ -371,7 +368,7 @@ export const DUMP_PRESENT = {
   extra: new Set([...HIDDEN_EXTRA_KEYS, ...READER_EXTRA_KEYS]),
 }
 
-export interface DumpStaff {
+interface DumpStaff {
   fm_uid: number
   name: string
   role: 'Scout' | 'Chief Scout'
@@ -380,7 +377,7 @@ export interface DumpStaff {
   attributes: Record<string, string>
 }
 
-export function staffFromDump(s: DumpPerson): DumpStaff {
+function staffFromDump(s: DumpPerson): DumpStaff {
   const attributes: Record<string, string> = {}
   for (const [k, label] of Object.entries(STAFF_ATTR)) {
     const v = s.staffAttrs?.[k]
@@ -396,8 +393,8 @@ export function staffFromDump(s: DumpPerson): DumpStaff {
   }
 }
 
-export type TeamLevel = 'first' | 'other'
-export const teamLevel = (p: DumpPerson): TeamLevel => ((p.teamType ?? 0) === 0 ? 'first' : 'other')
+type TeamLevel = 'first' | 'other'
+const teamLevel = (p: DumpPerson): TeamLevel => ((p.teamType ?? 0) === 0 ? 'first' : 'other')
 
 export interface DumpSummary {
   meta: DumpMeta

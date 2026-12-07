@@ -3,7 +3,7 @@ import { pitchPlaces } from '../tactics/positions'
 import type { PositionCode } from '../tactics/types'
 import { EVENT, type Fixture, type MatchEvent, type ReportPlayer } from './types'
 
-export const isGoal = (e: MatchEvent) => e[1] <= EVENT.penalty
+const isGoal = (e: MatchEvent) => e[1] <= EVENT.penalty
 
 /**
  * One side's goals in order: minute, scorer, assister, and (pen) / (og). FM names the assister

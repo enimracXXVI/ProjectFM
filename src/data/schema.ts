@@ -8,7 +8,7 @@ const files = import.meta.glob('../../supabase/migrations/*.sql', {
   eager: true,
 }) as Record<string, string>
 
-export interface SchemaColumn {
+interface SchemaColumn {
   name: string
   type: string
   /** Table this column points to. */
@@ -18,7 +18,7 @@ export interface SchemaColumn {
   added: string
 }
 
-export interface SchemaTable {
+interface SchemaTable {
   name: string
   columns: SchemaColumn[]
   /** Columns that must be unique together. */

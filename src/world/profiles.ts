@@ -302,7 +302,7 @@ export const DEFAULT_STAT_PROFILES: StatProfile[] = [
 export const fitsProfile = (profile: StatProfile, positions: string | null) =>
   parsePositions(positions).some((p) => profile.positions.includes(p))
 
-export interface ProfileScore {
+interface ProfileScore {
   /** Average percentile of the figures (0–100). */
   score: number
   /** How much his own figures count (0–1; below 1: few minutes, see regulars.ts). */

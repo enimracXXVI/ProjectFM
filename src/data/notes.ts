@@ -37,7 +37,7 @@ export const DEFAULT_NOTE_CATEGORIES: NoteCategory[] = [
   { id: 'goals', name: 'Season goals', color: '#fcd34d' },
 ]
 
-export async function listNotes(careerId: string): Promise<NoteRow[]> {
+async function listNotes(careerId: string): Promise<NoteRow[]> {
   return check(
     await supabase
       .from('notes')

@@ -1,11 +1,5 @@
 import type { AppConfig } from '../data/config'
-import type {
-  CompetitionInfo,
-  CompetitionsFile,
-  Fixture,
-  PlayerMatch,
-  SaveCompetition,
-} from './types'
+import type { CompetitionInfo, CompetitionsFile, Fixture, SaveCompetition } from './types'
 import { EVENT } from './types'
 
 /** Name and type of a competition, or null when the user has not named it yet. */
@@ -94,7 +88,7 @@ export const DEFAULT_PHASES: Record<string, string> = {
   '1301394:2': 'League phase',
 }
 
-export function phaseName(
+function phaseName(
   phases: Record<string, string>,
   compDbId: number | null,
   phase: number | null,
@@ -274,14 +268,6 @@ export function leaders(file: CompetitionsFile, compId: number): Leader[] {
   }))
 }
 
-/** Player lines of one match (both teams, as far as FM keeps them). */
-export function matchLines(file: CompetitionsFile, compId: number, f: Fixture): PlayerMatch[] {
-  return file.playerMatches.filter(
-    (m) =>
-      m.comp === compId && m.date === f.date && (m.opponent === f.home || m.opponent === f.away),
-  )
-}
-
 export const seasonLabel = (year: number) => `${year}/${String((year + 1) % 100).padStart(2, '0')}`
 
 /** True when the competition has clubs from more than one country (show flags then). */
@@ -307,7 +293,7 @@ export function crestIds(file: CompetitionsFile): Map<number, number> {
  *  so any goal or shoot-out kick after 90 means extra time was played. */
 export const extraTime = (f: Fixture) => !!f.events?.some(([, , minute]) => minute > 90)
 
-export interface BracketSlot {
+interface BracketSlot {
   /** The real tie, or null: a round not drawn yet (with a / b) or an empty place (a bye). */
   tie: Tie | null
   /** For a round not drawn yet: the clubs known to go through to it. */

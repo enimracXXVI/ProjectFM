@@ -215,7 +215,7 @@ export const STAT_GROUPS = [
   'Goalkeeping',
 ]
 
-export interface Metric {
+interface Metric {
   key: string
   label: string
   group: string

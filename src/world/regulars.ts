@@ -23,7 +23,7 @@ export function mostlyReserve(s: PlayerStats | undefined): boolean {
 export const FLOOR_MINUTES = 270
 export const DEFAULT_REGULAR_PCT = 50
 /** A full season: 38 games of 90 minutes. */
-export const SEASON_MINUTES = 38 * 90
+const SEASON_MINUTES = 38 * 90
 
 export interface Regulars {
   /** The share of his league's minutes that makes a regular (the setting), 0–100. */

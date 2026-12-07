@@ -107,7 +107,7 @@ const OUTFIELD_ONLY = new Set<string>([
   'Tackling',
 ])
 
-export const isGoalkeeperRole = (role: RoleDef) => role.positions.includes('GK')
+const isGoalkeeperRole = (role: RoleDef) => role.positions.includes('GK')
 
 /**
  * Score 0–100 for one player in one role, or null when the player has too few of the

@@ -55,7 +55,7 @@ export function withWho(list: (Omit<TrainingFocus, 'who'> & { who?: FocusWho })[
 }
 
 /** What a focus does for a role: the role's key and preferred attributes it works on. */
-export interface FocusForRole {
+interface FocusForRole {
   focus: TrainingFocus
   /** Higher helps the role more: weak key attributes count double, weak preferred ones once. */
   gain: number

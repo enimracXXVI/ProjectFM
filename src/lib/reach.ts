@@ -10,7 +10,7 @@ import data from '../data/fm-reach.json'
 type Row = [number, number, number, number, number, number]
 const TABLES = data as Record<'jumping' | 'aerial', Record<'male' | 'female', Row[]>>
 
-export const REACH_BANDS = ['poor', 'below average', 'average', 'above average', 'good'] as const
+const REACH_BANDS = ['poor', 'below average', 'average', 'above average', 'good'] as const
 
 /** FM's reach values for a height, poor to good (the last band for taller players). */
 export function reachForHeight(

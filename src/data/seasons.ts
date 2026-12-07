@@ -13,7 +13,7 @@ import { careerFolder, WORLD_BUCKET } from '../lib/storage'
 
 const BUCKET = WORLD_BUCKET
 
-export interface SeasonSquad {
+interface SeasonSquad {
   /** Year the season starts (2026 = 2026/27). */
   season: number
   /** The squad at the end of the season (null until the season is closed). */
@@ -32,10 +32,7 @@ export function seasonYear(label: string | null | undefined): number | null {
  * Season of a save from its game date: the year it starts in when the date is on or after the
  * season's start month, else the year before. null without a date.
  */
-export function seasonFromDate(
-  gameDate: string | null | undefined,
-  startMonth: number,
-): number | null {
+function seasonFromDate(gameDate: string | null | undefined, startMonth: number): number | null {
   const m = gameDate?.match(/^(\d{4})-(\d{2})/)
   if (!m) return null
   const year = Number(m[1])
@@ -58,7 +55,7 @@ export const seasonText = (year: number) => `${year}/${String((year + 1) % 100).
 const folder = (careerId: string) => careerFolder(careerId, 'squads')
 
 /** Years with a stored squad, newest first. */
-export async function listSquadSeasons(careerId: string): Promise<number[]> {
+async function listSquadSeasons(careerId: string): Promise<number[]> {
   const { data, error } = await supabase.storage.from(BUCKET).list(await folder(careerId))
   if (error) throw new Error(error.message)
   return (data ?? [])
@@ -67,7 +64,7 @@ export async function listSquadSeasons(careerId: string): Promise<number[]> {
     .sort((a, b) => b - a)
 }
 
-export async function loadSquadSeason(careerId: string, season: number): Promise<SeasonSquad> {
+async function loadSquadSeason(careerId: string, season: number): Promise<SeasonSquad> {
   const { data: blob, error } = await supabase.storage
     .from(BUCKET)
     .download(`${await folder(careerId)}/${season}.json.gz`, ...fresh())

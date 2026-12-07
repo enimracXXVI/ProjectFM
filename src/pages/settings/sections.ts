@@ -2,7 +2,7 @@
  * Every settings page, grouped, with a one-line hint for the Settings list and a longer
  * explanation for the Settings guide (what the page is for and when to change it).
  */
-export interface SettingsItem {
+interface SettingsItem {
   to: string
   label: string
   hint: string

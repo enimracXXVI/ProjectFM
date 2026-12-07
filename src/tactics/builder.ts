@@ -24,7 +24,7 @@ import { FM_TEMPLATES, templateTactic } from './templates'
 import type { PositionCode, TacticSlot } from './types'
 import { roleWarnings, type RoleWarning } from './warnings'
 
-export interface BuildContext {
+interface BuildContext {
   squad: PlayerRow[]
   roles: RoleDef[]
   weights: RoleWeights
@@ -42,7 +42,7 @@ export interface BuildContext {
 
 /* ------------------------------------------------------------------ shapes */
 
-export interface ShapeCandidate {
+interface ShapeCandidate {
   key: string
   label: string
   /** Where the shape comes from. */
@@ -102,7 +102,7 @@ export function ideaShapes(idea: GameIdea): ShapeCandidate[] {
 
 /* ------------------------------------------------------------------ build */
 
-export interface SlotPick {
+interface SlotPick {
   player: PlayerRow | null
   /** Role fit of the player in the slot (average of both phases). */
   score: number | null
@@ -135,7 +135,7 @@ export interface BuiltTactic {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 
 /** Cached role scores for the whole squad. */
-export function scoreTable(ctx: BuildContext) {
+function scoreTable(ctx: BuildContext) {
   const cache = new Map<string, number | null>()
   return (p: PlayerRow, r: RoleDef) => {
     const k = `${p.id}|${r.id}`
@@ -188,7 +188,7 @@ function needScore(ctx: BuildContext, p: PlayerRow, pos: PositionCode | null | u
 }
 
 /** Fill a shape with the squad: XI, roles, then the idea's role pairings and FM's warnings. */
-export function buildShape(
+function buildShape(
   shape: ShapeCandidate,
   ctx: BuildContext,
   score: Scorer,

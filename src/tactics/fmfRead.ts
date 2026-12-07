@@ -106,7 +106,7 @@ async function decrypt(member: Uint8Array): Promise<Uint8Array> {
  * A Zstandard frame's content: raw blocks (ProjectFM's own files) are read here, anything
  * compressed goes to `unzstd`.
  */
-export async function unframe(frame: Uint8Array, unzstd: Unzstd): Promise<Uint8Array> {
+async function unframe(frame: Uint8Array, unzstd: Unzstd): Promise<Uint8Array> {
   if (hexOf(frame.subarray(0, 4)) !== '28b52ffd') throw bad('packing')
   const fhd = frame[4]
   const single = (fhd >> 5) & 1
@@ -144,7 +144,7 @@ export async function unframe(frame: Uint8Array, unzstd: Unzstd): Promise<Uint8A
 const MASK = 0xfffffffbf91fffffn
 
 /** The tactic plan (.tac) in the save's shape. */
-export function parseTac(tac: Uint8Array): SaveTactics['tactics'][number] {
+function parseTac(tac: Uint8Array): SaveTactics['tactics'][number] {
   const d = new DataView(tac.buffer, tac.byteOffset, tac.byteLength)
   // "03 01 cat. 22 00" then the plan: "22 44 00", a version byte, a word
   if (hexOf(tac.subarray(0, 6)) !== '03016361742e' || hexOf(tac.subarray(8, 11)) !== '224400')

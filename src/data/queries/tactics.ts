@@ -74,17 +74,6 @@ export async function importSaveTactics(careerId: string, data: SaveTactics): Pr
   return data.tactics.length
 }
 
-export async function getMatchLog(careerId: string, key: string): Promise<MatchLogRow | null> {
-  return check(
-    await supabase
-      .from('match_log')
-      .select('*')
-      .eq('career_id', careerId)
-      .eq('match_key', key)
-      .maybeSingle(),
-  ) as MatchLogRow | null
-}
-
 export async function listMatchLog(careerId: string): Promise<MatchLogRow[]> {
   return check(await supabase.from('match_log').select('*').eq('career_id', careerId))
 }

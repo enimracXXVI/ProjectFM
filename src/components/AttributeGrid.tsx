@@ -9,7 +9,7 @@ import { attrColor, attrNumber, formatAttr } from '../lib/attributes'
 import { useConfig } from '../lib/config'
 import { KEY_ROW, PREFERRED_ROW } from '../lib/roleMarks'
 
-export interface GridPlayer {
+interface GridPlayer {
   key: string
   colour: string
   p: PlayerRow

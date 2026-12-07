@@ -21,7 +21,7 @@ export interface WorldStaffFile {
  * [unique id, name, age, nation db id, job code, club, status (e employed, f free agent,
  * u unknown), attributes, personality, contract end, weekly wage £, 1 when at the user's club]
  */
-export type WorldStaffRaw = [
+type WorldStaffRaw = [
   number,
   string,
   number | null,

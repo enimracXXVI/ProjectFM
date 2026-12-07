@@ -1,7 +1,7 @@
 const KEY = 'projectfm.compare'
 
 /** The last comparison, so "Compare" on a player page adds to it. */
-export function loadCompareIds(): string[] {
+function loadCompareIds(): string[] {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]
   } catch {

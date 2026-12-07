@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Face } from './Pictures'
 
-export interface CardFigure {
+interface CardFigure {
   label: string
   value: ReactNode
   className?: string

@@ -48,19 +48,19 @@ export const lineOf = (pos: PositionCode | null | undefined): Line | null =>
     ? ((Object.keys(LINE_POSITIONS) as Line[]).find((l) => LINE_POSITIONS[l].includes(pos)) ?? null)
     : null
 
-export interface IdeaNeed {
+interface IdeaNeed {
   lines: Line[]
   attributes: string[]
   why: string
 }
-export interface IdeaRoles {
+interface IdeaRoles {
   line: Line
   /** Role ids in possession and out of possession, best first. */
   ip: string[]
   oop: string[]
   why: string
 }
-export interface IdeaInstruction {
+interface IdeaInstruction {
   instruction: string
   option: string
   why: string
@@ -674,7 +674,7 @@ export function needValue(p: PlayerRow, attributes: string[]) {
 const playsLine = (p: PlayerRow, lines: Line[]) =>
   lines.some((l) => LINE_POSITIONS[l].some((pos) => playsPosition(p, pos)))
 
-export interface NeedCheck {
+interface NeedCheck {
   need: IdeaNeed
   /** Average of the best players for these lines (1–20). */
   value: number | null
@@ -723,7 +723,7 @@ export function ideaFit(checks: NeedCheck[]) {
 
 /* ------------------------------------------------------------------ role pairings */
 
-export interface RoleLink {
+interface RoleLink {
   id: string
   name: string
   about: string
@@ -908,7 +908,7 @@ export const ROLE_LINKS: RoleLink[] = [
 
 /* ------------------------------------------------------------------ instruction conflicts */
 
-export interface InstructionConflict {
+interface InstructionConflict {
   id: string
   a: { instruction: string; options: string[] }
   b: { instruction: string; options: string[] }
@@ -1044,7 +1044,7 @@ export function teamConflicts(
   })
 }
 
-export interface IdeaTeamItem {
+interface IdeaTeamItem {
   instruction: string
   from: string
   to: string

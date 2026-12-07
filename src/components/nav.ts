@@ -20,7 +20,7 @@ import { ConesIcon } from './ConesIcon'
 import type { ComponentType, SVGProps } from 'react'
 import { PitchIcon } from './PitchIcon'
 
-export interface NavItem {
+interface NavItem {
   to: string
   label: string
   icon: ComponentType<SVGProps<SVGSVGElement>>

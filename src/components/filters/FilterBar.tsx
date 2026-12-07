@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { ChevronDown, Plus, X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 
 const isPhone = () => !!window.matchMedia?.('(max-width: 767.98px)').matches
@@ -233,7 +233,7 @@ export function BarButton({
 /**
  * An active filter: "Name: value". Click to edit it in its popover, × to remove it.
  */
-export function FilterChip({
+function FilterChip({
   label,
   summary,
   onClear,
@@ -296,45 +296,6 @@ export function FilterChip({
         </p>
         {children}
       </div>
-    </Popover>
-  )
-}
-
-/** "+ Filter": the filters not in use yet. */
-export function AddFilter({
-  options,
-  onPick,
-}: {
-  options: { id: string; label: string; hint?: string }[]
-  onPick: (id: string) => void
-}) {
-  return (
-    <Popover
-      button={(open, toggle) => (
-        <BarButton active={open} onClick={toggle} icon={<Plus className="size-4" aria-hidden />}>
-          Filter
-        </BarButton>
-      )}
-    >
-      {(close) => (
-        <ul className="grid gap-0.5 text-sm">
-          {options.length === 0 && (
-            <li className="px-2 py-2 text-muted">Every filter is in use.</li>
-          )}
-          {options.map((o) => (
-            <li key={o.id}>
-              <button
-                type="button"
-                onClick={() => (onPick(o.id), close())}
-                className="flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-2 text-left hover:bg-surface-2"
-              >
-                {o.label}
-                {o.hint && <span className="text-xs text-muted">{o.hint}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </Popover>
   )
 }
