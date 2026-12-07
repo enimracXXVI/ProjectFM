@@ -282,9 +282,7 @@ export function MatchPitch({
           >
             <Face id={p.id} className="size-full object-cover" />
           </span>
-          {RATING === 'face' && rating && (
-            <span className="absolute -top-2 left-[calc(100%-6px)]">{rating}</span>
-          )}
+          {rating && <span className="absolute -top-2 left-[calc(100%-6px)]">{rating}</span>}
           {motm?.p === p && (
             <span
               className="absolute -top-2 -left-2.5 text-xs drop-shadow"
@@ -314,7 +312,6 @@ export function MatchPitch({
         >
           {lastName(p.name ?? '?')}
         </span>
-        {RATING === 'below' && rating && <span className="mt-px">{rating}</span>}
       </span>
     )
     return link ? (
@@ -466,8 +463,6 @@ function Bench({
     </div>
   )
 }
-
-const RATING: 'face' | 'below' = 'face'
 
 /** Touchlines, halfway line, centre circle and boxes. */
 function PitchLines({ landscape }: { landscape: boolean }) {
