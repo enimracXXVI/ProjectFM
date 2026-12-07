@@ -14,7 +14,7 @@ export function useUrlState<T>(
   const read = (raw: string | null) => {
     if (raw === null) return initial
     try {
-      return codec.parse(raw)
+      return fitShape(initial, codec.parse(raw))
     } catch {
       return initial
     }
@@ -31,6 +31,24 @@ export function useUrlState<T>(
     setParams(live, { replace: true, preventScrollReset: true })
   }
   return [value, set]
+}
+
+/**
+ * A value read from the address in the shape the page expects, so a link written or edited by
+ * hand cannot break the page: one value where a list is expected becomes a list of one, a
+ * number where text is expected becomes text, anything else of the wrong kind is the default.
+ */
+export function fitShape<T>(initial: T, value: unknown): T {
+  if (Array.isArray(initial)) {
+    if (Array.isArray(value)) return value as T
+    return (typeof value === 'string' || typeof value === 'number' ? [value] : initial) as T
+  }
+  if (initial === null || initial === undefined) return value as T
+  if (Array.isArray(value)) return initial
+  if (typeof initial === 'string' && typeof value === 'number') return String(value) as T
+  if (typeof initial !== typeof value) return initial
+  if (typeof value === 'number' && Number.isNaN(value)) return initial
+  return value as T
 }
 
 const JSON_CODEC = {
