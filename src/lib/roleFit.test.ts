@@ -73,3 +73,37 @@ describe('roleScore', () => {
     ).toBe(true)
   })
 })
+
+describe('role fit: fixed share for the other attributes', () => {
+  const all = (v: number) => Object.fromEntries(Object.keys(ATTRIBUTE_INFO).map((a) => [a, v]))
+  const roleFitWith = (r: ReturnType<typeof role>, roleValue: number, otherValue: number) => {
+    const named = new Set([...r.key, ...r.preferred])
+    const attrs = Object.fromEntries(
+      Object.keys(ATTRIBUTE_INFO).map((a) => [a, named.has(a) ? roleValue : otherValue]),
+    )
+    return roleScore(attrs, r, W)!
+  }
+
+  it('counts the other attributes 15% in every role, whatever its size', () => {
+    const sizes = DEFAULT_ROLES.filter((r) => !r.positions.includes('GK')).map((r) => ({
+      r,
+      n: r.key.length + r.preferred.length,
+    }))
+    const small = sizes.reduce((a, b) => (b.n < a.n ? b : a)).r
+    const big = sizes.reduce((a, b) => (b.n > a.n ? b : a)).r
+    // Role attributes 20, the rest 1: 85% of the way in both
+    expect(roleFitWith(small, 20, 1)).toBe(85)
+    expect(roleFitWith(big, 20, 1)).toBe(85)
+    expect(roleScore(all(10), small, W)).toBe(roleScore(all(10), big, W))
+  })
+
+  it('never lets an attribute the role does not list outweigh a key one', () => {
+    const r = DEFAULT_ROLES.find(
+      (x) => x.key.includes('Heading') && !x.key.includes('Pace') && !x.preferred.includes('Pace'),
+    )!
+    const base = all(10)
+    const fast = roleScore({ ...base, Pace: 20 }, r, W)!
+    const header = roleScore({ ...base, Heading: 20 }, r, W)!
+    expect(header).toBeGreaterThan(fast)
+  })
+})

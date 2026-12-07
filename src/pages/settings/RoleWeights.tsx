@@ -76,7 +76,11 @@ export function RoleWeightsSettings() {
         title="Role factors"
         className="mb-6"
         hint={
-          <>Multiply an attribute's weight when it is key, preferred, or neither for the role.</>
+          <>
+            The role&apos;s own attributes: key and preferred count by these factors. Every other
+            attribute counts by its importance tier (below), together making up the share set here,
+            the same for every role.
+          </>
         }
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -84,7 +88,6 @@ export function RoleWeightsSettings() {
             [
               ['key', 'Key'],
               ['preferred', 'Preferred'],
-              ['other', 'Other'],
               ['defaultWeight', 'No tier'],
             ] as const
           ).map(([k, label]) => (
@@ -100,6 +103,18 @@ export function RoleWeightsSettings() {
               />
             </label>
           ))}
+          <label className="grid gap-1 text-xs text-muted">
+            Other attributes (%)
+            <TextInput
+              type="number"
+              step="5"
+              min={0}
+              max={100}
+              value={Math.round((w.otherShare ?? 0.15) * 100)}
+              onChange={(e) => setW({ ...w, otherShare: Math.min(100, num(e.target.value)) / 100 })}
+              className={input}
+            />
+          </label>
         </div>
       </SettingsSection>
 

@@ -379,13 +379,9 @@ function RoleExplainer() {
 
   const parts = (() => {
     if (!player || !role) return []
-    const gk = role.positions.includes('GK')
-    const tiers = gk ? roleWeights.goalkeeper : roleWeights.outfield
-    const tierOf = new Map(tiers.flatMap((t) => t.attributes.map((a) => [a, t.weight] as const)))
     return [...role.key, ...role.preferred]
       .map((name) => {
-        const factor = role.key.includes(name) ? roleWeights.key : roleWeights.preferred
-        const weight = (tierOf.get(name) ?? roleWeights.defaultWeight) * factor
+        const weight = role.key.includes(name) ? roleWeights.key : roleWeights.preferred
         return { name, weight, value: attrNumber(player.attributes[name]) }
       })
       .sort((a, b) => b.weight - a.weight)
@@ -396,19 +392,17 @@ function RoleExplainer() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <Chip>attribute</Chip>
-        <span>×</span>
         <Chip>
-          importance ({roleWeights.outfield.map((t) => `${t.name} ${t.weight}`).join(', ')}, others{' '}
+          role&apos;s attributes (key ×{roleWeights.key}, preferred ×{roleWeights.preferred})
+        </Chip>
+        <span>{Math.round((1 - roleWeights.otherShare) * 100)}%</span>
+        <span>+</span>
+        <Chip>
+          other attributes by importance (
+          {roleWeights.outfield.map((t) => `${t.name} ${t.weight}`).join(', ')}, others{' '}
           {roleWeights.defaultWeight})
         </Chip>
-        <span>×</span>
-        <Chip>
-          role factor (key {roleWeights.key}, preferred {roleWeights.preferred}, other{' '}
-          {roleWeights.other})
-        </Chip>
-        <ArrowRight className="size-4 text-muted" aria-hidden />
-        <Chip>weighted average</Chip>
+        <span>{Math.round(roleWeights.otherShare * 100)}%</span>
         <ArrowRight className="size-4 text-muted" aria-hidden />
         <Chip>0–100</Chip>
       </div>
@@ -473,8 +467,8 @@ function RoleExplainer() {
             ))}
           </ul>
           <p className="mt-2 text-xs text-muted">
-            Bright: key attribute · faded: preferred · all other attributes count at ×
-            {roleWeights.other}.
+            Bright: key attribute · faded: preferred · all other attributes together count{' '}
+            {Math.round(roleWeights.otherShare * 100)}%, by importance.
           </p>
         </>
       )}

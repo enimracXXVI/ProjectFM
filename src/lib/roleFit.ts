@@ -6,10 +6,13 @@ import { attrNumber, scoreBarColor } from './attributes'
 /**
  * Role fit: how well a player suits a role, 0–100.
  *
- * Each attribute gets a weight = importance tier × role factor (key, preferred or other).
- * The score is the weighted average of the player's attributes, scaled so that a player
- * with 1 everywhere scores 0 and a player with 20 everywhere scores 100.
- * Attributes the player has no value for are left out of the average.
+ * Two averages, mixed in a fixed share, so every role is measured the same way whatever the
+ * number of attributes it lists:
+ * - the role's attributes: key × the key factor, preferred × the preferred factor;
+ * - every other attribute, by importance tier (general quality in the match engine),
+ *   counting `otherShare` of the score (15%).
+ * Scaled so that a player with 1 everywhere scores 0 and 20 everywhere scores 100.
+ * Attributes the player has no value for are left out of the averages.
  */
 
 export interface Tier {
@@ -26,8 +29,8 @@ export interface RoleWeights {
   defaultWeight: number
   key: number
   preferred: number
-  /** Factor for attributes that are neither key nor preferred for the role. */
-  other: number
+  /** Share of the score from the attributes the role does not list (0–1). */
+  otherShare: number
 }
 
 /** Starting point only (not from FM); every number is editable in Settings → Role weights. */
@@ -90,7 +93,7 @@ export const DEFAULT_ROLE_WEIGHTS: RoleWeights = {
   defaultWeight: 1,
   key: 2,
   preferred: 1.25,
-  other: 0.5,
+  otherShare: 0.15,
 }
 
 const GK_ONLY = new Set<string>(ATTRIBUTE_GROUPS.Goalkeeping)
@@ -129,24 +132,30 @@ export function roleScore(
   const knownKeys = role.key.filter((a) => attrNumber(attributes[a]) !== null).length
   if (role.key.length && knownKeys < role.key.length / 2) return null
 
-  let sum = 0
-  let total = 0
+  // The role's attributes, and the rest by importance tier
+  let roleSum = 0
+  let roleTotal = 0
+  let otherSum = 0
+  let otherTotal = 0
   for (const [name, value] of Object.entries(attributes)) {
     // Keepers are judged without outfield-only skills and vice versa
     if (gk ? OUTFIELD_ONLY.has(name) : GK_ONLY.has(name)) continue
     const v = attrNumber(value)
     if (v === null) continue
-    const factor = key.has(name)
-      ? weights.key
-      : preferred.has(name)
-        ? weights.preferred
-        : weights.other
-    const w = (tierOf.get(name) ?? weights.defaultWeight) * factor
-    sum += w * v
-    total += w
+    if (key.has(name) || preferred.has(name)) {
+      const w = key.has(name) ? weights.key : weights.preferred
+      roleSum += w * v
+      roleTotal += w
+    } else {
+      const w = tierOf.get(name) ?? weights.defaultWeight
+      otherSum += w * v
+      otherTotal += w
+    }
   }
-  if (total === 0) return null
-  return Math.round(((sum / total - 1) / 19) * 100)
+  if (!roleTotal) return null
+  const share = otherTotal ? Math.min(1, Math.max(0, weights.otherShare ?? 0.15)) : 0
+  const avg = (1 - share) * (roleSum / roleTotal) + share * (otherTotal ? otherSum / otherTotal : 0)
+  return Math.round(((avg - 1) / 19) * 100)
 }
 
 /** Expands FM position text: "D/WB (RL), M/AM (R)" → D (R), D (L), WB (R), WB (L), M (R), AM (R). */
