@@ -18,7 +18,7 @@ import { useCurrentCareer } from '../lib/career'
 import { compareUrlWith } from '../lib/compare'
 import { useConfig } from '../lib/config'
 import { eur, eurWagePerYear } from '../lib/money'
-import { TEXT, useUrlState } from '../lib/urlState'
+import { useUrlState, oneOf } from '../lib/urlState'
 import { useWorld } from '../world/hooks'
 import { rowToPlayer } from '../world/world'
 import { ReachLines } from './PlayerDetail'
@@ -31,7 +31,11 @@ export function WorldPlayer() {
   const career = useCurrentCareer()
   const config = useConfig()
   const navigate = useNavigate()
-  const [tab, setTab] = useUrlState<Tab>('tab', 'profile', TEXT as never)
+  const [tab, setTab] = useUrlState<Tab>(
+    'tab',
+    'profile',
+    oneOf({ profile: true, stats: true, contract: true, notes: true }),
+  )
   const { data, isPending, error } = useWorld(career.id)
   const { data: squad } = usePlayers(career.id)
 

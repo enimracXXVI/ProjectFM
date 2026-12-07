@@ -1,7 +1,7 @@
 import { TextInput } from '../components/TextInput'
 import { NotesPanel } from '../components/NotesPanel'
 import { CopyName } from '../components/CopyName'
-import { TEXT, useUrlState } from '../lib/urlState'
+import { useUrlState, oneOf } from '../lib/urlState'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
@@ -75,7 +75,7 @@ function StaffForm({ existing }: { existing: StaffRow | null }) {
   const [tab, setTab] = useUrlState<StaffTab>(
     'tab',
     tabForJob(existing?.role ?? null),
-    TEXT as never,
+    oneOf({ managerial: true, coaching: true, scouting: true, medical: true }),
   )
   const sections = config.staffTabs[tab] ?? []
   const keyAttrs = config.staffKeyAttrs[form.role ?? ''] ?? []

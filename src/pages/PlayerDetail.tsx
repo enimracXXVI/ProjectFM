@@ -32,7 +32,7 @@ import { useCurrentCareer } from '../lib/career'
 import { compareUrlWith } from '../lib/compare'
 import { useConfig } from '../lib/config'
 import { reachBand, reachForHeight } from '../lib/reach'
-import { TEXT, useUrlState } from '../lib/urlState'
+import { useUrlState, oneOf } from '../lib/urlState'
 import { FOCUS_KEY } from '../training/focus'
 import { type ProfileData } from '../components/profile/shared'
 
@@ -45,7 +45,11 @@ export function PlayerDetail() {
   const config = useConfig()
   const career = useCurrentCareer()
   const navigate = useNavigate()
-  const [urlTab, setTab] = useUrlState<Tab | 'notes'>('tab', 'profile', TEXT as never)
+  const [urlTab, setTab] = useUrlState<Tab | 'notes'>(
+    'tab',
+    'profile',
+    oneOf({ profile: true, development: true, contract: true, stats: true, notes: true }),
+  )
   // Notes moved onto the Profile tab: old links to the Notes tab land there
   const tab: Tab = urlTab === 'notes' ? 'profile' : urlTab
   const { data: p, isPending, error } = usePlayer(id)

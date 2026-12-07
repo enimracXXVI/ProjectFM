@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import { Copy, Download, Redo2, Save as SaveIcon, Trash2, Undo2 } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
-import { TEXT, useUrlState } from '../../lib/urlState'
+import { useUrlState, oneOf } from '../../lib/urlState'
 import { useConfirm } from '../../components/confirm'
 import { Button, ErrorText } from '../../components/form'
 import { Card } from '../../components/ui'
@@ -87,7 +87,7 @@ export function TacticEditor({ tactic }: { tactic: TacticRow }) {
   const [locked, setLocked] = useState<Set<number>>(new Set())
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [active, setActive] = useState<number | null>(null)
-  const [phase, setPhase] = useUrlState<Phase>('phase', 'ip', TEXT as never)
+  const [phase, setPhase] = useUrlState<Phase>('phase', 'ip', oneOf({ ip: true, oop: true }))
   const dirty = JSON.stringify(form) !== JSON.stringify(tactic)
   const done = () => qc.invalidateQueries({ queryKey: ['tactics'] })
   const team = teamCodes(form.instructions, config.teamInstructions)
@@ -258,7 +258,11 @@ export function TacticEditor({ tactic }: { tactic: TacticRow }) {
     }
   }
   const rightRef = useRef<HTMLDivElement>(null)
-  const [panel, setPanel] = useUrlState<'team' | 'player'>('panel', 'team', TEXT as never)
+  const [panel, setPanel] = useUrlState<'team' | 'player'>(
+    'panel',
+    'team',
+    oneOf({ team: true, player: true }),
+  )
   const [piSlot, setPiSlot] = useState(0)
 
   return (

@@ -1,6 +1,6 @@
 import { FLOOR_MINUTES, regulars } from '../../world/regulars'
 import { useMemo, type ReactNode } from 'react'
-import { TEXT, useUrlState } from '../../lib/urlState'
+import { useUrlState, oneOf } from '../../lib/urlState'
 import { PizzaChart } from '../../components/PizzaChart'
 import { ChartCard } from '../../components/ChartFrame'
 import { ProfileSelect } from '../../components/ProfileSelect'
@@ -25,7 +25,11 @@ export function useComparePizza(series: Series[]): { controls: ReactNode; chart:
   const { data: seasons } = useStatsSeasons(career.id)
   const [picked, setPicked] = useUrlState<number | null>('stats-season', null)
   const season = picked ?? seasons?.[0] ?? null
-  const [kind, setKind] = useUrlState<StatKind>('stats-kind', 'overall', TEXT as never)
+  const [kind, setKind] = useUrlState<StatKind>(
+    'stats-kind',
+    'overall',
+    oneOf({ overall: true, league: true, cup: true, continental: true }),
+  )
   const { data: file, isPending } = useSeasonStats(career.id, season)
   const [pizzaId, setPizzaId] = useUrlState<string | null>('pizza', null)
   const first = series[0]?.player

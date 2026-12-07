@@ -9,7 +9,7 @@ import { meets, profileLines } from '../../world/benchmarks'
 import { seasonText } from '../../data/seasons'
 import { METRICS, metricValue, statsIndex, type StatKind } from '../../world/stats'
 import { useCallback, useDeferredValue, useMemo, useState } from 'react'
-import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText } from '../../lib/urlState'
+import { BOOL, NUM, SORT_LIST, TEXT, useUrlState, useUrlText, oneOf } from '../../lib/urlState'
 import { useAddClick } from '../../lib/addClick'
 import { positionText } from '../../lib/positionOrder'
 import { useCurrentCareer } from '../../lib/career'
@@ -34,7 +34,11 @@ import {
 export function useWorldUrlState() {
   const [name, nameField] = useUrlText('q')
   // Phones: cards, or the table (scrolls both ways, header and names stay in place)
-  const [layout, setLayout] = useUrlState<'cards' | 'table'>('layout', 'cards', TEXT as never)
+  const [layout, setLayout] = useUrlState<'cards' | 'table'>(
+    'layout',
+    'cards',
+    oneOf({ cards: true, table: true }),
+  )
   const [positions, setPositions] = useUrlState<string[]>('pos', [])
   const [traits, setTraits] = useUrlState<string[]>('traits', [])
   // Database players, or the ones the game made (newgens: IDs from Settings > FM codes up)
@@ -47,7 +51,11 @@ export function useWorldUrlState() {
   const [nationList, setNationList] = useUrlState<string[]>('nations', [])
   const [clubList, setClubList] = useUrlState<string[]>('clubs', [])
   // Leagues list: strongest first, or by nation and name
-  const [leagueSort, setLeagueSort] = useUrlState<'level' | 'az'>('lsort', 'level', TEXT as never)
+  const [leagueSort, setLeagueSort] = useUrlState<'level' | 'az'>(
+    'lsort',
+    'level',
+    oneOf({ level: true, az: true }),
+  )
   const [roleId, setRoleId] = useUrlState('roleId', '', TEXT)
   const [caMin, caMinField] = useUrlText('caMin')
   const [paMin, paMinField] = useUrlText('paMin')
@@ -57,7 +65,11 @@ export function useWorldUrlState() {
   // Season stats of every player (latest season stored): rank by a figure, minimum minutes
   const [statKey, setStatKey] = useUrlState('stat', '', TEXT)
   const [profileId, setProfileId] = useUrlState('profile', '', TEXT)
-  const [statKind, setStatKind] = useUrlState<StatKind>('statKind', 'overall', TEXT as never)
+  const [statKind, setStatKind] = useUrlState<StatKind>(
+    'statKind',
+    'overall',
+    oneOf({ overall: true, league: true, cup: true, continental: true }),
+  )
   // League and level: compare players across leagues of different strength
   const [leagues, setLeagues] = useUrlState<string[]>('leagues', [])
   // Extra table columns the user picks: attributes, hidden values, season stats
@@ -65,7 +77,11 @@ export function useWorldUrlState() {
   const [minLevel, minLevelField] = useUrlText('minLevel')
   const [weigh, setWeigh] = useUrlState('weigh', false, BOOL)
   // Contract ending within so many months of the in-game date ('' any), free agents too
-  const [expiring, setExpiring] = useUrlState<'' | '6' | '12' | '24'>('expiring', '', TEXT as never)
+  const [expiring, setExpiring] = useUrlState<'' | '6' | '12' | '24'>(
+    'expiring',
+    '',
+    oneOf({ '': true, '6': true, '12': true, '24': true }),
+  )
   const [freeAgents, setFreeAgents] = useUrlState('free', true, BOOL)
   // Only players reaching every target of the profile ranked by (Settings › Stat profiles)
   const [targets, setTargets] = useUrlState('targets', false, BOOL)
@@ -75,7 +91,7 @@ export function useWorldUrlState() {
   const [betterBy, setBetterBy] = useUrlState<'score' | 'figures'>(
     'betterBy',
     'score',
-    TEXT as never,
+    oneOf({ score: true, figures: true }),
   )
   const [betterN, betterNField] = useUrlText('betterN')
   // Players in a club's reserve or youth teams: their stats come from youth games, so stat and
@@ -84,7 +100,11 @@ export function useWorldUrlState() {
   // Find similar (from a player's page): players like him, by attributes in the role or by
   // performances in the stat profile
   const [like, setLike] = useUrlState('like', 0, NUM)
-  const [likeBy, setLikeBy] = useUrlState<'attrs' | 'stats'>('likeBy', 'attrs', TEXT as never)
+  const [likeBy, setLikeBy] = useUrlState<'attrs' | 'stats'>(
+    'likeBy',
+    'attrs',
+    oneOf({ attrs: true, stats: true }),
+  )
   // Ranking by role: only players who can play one of the role's positions
   const [minMinutes, minMinutesField] = useUrlText('minMin')
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
@@ -99,7 +119,11 @@ export function useWorldUrlState() {
   // Columns added by themselves that were unticked in Columns
   const [hiddenAuto, setHiddenAuto] = useUrlState<string[]>('hideCols', [])
   // Stat cells: the figure, or its percentile among the players listed
-  const [cells, setCells] = useUrlState<'value' | 'pct'>('cells', 'value', TEXT as never)
+  const [cells, setCells] = useUrlState<'value' | 'pct'>(
+    'cells',
+    'value',
+    oneOf({ value: true, pct: true }),
+  )
   // The player shown beside the list (click a row)
   const [preview, setPreview] = useState<number | null>(null)
 

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx'
 import { ArrowLeft } from 'lucide-react'
-import { NUM, TEXT, useUrlState } from '../lib/urlState'
+import { NUM, useUrlState, oneOf } from '../lib/urlState'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Card, Placeholder } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
@@ -110,7 +110,11 @@ export function Competition() {
 type LeagueTab = 'table' | 'matchdays' | 'positions' | 'fixtures' | 'players'
 
 function League({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) {
-  const [tab, setTab] = useUrlState<LeagueTab>('tab', 'table', TEXT as never)
+  const [tab, setTab] = useUrlState<LeagueTab>(
+    'tab',
+    'table',
+    oneOf({ table: true, matchdays: true, positions: true, fixtures: true, players: true }),
+  )
   return (
     <>
       <Tabs
@@ -135,7 +139,11 @@ function League({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition 
 
 function LeagueTable({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) {
   const last = lastPlayedMatchday(comp.fixtures)
-  const [venue, setVenue] = useUrlState<Venue>('venue', 'all', TEXT as never)
+  const [venue, setVenue] = useUrlState<Venue>(
+    'venue',
+    'all',
+    oneOf({ all: true, home: true, away: true }),
+  )
   const [md, setMd] = useUrlState<number>('table-md', last, NUM)
   const rows = leagueTable(comp.fixtures, { matchday: md || null, venue })
   const crests = crestIds(file)
@@ -474,7 +482,11 @@ function Players({
   /** The players to rank (default: FM's per-match records for the competition). */
   list?: Leader[]
 }) {
-  const [sort, setSort] = useUrlState<LeaderSort>('sort', 'goals', TEXT as never)
+  const [sort, setSort] = useUrlState<LeaderSort>(
+    'sort',
+    'goals',
+    oneOf({ goals: true, assists: true, rating: true }),
+  )
   const all = list ?? leaders(file, comp.id)
   const rows = [...all]
     .filter((l) => (sort === 'rating' ? l.rating !== null : l[sort] > 0))
@@ -580,7 +592,7 @@ function Cup({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) 
   const [tab, setTab] = useUrlState<'rounds' | 'fixtures' | 'players'>(
     'tab',
     'rounds',
-    TEXT as never,
+    oneOf({ rounds: true, fixtures: true, players: true }),
   )
   const rounds = cupRounds(comp, config.learned.rounds ?? {}, config.learned.phases ?? {})
   return (

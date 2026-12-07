@@ -5,7 +5,7 @@ import { SettingsShell } from '../../components/SettingsShell'
 import { SettingsSection } from '../../components/SettingsSection'
 import { ATTRIBUTE_GROUPS } from '../../import/fields'
 import { HIDDEN_NAMES, type AttributeInfo } from '../../data/attributeInfo'
-import { TEXT, useUrlState } from '../../lib/urlState'
+import { useUrlState, oneOf } from '../../lib/urlState'
 import { LayoutSettings } from './Layout'
 import { DEFAULT_CONFIG } from '../../data/config'
 import { useConfig } from '../../lib/config'
@@ -16,7 +16,11 @@ const input =
 
 /** Settings → Attributes: names and descriptions, and the layout, on two tabs. */
 export function AttributesHub() {
-  const [tab, setTab] = useUrlState<'names' | 'layout'>('tab', 'names', TEXT as never)
+  const [tab, setTab] = useUrlState<'names' | 'layout'>(
+    'tab',
+    'names',
+    oneOf({ names: true, layout: true }),
+  )
   const tabs = (
     <div className="mb-4 flex rounded-lg border border-border p-0.5 sm:w-fit" role="tablist">
       {(
