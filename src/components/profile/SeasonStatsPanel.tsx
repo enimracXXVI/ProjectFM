@@ -361,11 +361,9 @@ export function SeasonStatsPanel({
                 )
               })}
           </Masonry>
-          {/* Row 2: the full stats, balanced so every column ends on the same line */}
-          <Masonry
-            weights={groups.map((g) => g.rows.length + 2)}
-            fixed={fixedLayout(groups.map((g) => g.name))}
-          >
+          {/* Row 2: the full stats, packed by their number of rows so the columns stay even as
+              cards grow; every column ends on the same line */}
+          <Masonry weights={groups.map((g) => g.rows.length + 2)}>
             {groups.map((g) => (
               <section
                 key={g.name}
@@ -453,19 +451,6 @@ function output(s: PlayerStats) {
       { key: 'min/ga', label: 'Minutes per goal or assist', total: every(ga), per90: '' },
     ],
   }
-}
-
-/** Four columns: the cards placed by hand, every column ending on the same line. */
-const FOUR_COLUMNS = [
-  ['Shooting', 'Discipline'],
-  ['Defending', 'Aerial'],
-  ['Passing', 'Ball carrying', 'Physical'],
-  ['General', 'Creating', 'Output'],
-]
-function fixedLayout(names: string[]) {
-  const all = FOUR_COLUMNS.flat()
-  if (names.length !== all.length || !names.every((n) => all.includes(n))) return undefined
-  return { 4: FOUR_COLUMNS.map((col) => col.map((n) => names.indexOf(n))) }
 }
 
 /** A small violet card of label / value lines, for the gaps beside the profile cards. */
