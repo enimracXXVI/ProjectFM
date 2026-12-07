@@ -134,7 +134,7 @@ export interface BuiltTactic {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 
-/** Cached role scores for the whole squad. */
+/** Cached role fits for the whole squad. */
 function scoreTable(ctx: BuildContext) {
   const cache = new Map<string, number | null>()
   return (p: PlayerRow, r: RoleDef) => {

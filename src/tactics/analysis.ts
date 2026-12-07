@@ -68,7 +68,7 @@ export function playsPosition(p: PlayerRow, pos: PositionCode | null): boolean {
   return plays.includes(POSITION_TEXT[pos])
 }
 
-/** A player's score in a slot: the average of his role scores in the phases that have a role. */
+/** A player's score in a slot: the average of his role fits in the phases that have a role. */
 export function slotScore(p: PlayerRow, slot: TacticSlot, ctx: FitContext): number | null {
   const scores = [roleById(ctx, slot.role), roleById(ctx, slot.roleOop)]
     .filter((r): r is RoleDef => !!r)
@@ -170,7 +170,7 @@ export function bestXi(
   const open = slots.map((_, i) => i).filter((i) => !locked.has(i))
   const result = slots.map((s) => s.player ?? null)
   if (!pool.length || !open.length) return result
-  // Out of position costs much more than any in-position choice; no role scores as average
+  // Out of position costs much more than any in-position choice; no role counts as average
   const cost = open.map((i) =>
     pool.map((p) => {
       const score = slotScore(p, slots[i], ctx) ?? 50

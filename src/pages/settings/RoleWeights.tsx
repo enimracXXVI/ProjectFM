@@ -63,7 +63,7 @@ export function RoleWeightsSettings() {
   return (
     <SettingsShell
       title="Role weights"
-      subtitle="How much each attribute counts in role scores. A starting point, not FM's own numbers."
+      subtitle="How much each attribute counts in role fit. A starting point, not FM's own numbers."
       dirty={dirty}
       saving={save.isPending || reset.isPending}
       saved={save.isSuccess || reset.isSuccess}

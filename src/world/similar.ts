@@ -1,7 +1,7 @@
 /**
  * "Find similar": how close a player is to another, 0–100 (100: the same).
  * - Attributes: the role's key attributes (counting double) and its secondary ones; each point
- *   of average difference costs 10, and each point of role rating apart (0–100) half a point.
+ *   of average difference costs 10, and each point of role fit apart (0–100) half a point.
  * - Performances: a stat profile's figures as percentiles; the average gap between the two
  *   players' percentiles is taken off 100.
  */

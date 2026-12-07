@@ -55,7 +55,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         label: 'How it works',
         hint: 'How each calculated value is worked out',
         about:
-          'How role scores, personality, development and the other worked-out values are calculated.',
+          'How role fit, personality, development and the other worked-out values are calculated.',
       },
       {
         to: '/settings/guide',
@@ -154,19 +154,19 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   },
   {
     title: 'Roles and tactics',
-    intro: 'How role scores are worked out and what the tactic briefing flags.',
+    intro: 'How role fit is worked out and what the tactic briefing flags.',
     items: [
       {
         to: '/settings/roles',
         label: 'Roles',
         hint: 'Roles, positions, attributes, FM codes and instructions',
         about:
-          'Every FM27 role: the positions that can play it, its key and preferred attributes (which drive role scores), FM’s codes and instructions.',
+          'Every FM27 role: the positions that can play it, its key and preferred attributes (which drive role fit), FM’s codes and instructions.',
       },
       {
         to: '/settings/role-weights',
         label: 'Role weights',
-        hint: 'How key and preferred attributes count in role scores',
+        hint: 'How key and preferred attributes count in role fit',
         about: 'How much key, preferred and other attributes count when scoring a role.',
       },
       {

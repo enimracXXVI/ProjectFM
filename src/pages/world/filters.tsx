@@ -195,7 +195,7 @@ export function worldFilterDefs(
               />
               <InfoTip
                 label="About similar"
-                text="Attributes: the role's key attributes (counting double) and preferred ones, plus how close the role ratings are; the role is the one picked in Rank. Performances: the stat profile's figures as percentiles this season, compared figure by figure; the profile is the one picked in Rank. 100 is the same player; the list is sorted by it. Position, age and the other filters still apply."
+                text="Attributes: the role's key attributes (counting double) and preferred ones, plus how close the role fits are; the role is the one picked in Rank. Performances: the stat profile's figures as percentiles this season, compared figure by figure; the profile is the one picked in Rank. 100 is the same player; the list is sorted by it. Position, age and the other filters still apply."
               />
             </span>
             {likeBy === 'attrs'

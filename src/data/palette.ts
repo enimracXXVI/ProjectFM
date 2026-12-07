@@ -84,7 +84,7 @@ const groups: [string, string, (Swatch | null)[]][] = [
   ],
   [
     'Ratings',
-    'Attributes (1–20), role scores, staff ratings and match ratings, worst to best.',
+    'Attributes (1–20), role fits, staff ratings and match ratings, worst to best.',
     [
       tailwind('red-400', 'Very poor (attributes 1–5); also losses and errors'),
       tailwind('amber-400', 'Poor (6–9); also warnings'),

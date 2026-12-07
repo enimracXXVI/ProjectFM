@@ -190,5 +190,5 @@ export function allRoleFits(
     .sort((a, b) => b.score - a.score)
 }
 
-/** Colour for a 0–100 role score: same colours as attributes (score 0–100 = 1–20). */
+/** Colour for a 0–100 role fit: same colours as attributes (score 0–100 = 1–20). */
 export const scoreColor = scoreBarColor
