@@ -1,6 +1,7 @@
 import { clsx } from 'clsx'
 import { Settings, Upload } from 'lucide-react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useEffect, type MouseEvent } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useCareer } from '../lib/career'
 import { useChecks } from '../lib/useChecks'
 import { Crest } from './Crest'
@@ -18,6 +19,24 @@ const desktopItems = (() => {
   return [...items, ...extra]
 })()
 
+// The last page outside Settings, where the cog goes back to when pressed in Settings
+let outside = '/'
+
+/** The Settings cog: opens Settings, and pressed again in Settings, closes it. */
+function useSettingsCog() {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const inSettings = pathname.startsWith('/settings')
+  useEffect(() => {
+    if (!inSettings) outside = pathname + search
+  }, [inSettings, pathname, search])
+  return (e: MouseEvent) => {
+    if (!inSettings) return
+    e.preventDefault()
+    navigate(outside)
+  }
+}
+
 export function TopBar({ onTop }: { onTop: () => void }) {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-bg/95 pt-safe backdrop-blur">
@@ -34,6 +53,7 @@ export function TopBar({ onTop }: { onTop: () => void }) {
 function DesktopBar({ onTop }: { onTop: () => void }) {
   const { current } = useCareer()
   const checks = useChecks()
+  const cog = useSettingsCog()
   return (
     <div className="hidden h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 md:grid lg:gap-3 lg:px-8">
       <button
@@ -55,6 +75,7 @@ function DesktopBar({ onTop }: { onTop: () => void }) {
                 to={to}
                 end={to === '/'}
                 aria-label={label}
+                onClick={to === '/settings' ? cog : undefined}
                 className={({ isActive }) =>
                   clsx(
                     'relative flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors lg:px-2.5',
@@ -93,6 +114,7 @@ function PhoneBar() {
   const { careers, current, setCurrentId } = useCareer()
   const currentId = current?.id ?? ''
   const navigate = useNavigate()
+  const cog = useSettingsCog()
   // The picker's last entry opens the Careers page (new, edit, delete)
   const MANAGE = '__manage'
   return (
@@ -129,6 +151,7 @@ function PhoneBar() {
         <Link
           to="/settings"
           aria-label="Settings"
+          onClick={cog}
           className="grid size-11 place-items-center rounded-lg text-muted hover:bg-surface hover:text-text"
         >
           <Settings className="size-5" aria-hidden />

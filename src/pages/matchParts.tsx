@@ -166,27 +166,32 @@ export function MatchHero({
 function Scorers({ f, home, away }: { f: Fixture; home?: ReportPlayer[]; away?: ReportPlayer[] }) {
   const sides = [scorerLines(f, 0, home), scorerLines(f, 1, away)]
   if (!sides[0].goals.length && !sides[1].goals.length) return null
-  // Minutes face the middle; the assister follows the scorer, muted (as Sofascore shows them)
+  // Minutes face the middle, the scorer next to his minute, the assister on the outside:
+  // home reads assister · scorer · minute, away minute · scorer · assister. Surnames; only
+  // the assister gives way on a narrow screen.
   return (
-    <div className="mt-3 grid grid-cols-2 gap-x-6 border-t border-white/5 pt-2.5 text-xs sm:text-sm">
+    <div className="mt-3 grid grid-cols-2 gap-x-4 border-t border-white/5 pt-2.5 text-xs sm:text-sm">
       {sides.map(({ goals, unplaced }, side) => (
         <ul key={side} className="grid content-start gap-0.5">
           {goals.map((g, i) => (
             <li
               key={i}
+              title={[g.scorer, g.assist && `assist ${g.assist}`].filter(Boolean).join(', ')}
               className={clsx(
                 'flex min-w-0 items-baseline gap-1.5',
-                side === 0 && 'flex-row-reverse text-right',
+                side === 0 && 'flex-row-reverse',
               )}
             >
-              <span className="w-10 shrink-0 font-semibold text-muted tabular-nums">
-                {g.minute}
+              <span className="shrink-0 font-semibold text-muted tabular-nums">{g.minute}</span>
+              <span className="shrink-0 font-medium whitespace-nowrap">
+                {lastName(g.scorer)}
+                {g.tag && <span className="font-normal text-muted"> ({g.tag})</span>}
               </span>
-              <span className="min-w-0 truncate">
-                <span className="font-medium">{g.scorer}</span>
-                {g.tag && <span className="text-muted"> ({g.tag})</span>}
-                {g.assist && <span className="text-muted"> {g.assist}</span>}
-              </span>
+              {g.assist && (
+                <span className={clsx('min-w-0 truncate text-muted', side === 0 && 'text-right')}>
+                  {lastName(g.assist)}
+                </span>
+              )}
             </li>
           ))}
           {unplaced.length > 0 && (
@@ -253,10 +258,21 @@ export function MatchPitch({
   const motm = playerOfMatch(home, away)
   const sides = [startersOnPitch(home), startersOnPitch(away)]
   if (sides[0].length < 11 && sides[1].length < 11) return null
-  const dot = (p: ReportPlayer, side: 0 | 1) => {
+  const dot = (p: ReportPlayer, side: 0 | 1, width: string) => {
     const link = linkOf(p)
+    const rating =
+      p.rating !== null ? (
+        <span
+          className={clsx(
+            'rounded px-1 text-[10px] leading-4 font-bold text-slate-950 tabular-nums',
+            ratingBg(p.rating),
+          )}
+        >
+          {p.rating.toFixed(1)}
+        </span>
+      ) : null
     const body = (
-      <span className="flex w-14 flex-col items-center @3xl:w-[4.5rem] @5xl:w-20">
+      <span className="flex flex-col items-center" style={{ width }}>
         <span className="relative">
           <span
             className={clsx(
@@ -266,15 +282,8 @@ export function MatchPitch({
           >
             <Face id={p.id} className="size-full object-cover" />
           </span>
-          {p.rating !== null && (
-            <span
-              className={clsx(
-                'absolute -top-1.5 -right-3 rounded px-1 text-[10px] leading-4 font-bold text-slate-950 tabular-nums',
-                ratingBg(p.rating),
-              )}
-            >
-              {p.rating.toFixed(1)}
-            </span>
+          {RATING === 'face' && rating && (
+            <span className="absolute -top-2 left-[calc(100%-6px)]">{rating}</span>
           )}
           {motm?.p === p && (
             <span
@@ -284,7 +293,12 @@ export function MatchPitch({
               ⭐
             </span>
           )}
-          <span className="absolute -bottom-1 -left-2 flex gap-px text-[10px] leading-none">
+          <span className="absolute -bottom-1 -left-2 flex items-end gap-px text-[10px] leading-none">
+            {p.off && (
+              <span className="font-bold text-red-400 drop-shadow" title={`Off ${p.off}′`}>
+                ↓
+              </span>
+            )}
             {Array.from({ length: p.goals }, (_, i) => (
               <span key={i}>⚽</span>
             ))}
@@ -294,10 +308,13 @@ export function MatchPitch({
             {p.red > 0 && <span className="h-3 w-2 rounded-[2px] bg-red-500" />}
           </span>
         </span>
-        <span className="mt-1 max-w-full truncate rounded bg-black/45 px-1 text-[10px] leading-4 font-medium text-white sm:text-[11px]">
-          {p.off && <span className="text-red-300">↓ </span>}
+        <span
+          className="mt-0.5 max-w-full truncate rounded bg-black/50 px-1 text-[11px] leading-4 font-medium tracking-tight text-white @5xl:text-xs"
+          title={p.name ?? undefined}
+        >
           {lastName(p.name ?? '?')}
         </span>
+        {RATING === 'below' && rating && <span className="mt-px">{rating}</span>}
       </span>
     )
     return link ? (
@@ -308,11 +325,46 @@ export function MatchPitch({
       body
     )
   }
+  // Where each player stands (percent of the pitch), and how wide his name can be: up to
+  // the nearest player standing at about the same height (labels never meet)
+  const placed = (landscape: boolean) => {
+    const list = sides.flatMap((team, side) =>
+      team.map(({ p, x, y }) => {
+        // Home attacks right (landscape) / up (portrait); away the other way
+        const depth = y * 0.46 + 0.02
+        const pos = landscape
+          ? side === 0
+            ? { left: depth, top: x }
+            : { left: 1 - depth, top: 1 - x }
+          : side === 0
+            ? { left: x, top: 1 - depth }
+            : { left: 1 - x, top: depth }
+        return {
+          p,
+          side: side as 0 | 1,
+          left: (0.04 + pos.left * 0.92) * 100,
+          top: (0.07 + pos.top * 0.86) * 100,
+        }
+      }),
+    )
+    // Heights in the same unit as widths (percent of the pitch's width)
+    const tall = landscape ? 68 / 105 : 140 / 68
+    return list.map((a) => {
+      const room = Math.min(
+        ...list
+          .filter((b) => b !== a && Math.abs(b.top - a.top) * tall < (landscape ? 7 : 10))
+          .map((b) => Math.abs(b.left - a.left)),
+        26,
+      )
+      return { ...a, width: Math.max(room - 1, 12) }
+    })
+  }
   const pitch = (landscape: boolean) => (
     <div
       className={clsx(
-        'relative overflow-hidden rounded-xl bg-emerald-900/60',
-        landscape ? 'hidden aspect-[105/66] @xl:block' : 'aspect-[62/128] @xl:hidden',
+        // A container of its own: labels are sized from the pitch's width (cqw)
+        '@container relative overflow-hidden rounded-xl bg-emerald-900/60',
+        landscape ? 'hidden aspect-[105/68] @xl:block' : 'aspect-[68/140] @xl:hidden',
       )}
       style={{
         backgroundImage: landscape
@@ -321,31 +373,15 @@ export function MatchPitch({
       }}
     >
       <PitchLines landscape={landscape} />
-      {sides.map((list, side) =>
-        list.map(({ p, x, y }, i) => {
-          // Home attacks right (landscape) / up (portrait); away the other way
-          const depth = y * 0.44 + 0.02
-          const pos = landscape
-            ? side === 0
-              ? { left: depth, top: x }
-              : { left: 1 - depth, top: 1 - x }
-            : side === 0
-              ? { left: x, top: 1 - depth }
-              : { left: 1 - x, top: depth }
-          return (
-            <span
-              key={`${side}-${i}`}
-              className="absolute -translate-x-1/2 -translate-y-1/2"
-              style={{
-                left: `${(0.04 + pos.left * 0.92) * 100}%`,
-                top: `${(0.07 + pos.top * 0.86) * 100}%`,
-              }}
-            >
-              {dot(p, side as 0 | 1)}
-            </span>
-          )
-        }),
-      )}
+      {placed(landscape).map(({ p, side, left, top, width }, i) => (
+        <span
+          key={i}
+          className="absolute -translate-x-1/2 -translate-y-1/2"
+          style={{ left: `${left}%`, top: `${top}%` }}
+        >
+          {dot(p, side, `min(8rem, ${width}cqw)`)}
+        </span>
+      ))}
     </div>
   )
   return (
@@ -395,11 +431,17 @@ function Bench({
             >
               <span className="w-7 shrink-0 text-emerald-400 tabular-nums">{p.on}′</span>
               {link ? (
-                <Link to={link} className="min-w-0 truncate hover:text-accent">
-                  {p.name}
+                <Link
+                  to={link}
+                  title={p.name ?? undefined}
+                  className="min-w-0 truncate hover:text-accent"
+                >
+                  {lastName(p.name ?? '?')}
                 </Link>
               ) : (
-                <span className="min-w-0 truncate">{p.name}</span>
+                <span title={p.name ?? undefined} className="min-w-0 truncate">
+                  {lastName(p.name ?? '?')}
+                </span>
               )}
               {p.goals > 0 && <span className="shrink-0">{'⚽'.repeat(p.goals)}</span>}
               {p.rating !== null && (
@@ -425,16 +467,19 @@ function Bench({
   )
 }
 
+const RATING: 'face' | 'below' = 'face'
+
 /** Touchlines, halfway line, centre circle and boxes. */
 function PitchLines({ landscape }: { landscape: boolean }) {
   return (
     <svg
-      viewBox={landscape ? '0 0 105 68' : '0 0 68 105'}
-      preserveAspectRatio="none"
-      className="absolute inset-0 size-full"
+      viewBox={landscape ? '0 0 105 68' : '0 0 68 140'}
+      // Lines as thick across as along (vector-effect is not inherited, so on every shape)
+      className="absolute inset-0 size-full [&>*]:[vector-effect:non-scaling-stroke]"
       fill="none"
-      stroke="rgba(255,255,255,0.22)"
-      strokeWidth="0.4"
+      // Solid (not see-through), so where lines meet they don't show darker or lighter
+      stroke="#3b6f5f"
+      strokeWidth="1.5"
       aria-hidden
     >
       {landscape ? (
@@ -449,13 +494,13 @@ function PitchLines({ landscape }: { landscape: boolean }) {
         </>
       ) : (
         <>
-          <rect x="1" y="1" width="66" height="103" />
-          <line x1="1" y1="52.5" x2="67" y2="52.5" />
-          <circle cx="34" cy="52.5" r="9.15" />
+          <rect x="1" y="1" width="66" height="138" />
+          <line x1="1" y1="70" x2="67" y2="70" />
+          <circle cx="34" cy="70" r="9.15" />
           <rect x="13.85" y="1" width="40.3" height="16.5" />
-          <rect x="13.85" y="87.5" width="40.3" height="16.5" />
+          <rect x="13.85" y="122.5" width="40.3" height="16.5" />
           <rect x="24.85" y="1" width="18.3" height="5.5" />
-          <rect x="24.85" y="98.5" width="18.3" height="5.5" />
+          <rect x="24.85" y="133.5" width="18.3" height="5.5" />
         </>
       )}
     </svg>

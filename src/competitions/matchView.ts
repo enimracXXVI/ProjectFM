@@ -82,7 +82,7 @@ export function startersOnPitch(players: ReportPlayer[]) {
   const rowOf = (c: PositionCode | null) => (c ? ROWS.findIndex((r) => r.includes(c)) : 3)
   const used = [...new Set(codes.map(rowOf).filter((r) => r > 0))].sort((a, b) => a - b)
   const depth = (r: number) =>
-    r === 0 ? 0.04 : used.length < 2 ? 0.6 : 0.28 + (used.indexOf(r) / (used.length - 1)) * 0.66
+    r === 0 ? 0.03 : used.length < 2 ? 0.6 : 0.2 + (used.indexOf(r) / (used.length - 1)) * 0.72
   return xi.map((p, i) => ({ p, x: places[i].x, y: depth(rowOf(codes[i])) }))
 }
 
