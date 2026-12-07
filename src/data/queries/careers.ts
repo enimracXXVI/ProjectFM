@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import type { Career } from '../db'
 import { check } from './client'
 import { saveScouting } from './staff'
+import { careerFolder } from '../../lib/storage'
 
 export async function listCareers(): Promise<Career[]> {
   return check(await supabase.from('careers').select('*').order('created_at'))
@@ -66,11 +67,8 @@ export async function setCareerImage(
 ): Promise<Career> {
   let url: string | null = null
   if (file) {
-    const { data: auth } = await supabase.auth.getSession()
-    const user = auth.session?.user
-    if (!user) throw new Error('Not signed in')
     const ext = file.type === 'image/svg+xml' ? 'svg' : file.type.split('/')[1] || 'png'
-    const path = `${user.id}/${career.id}/${slot.replace('_url', '')}-${Date.now()}.${ext}`
+    const path = `${await careerFolder(career.id)}/${slot.replace('_url', '')}-${Date.now()}.${ext}`
     const { error } = await supabase.storage
       .from(BUCKET)
       .upload(path, file, { contentType: file.type, cacheControl: '31536000' })

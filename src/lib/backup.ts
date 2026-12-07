@@ -1,4 +1,7 @@
 import { supabase } from './supabase'
+import { check } from '../data/queries/client'
+import { gunzipText, gzipJson } from './gzip'
+import { userId } from './storage'
 
 /**
  * A career's backup: one gzipped JSON file with the career, every table row that belongs to it,
@@ -89,18 +92,6 @@ export function backupFileName(careerName: string, date = new Date()): string {
 
 // --- Reading and writing Supabase ---
 
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data as T
-}
-
-async function userId(): Promise<string> {
-  const { data } = await supabase.auth.getSession()
-  const id = data.session?.user.id
-  if (!id) throw new Error('Not signed in')
-  return id
-}
-
 /** Every row of a table for the career, a page at a time (Supabase returns at most 1000). */
 async function allRows(table: string, careerId: string): Promise<Row[]> {
   const out: Row[] = []
@@ -144,18 +135,11 @@ const toDataUrl = (blob: Blob): Promise<string> =>
 
 const fromDataUrl = async (url: string): Promise<Blob> => (await fetch(url)).blob()
 
-async function gzipJson(data: unknown): Promise<Blob> {
-  const json = new Blob([JSON.stringify(data)], { type: 'application/json' })
-  return new Response(json.stream().pipeThrough(new CompressionStream('gzip'))).blob()
-}
-
 /** Reads a backup file, gzipped (as the app writes it) or plain JSON. */
 export async function readBackupFile(file: Blob): Promise<Backup> {
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer())
   const gzipped = head[0] === 0x1f && head[1] === 0x8b
-  const text = gzipped
-    ? await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).text()
-    : await file.text()
+  const text = gzipped ? await gunzipText(file) : await file.text()
   let parsed: unknown
   try {
     parsed = JSON.parse(text)

@@ -1,6 +1,7 @@
 /** Notes: one set per career, kept in the `notes` table (database update 0008). */
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
+import { check } from './queries/client'
 
 export interface NoteRow {
   id: string
@@ -35,11 +36,6 @@ export const DEFAULT_NOTE_CATEGORIES: NoteCategory[] = [
   { id: 'opposition', name: 'Opposition', color: '#d55181' },
   { id: 'goals', name: 'Season goals', color: '#fcd34d' },
 ]
-
-function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data as T
-}
 
 export async function listNotes(careerId: string): Promise<NoteRow[]> {
   return check(

@@ -5,24 +5,59 @@ import { deleteCachedWorld, getCachedWorld, setCachedWorld } from './cache'
 import type { SeasonStatsFile } from './stats'
 import type { WorldFile } from './world'
 import type { WorldStaffFile } from './staff'
+import { careerFolder, WORLD_BUCKET } from '../lib/storage'
 
-const BUCKET = 'world-data'
+const BUCKET = WORLD_BUCKET
 const NAME = 'world.json.gz'
 
-async function folder(careerId: string): Promise<string> {
-  // Session stored on this device: no network round trip, works offline
-  const { data } = await supabase.auth.getSession()
-  const user = data.session?.user
-  if (!user) throw new Error('Not signed in')
-  return `${user.id}/${careerId}`
-}
+const folder = (careerId: string) => careerFolder(careerId)
 
-export async function uploadWorld(careerId: string, blob: Blob): Promise<void> {
-  const path = `${await folder(careerId)}/${NAME}`
+/** Stores a gzipped file in the career's folder, replacing any earlier copy. */
+async function uploadGzip(careerId: string, name: string, blob: Blob): Promise<void> {
+  const path = `${await folder(careerId)}/${name}`
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, blob, { upsert: true, contentType: 'application/gzip', cacheControl: '0' })
   if (error) throw new Error(error.message)
+}
+
+/**
+ * A file of the career's folder: the copy on this device when it is current (or when offline),
+ * otherwise downloaded and kept on this device under `key`. Null when it was never uploaded.
+ */
+async function cachedFile(
+  careerId: string,
+  name: string,
+  key: string,
+  notHere: string,
+): Promise<{ blob: Blob; updatedAt: string; fromCache: boolean } | null> {
+  const cached = await getCachedWorld(key)
+  let updated = ''
+  let dir = ''
+  try {
+    dir = await folder(careerId)
+    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
+    if (error) throw error
+    const entry = data?.find((f) => f.name === name)
+    if (!entry) return null
+    updated = entry.updated_at ?? entry.created_at ?? ''
+  } catch {
+    // Offline: fall back to the copy on this device
+    if (cached) return { blob: cached.blob, updatedAt: cached.updatedAt, fromCache: true }
+    throw new Error(notHere)
+  }
+  if (cached && cached.updatedAt === updated)
+    return { blob: cached.blob, updatedAt: cached.updatedAt, fromCache: true }
+  const { data: blob, error } = await supabase.storage
+    .from(BUCKET)
+    .download(`${dir}/${name}`, ...fresh())
+  if (error || !blob) throw new Error(error?.message ?? 'Download failed')
+  await setCachedWorld(key, { updatedAt: updated, blob })
+  return { blob, updatedAt: updated, fromCache: false }
+}
+
+export async function uploadWorld(careerId: string, blob: Blob): Promise<void> {
+  await uploadGzip(careerId, NAME, blob)
 }
 
 /** A world file as uploaded (gzipped), opened. */
@@ -60,32 +95,14 @@ export interface LoadedWorld {
  * offline), otherwise downloaded and cached. Null when none has been uploaded yet.
  */
 export async function loadWorld(careerId: string): Promise<LoadedWorld | null> {
-  const cached = await getCachedWorld(careerId)
-  let remoteUpdated: string | null = null
-  let dir: string | null = null
-  try {
-    dir = await folder(careerId)
-    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
-    if (error) throw error
-    const entry = data?.find((f) => f.name === NAME)
-    if (!entry) return null
-    remoteUpdated = entry.updated_at ?? entry.created_at ?? ''
-  } catch {
-    // Offline: fall back to the copy on this device
-    if (cached)
-      return { file: await unpack(cached.blob), updatedAt: cached.updatedAt, fromCache: true }
-    throw new Error('The world database is not on this device yet and could not be downloaded.')
-  }
-
-  if (cached && cached.updatedAt === remoteUpdated) {
-    return { file: await unpack(cached.blob), updatedAt: cached.updatedAt, fromCache: true }
-  }
-  const { data: blob, error } = await supabase.storage
-    .from(BUCKET)
-    .download(`${dir}/${NAME}`, ...fresh())
-  if (error || !blob) throw new Error(error?.message ?? 'Download failed')
-  await setCachedWorld(careerId, { updatedAt: remoteUpdated, blob })
-  return { file: await unpack(blob), updatedAt: remoteUpdated, fromCache: false }
+  const got = await cachedFile(
+    careerId,
+    NAME,
+    careerId,
+    'The world database is not on this device yet and could not be downloaded.',
+  )
+  if (!got) return null
+  return { file: await unpack(got.blob), updatedAt: got.updatedAt, fromCache: got.fromCache }
 }
 
 /** Removes the career's world database, world staff and season stats from Supabase and this device. */
@@ -116,11 +133,7 @@ export async function uploadSeasonStats(
   season: number,
   blob: Blob,
 ): Promise<void> {
-  const path = `${await folder(careerId)}/${statsName(season)}`
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { upsert: true, contentType: 'application/gzip', cacheControl: '0' })
-  if (error) throw new Error(error.message)
+  await uploadGzip(careerId, statsName(season), blob)
 }
 
 /** Removes the stats files of these seasons. */
@@ -159,38 +172,18 @@ export async function listStatsSeasons(careerId: string): Promise<number[]> {
 const STAFF_NAME = 'world-staff.json.gz'
 
 export async function uploadWorldStaff(careerId: string, blob: Blob): Promise<void> {
-  const path = `${await folder(careerId)}/${STAFF_NAME}`
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { upsert: true, contentType: 'application/gzip', cacheControl: '0' })
-  if (error) throw new Error(error.message)
+  await uploadGzip(careerId, STAFF_NAME, blob)
 }
 
 /** The world staff file: from this device when current (or offline), else downloaded; null when none yet. */
 export async function loadWorldStaff(careerId: string): Promise<WorldStaffFile | null> {
-  const key = `${careerId}:${STAFF_NAME}`
-  const cached = await getCachedWorld(key)
-  let updated = ''
-  let dir = ''
-  try {
-    dir = await folder(careerId)
-    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
-    if (error) throw error
-    const entry = data?.find((f) => f.name === STAFF_NAME)
-    if (!entry) return null
-    updated = entry.updated_at ?? entry.created_at ?? ''
-  } catch {
-    if (cached) return unpack(cached.blob, 'stats') as unknown as Promise<WorldStaffFile>
-    throw new Error('World Staff is not on this device yet and could not be downloaded.')
-  }
-  if (cached && cached.updatedAt === updated)
-    return unpack(cached.blob, 'stats') as unknown as Promise<WorldStaffFile>
-  const { data: blob, error } = await supabase.storage
-    .from(BUCKET)
-    .download(`${dir}/${STAFF_NAME}`, ...fresh())
-  if (error || !blob) throw new Error(error?.message ?? 'Download failed')
-  await setCachedWorld(key, { updatedAt: updated, blob })
-  return unpack(blob, 'stats') as unknown as Promise<WorldStaffFile>
+  const got = await cachedFile(
+    careerId,
+    STAFF_NAME,
+    `${careerId}:${STAFF_NAME}`,
+    'World Staff is not on this device yet and could not be downloaded.',
+  )
+  return got && (unpack(got.blob, 'stats') as unknown as Promise<WorldStaffFile>)
 }
 
 /** One season's stats: from this device when current (or offline), else downloaded. */
@@ -199,28 +192,13 @@ export async function loadSeasonStats(
   season: number,
 ): Promise<SeasonStatsFile | null> {
   const name = statsName(season)
-  const key = `${careerId}:${name}`
-  const cached = await getCachedWorld(key)
-  let updated = ''
-  let dir = ''
-  try {
-    dir = await folder(careerId)
-    const { data, error } = await supabase.storage.from(BUCKET).list(dir)
-    if (error) throw error
-    const entry = data?.find((f) => f.name === name)
-    if (!entry) return null
-    updated = entry.updated_at ?? entry.created_at ?? ''
-  } catch {
-    if (cached) return unpack(cached.blob, 'stats')
-    throw new Error('These season stats are not on this device yet and could not be downloaded.')
-  }
-  if (cached && cached.updatedAt === updated) return unpack(cached.blob, 'stats')
-  const { data: blob, error } = await supabase.storage
-    .from(BUCKET)
-    .download(`${dir}/${name}`, ...fresh())
-  if (error || !blob) throw new Error(error?.message ?? 'Download failed')
-  await setCachedWorld(key, { updatedAt: updated, blob })
-  return unpack(blob, 'stats')
+  const got = await cachedFile(
+    careerId,
+    name,
+    `${careerId}:${name}`,
+    'These season stats are not on this device yet and could not be downloaded.',
+  )
+  return got && unpack(got.blob, 'stats')
 }
 
 // --- Each season's top leagues (benchmarks from the user's world), set when the season is first stored ---
