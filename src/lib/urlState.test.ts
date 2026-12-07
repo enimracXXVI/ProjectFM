@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitShape } from './urlState'
+import { fitShape, oneOf } from './urlState'
 
 describe('fitShape', () => {
   it('keeps values of the expected kind', () => {
@@ -25,5 +25,17 @@ describe('fitShape', () => {
     expect(fitShape(0, 'abc')).toBe(0)
     expect(fitShape(0, NaN)).toBe(0)
     expect(fitShape(true, 'yes')).toBe(true)
+  })
+})
+
+describe('oneOf', () => {
+  const view = oneOf({ cards: true, table: true })
+  it('reads the choices it lists', () => {
+    expect(view.parse('table')).toBe('table')
+    expect(view.format('cards')).toBe('cards')
+  })
+  it('refuses anything else, so the page falls back to its default', () => {
+    expect(() => view.parse('grid')).toThrow()
+    expect(() => view.parse('toString')).toThrow()
   })
 })

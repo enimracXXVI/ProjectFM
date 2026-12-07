@@ -67,6 +67,20 @@ const JSON_CODEC = {
 /** Plain text, e.g. a tab name or a search box. */
 export const TEXT = { parse: (s: string) => s, format: (s: string) => s }
 
+/**
+ * One of a fixed set of choices (a tab, a view…), each listed as a key, so leaving one out is a
+ * type error. A value the page does not know (an old or hand-edited link) reads as the default.
+ */
+export function oneOf<T extends string>(choices: Record<T, true>) {
+  return {
+    parse: (s: string): T => {
+      if (!Object.hasOwn(choices, s)) throw new Error(`Unknown choice: ${s}`)
+      return s as T
+    },
+    format: (v: T) => v,
+  }
+}
+
 /** On / off. */
 export const BOOL = { parse: (s: string) => s === '1', format: (b: boolean) => (b ? '1' : '0') }
 
