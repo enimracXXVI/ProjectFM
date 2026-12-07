@@ -534,7 +534,6 @@ export function World() {
                       {formatMetric(metric.key, stat)}
                     </span>
                   )}
-                  <span className="text-muted">{row[2]}</span>
                 </>
               }
               meta={
@@ -544,6 +543,7 @@ export function World() {
                     <Flag nation={row[3]} />
                     {row[3]}
                   </span>
+                  <span>{row[2]} yrs</span>
                   <span className="min-w-0 truncate">
                     {[row[5] ?? 'Free agent', leagueText(row)].filter(Boolean).join(' · ')}
                   </span>

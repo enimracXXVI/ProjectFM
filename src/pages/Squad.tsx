@@ -549,22 +549,12 @@ export function Squad() {
                     </>
                   }
                   right={
-                    <>
-                      {/* CA/PA (when hidden values are shown) wins over age when space is short */}
-                      {config.showHidden && p.extra.CA != null && (
-                        <span className="text-muted tabular-nums">
-                          {String(p.extra.CA)}/{String(p.extra.PA ?? '–')}
-                        </span>
-                      )}
-                      <span
-                        className={clsx(
-                          'text-muted',
-                          config.showHidden && p.extra.CA != null && 'hidden @[20rem]:inline',
-                        )}
-                      >
-                        {p.age}
+                    config.showHidden &&
+                    p.extra.CA != null && (
+                      <span className="text-muted tabular-nums">
+                        {String(p.extra.CA)}/{String(p.extra.PA ?? '–')}
                       </span>
-                    </>
+                    )
                   }
                   meta={
                     <>
@@ -573,6 +563,7 @@ export function Squad() {
                         <Flag nation={p.nation} />
                         {p.nation}
                       </span>
+                      {p.age != null && <span>{p.age} yrs</span>}
                     </>
                   }
                 />
