@@ -278,16 +278,20 @@ export function SeasonStatsPanel({
                         {p.kind === 'position' ? 'Position' : 'Role'} · {p.name}
                       </span>
                       {score && (
-                        <span className={clsx('text-base', scoreTextColor(score.score))}>
-                          {score.score}
+                        <span className="flex shrink-0 items-center gap-0.5 normal-case">
+                          {/* Not a full season's minutes yet: why, behind (i) */}
+                          {score.trust < 1 && reg && (
+                            <InfoTip
+                              label="Partly his figures"
+                              text={needText(reg, uid, s?.minutes)}
+                            />
+                          )}
+                          <span className={clsx('text-base', scoreTextColor(score.score))}>
+                            {score.score}
+                          </span>
                         </span>
                       )}
                     </h2>
-                    {score && score.trust < 1 && reg && (
-                      <p className="mb-1.5 text-xs text-amber-300">
-                        {needText(reg, uid, s?.minutes)}
-                      </p>
-                    )}
                     {!score ? (
                       <p className="text-sm text-muted">
                         {reg ? needText(reg, uid, s?.minutes) : 'Not compared yet.'}
