@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace ProjectFM.MatchColumns
 {
-    [BepInPlugin("projectFM.FM27.MatchColumns", "ProjectFM Match Columns", "1.4.0")]
+    [BepInPlugin("projectFM.FM27.MatchColumns", "ProjectFM Match Columns", "1.5.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -35,7 +35,7 @@ namespace ProjectFM.MatchColumns
                 h.Patch(AccessTools.Method(typeof(StreamedTableViewSettingsCollection), "OnEnable"), postfix: post);
             }
             catch (Exception e) { L.LogWarning("match columns: can't hook FM's table loading: " + e.Message); }
-            L.LogInfo($"match columns: team talk {Settings.Names(Settings.TeamTalk)}; match stats view {Settings.Names(Settings.StatsView)}");
+            L.LogInfo($"match columns: team talk {Settings.Names(Settings.TeamTalk)}; match stats view {Settings.Names(Settings.StatsView)}; match tactics {Settings.Names(Settings.Tactics)}");
         }
     }
 
@@ -45,7 +45,7 @@ namespace ProjectFM.MatchColumns
     /// </summary>
     internal static class Settings
     {
-        public static readonly List<(string id, float width)> TeamTalk = new(), StatsView = new();
+        public static readonly List<(string id, float width)> TeamTalk = new(), StatsView = new(), Tactics = new();
         public static readonly string Folder = Paths.ConfigPath;
         private static readonly string Path = System.IO.Path.Combine(Folder, "projectFM.FM27.MatchColumns.cfg");
         public static readonly string ListPath = System.IO.Path.Combine(
@@ -71,6 +71,8 @@ namespace ProjectFM.MatchColumns
                     "Team talk table (pre-match, half time, full time): columns added after Match Sharpness. " + Help);
                 var statsView = cfg.Bind(Section, "StatsView", "condition-icon:50, match-sharpness:50, morale:140, fatigue-icon:50",
                     "New 'Fitness and Injuries' view in the match stats table (the one with Key Statistics, Passing...). " + Help);
+                var tactics = cfg.Bind(Section, "Tactics", "fatigue-icon:50",
+                    "Player table of the tactics screen during a match: columns added after Sharpness. " + Help);
                 if (old != null)
                 {
                     if (old.TryGetValue("teamtalk", out var t)) teamTalk.Value = t;
@@ -79,6 +81,7 @@ namespace ProjectFM.MatchColumns
                 }
                 Parse(teamTalk.Value, TeamTalk);
                 Parse(statsView.Value, StatsView);
+                Parse(tactics.Value, Tactics);
             }
             catch (Exception e) { Plugin.L.LogWarning("match columns: settings: " + e.Message); }
         }
@@ -154,6 +157,11 @@ namespace ProjectFM.MatchColumns
         private const string Prefix = "pfm-";
         private const int ViewNameId = 13702; // FM's "Fitness and Injuries"
         private static readonly string[] TalkViews = { "TeamTalksTablePreMatch", "TeamTalksTableHalfTime", "TeamTalksTableFullTime" };
+        private const string TacticsFactory = "TacticTeamSelectionTableFactoryInMatch";
+        // Columns both the squad table and the match tactics table have: they show where the match
+        // table keeps its row's player
+        private static readonly string[] Probes = { "attribute-composure", "attribute-penalty-taking", "morale", "apps" };
+        private readonly Dictionary<string, TableTemplate.RowData> probes = new();
         private const string StatsFactory = "PlayerStatsExtendedFactory", StatsCollection = "PlayerAdaptiveFormationStatsTableViewCollection", StatsTemplateView = "PlayerAdaptiveFormationStatsSetPiecesTable";
 
         private readonly Dictionary<string, TableTemplate.RowData> kept = new();
@@ -174,7 +182,7 @@ namespace ProjectFM.MatchColumns
         [HideFromIl2Cpp]
         internal void Patch()
         {
-            TableTemplate players = null, talk = null, stats = null;
+            TableTemplate players = null, talk = null, stats = null, tactics = null;
             foreach (var t in Resources.FindObjectsOfTypeAll<TableTemplate>())
             {
                 if (t == null) continue;
@@ -183,13 +191,14 @@ namespace ProjectFM.MatchColumns
                     case "PlayerTableFactory": players = t; break;
                     case "TeamTalkPlayerReactionTableFactory": talk = t; break;
                     case StatsFactory: stats = t; break;
+                    case TacticsFactory: tactics = t; break;
                 }
             }
             Survey();
             if (players != null) Keep(players);
             if (kept.Count == 0)
             {
-                if ((talk != null || stats != null) && !toldWaiting) { toldWaiting = true; Plugin.L.LogInfo("match columns: FM's squad table is not loaded yet; open your squad screen once before the match"); }
+                if ((talk != null || stats != null || tactics != null) && !toldWaiting) { toldWaiting = true; Plugin.L.LogInfo("match columns: FM's squad table is not loaded yet; open your squad screen once before the match"); }
                 return;
             }
             // Team talk: row.Player is the match player, .Person the player; the squad table's "team" is row.Team
@@ -201,7 +210,52 @@ namespace ProjectFM.MatchColumns
                 statsReady = true;
                 Plugin.L.LogInfo($"match columns: {AddRows(stats, Settings.StatsView, "binding.Player", "reportcontextteam")} columns added to FM's match stats table");
             }
+            // Match tactics: where its rows keep the player is read from columns it shares with the squad table
+            if (tactics != null && Settings.Tactics.Count > 0 && done.Add(tactics.Pointer))
+            {
+                var player = PlayerPath(tactics);
+                if (player == null) Plugin.L.LogWarning("match columns: can't tell where FM's match tactics table keeps its player; no columns added there");
+                else Plugin.L.LogInfo($"match columns: {AddRows(tactics, Settings.Tactics, player, "team")} columns added to FM's match tactics table (player at '{player}')");
+            }
             Views();
+        }
+
+        /// <summary>
+        /// The match tactics table's path to its row's player: a column it shares with the squad table
+        /// reads "binding.X" there and "&lt;player&gt;.X" here.
+        /// </summary>
+        [HideFromIl2Cpp]
+        private string PlayerPath(TableTemplate table)
+        {
+            var rows = table.RowDataList;
+            foreach (var id in Probes)
+            {
+                if (!probes.TryGetValue(id, out var squad)) continue;
+                TableTemplate.RowData mine = null;
+                for (int i = 0; i < rows.Length; i++) if (rows[i].m_id == id) { mine = rows[i]; break; }
+                if (mine == null) continue;
+                var a = squad.m_valueBindings;
+                var b = mine.m_valueBindings;
+                for (int i = 0; a != null && b != null && i < a.Count; i++)
+                {
+                    var from = a[i].from;
+                    var sp = a[i].to?.m_path ?? "";
+                    if (!sp.StartsWith("binding", StringComparison.OrdinalIgnoreCase)) continue;
+                    var rest = sp.Substring(7);
+                    for (int j = 0; j < b.Count; j++)
+                    {
+                        if (b[j].from != from) continue;
+                        var mp = b[j].to?.m_path ?? "";
+                        Plugin.L.LogInfo($"match columns: '{id}' reads '{sp}' in the squad table, '{mp}' in the match tactics table");
+                        if (mp.Length >= rest.Length && mp.EndsWith(rest, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var player = mp.Substring(0, mp.Length - rest.Length);
+                            if (player.Length > 0) return player;
+                        }
+                    }
+                }
+            }
+            return null;
         }
 
         [HideFromIl2Cpp]
@@ -209,14 +263,17 @@ namespace ProjectFM.MatchColumns
         {
             foreach (var s in Resources.FindObjectsOfTypeAll<StreamedTableViewSettings>())
             {
-                if (s == null || Array.IndexOf(TalkViews, s.name) < 0 || !done.Add(s.Pointer)) continue;
+                if (s == null) continue;
+                bool tacticsView = s.name.StartsWith("TacticTeamSelectionTableView", StringComparison.Ordinal) && s.name.EndsWith("InMatch", StringComparison.Ordinal);
+                if ((!tacticsView && Array.IndexOf(TalkViews, s.name) < 0) || !done.Add(s.Pointer)) continue;
+                var wanted = tacticsView ? Settings.Tactics : Settings.TeamTalk;
                 var list = s.m_tableView?.m_tableConfig;
                 if (list == null) continue;
                 int at = list.Count;
                 for (int i = 0; i < list.Count; i++) if (list[i].m_columnID == "sharpness") at = i + 1;
                 var template = list[Math.Max(0, at - 1)];
                 int n = 0;
-                foreach (var (id, width) in Settings.TeamTalk)
+                foreach (var (id, width) in wanted)
                 {
                     if (!kept.ContainsKey(id) || Has(list, Prefix + id)) continue;
                     list.Insert(at++, Column(template, Prefix + id, width, kept[id].m_defaultWidth));
@@ -330,6 +387,11 @@ namespace ProjectFM.MatchColumns
             if (!listed) { listed = true; WriteList(players); }
             var rows = players.RowDataList;
             int before = kept.Count;
+            foreach (var id in Probes)
+            {
+                if (probes.ContainsKey(id)) continue;
+                for (int i = 0; i < rows.Length; i++) if (rows[i].m_id == id) { var c = rows[i].MemberwiseClone().Cast<TableTemplate.RowData>(); c.m_valueBindings = Remaps(rows[i].m_valueBindings, null, null); probes[id] = c; break; }
+            }
             foreach (var (id, _) in Want())
             {
                 if (kept.ContainsKey(id) || missing.Contains(id)) continue;
@@ -349,6 +411,7 @@ namespace ProjectFM.MatchColumns
         {
             foreach (var c in Settings.TeamTalk) yield return c;
             foreach (var c in Settings.StatsView) yield return c;
+            foreach (var c in Settings.Tactics) yield return c;
         }
 
         /// <summary>Adds the kept columns to a match table, fed by its row's player and team.</summary>
