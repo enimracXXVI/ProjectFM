@@ -22,7 +22,7 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
         layout === 'table' && 'hidden',
       )}
     >
-      {shown.map(({ row, score, stat, prof, like: sim }) => (
+      {shown.map(({ row, score, stat, prof, like: sim, ovr }) => (
         <li key={row[0]}>
           <PlayerCard
             to={`/world/${row[0]}`}
@@ -70,6 +70,16 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                       label: 'Similar',
                       value: (
                         <span className={clsx('font-semibold', scoreTextColor(sim))}>{sim}</span>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(ovr !== null
+                ? [
+                    {
+                      label: 'Overall',
+                      value: (
+                        <span className={clsx('font-semibold', scoreTextColor(ovr))}>{ovr}</span>
                       ),
                     },
                   ]

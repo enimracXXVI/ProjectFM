@@ -3,7 +3,13 @@ import { ATTRIBUTE_INFO } from '../data/attributeInfo'
 import { DEFAULT_ROLES } from '../data/roles'
 import fixture from '../import/fixtures/squad-attributes.json'
 import type { AttributeValue } from '../import/types'
-import { DEFAULT_ROLE_WEIGHTS as W, allRoleFits, parsePositions, roleScore } from './roleFit'
+import {
+  DEFAULT_ROLE_WEIGHTS as W,
+  allRoleFits,
+  overallScore,
+  parsePositions,
+  roleScore,
+} from './roleFit'
 
 const role = (id: string) => DEFAULT_ROLES.find((r) => r.id === id)!
 
@@ -105,5 +111,27 @@ describe('role fit: fixed share for the other attributes', () => {
     const fast = roleScore({ ...base, Pace: 20 }, r, W)!
     const header = roleScore({ ...base, Heading: 20 }, r, W)!
     expect(header).toBeGreaterThan(fast)
+  })
+})
+
+describe('overallScore', () => {
+  const all = (v: number) => Object.fromEntries(Object.keys(ATTRIBUTE_INFO).map((a) => [a, v]))
+  it('scales 1s to 0 and 20s to 100', () => {
+    expect(overallScore(all(1), 'D (C)', W)).toBe(0)
+    expect(overallScore(all(20), 'ST (C)', W)).toBe(100)
+  })
+  it('ignores CA, PA and hidden attributes', () => {
+    const base = all(10)
+    expect(overallScore({ ...base, CA: 200, Consistency: 20 }, 'M (C)', W)).toBe(
+      overallScore(base, 'M (C)', W),
+    )
+  })
+  it('judges keepers on keeper attributes, outfielders on outfield ones', () => {
+    const keeperSkills = { ...all(10), Handling: 20, Reflexes: 20 }
+    expect(overallScore(keeperSkills, 'GK', W)!).toBeGreaterThan(overallScore(all(10), 'GK', W)!)
+    expect(overallScore(keeperSkills, 'D (C)', W)).toBe(overallScore(all(10), 'D (C)', W))
+  })
+  it('says nothing with most attributes unknown', () => {
+    expect(overallScore({ Pace: 15, Finishing: 14 }, 'ST (C)', W)).toBeNull()
   })
 })

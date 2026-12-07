@@ -9,11 +9,12 @@ import { Feet, Details } from './ProfileDetails'
 import { AttributesWide, AttributesCompact } from './ProfileAttributes'
 import { type ProfileData } from './shared'
 import { useHighlight } from './highlightState'
-import { usePopover, useBestRole } from './pitchHooks'
+import { usePopover, useBestRole, useOverall } from './pitchHooks'
 
 /** Mobile summary strip: small pitch, feet, a few facts and the best role. */
 export function ProfileStrip({ data }: { data: ProfileData }) {
   const best = useBestRole(data)
+  const overall = useOverall(data)
   const { open, setOpen, ref } = usePopover()
   return (
     <div
@@ -35,6 +36,7 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
             className="mt-0.5 flex items-center text-xs text-lime-300"
           >
             Best: {best.role.name} {best.score}
+            {overall !== null && <span className="ml-2 text-muted">· Overall {overall}</span>}
             <ChevronRight className="size-3.5" aria-hidden />
           </button>
         )}

@@ -112,6 +112,13 @@ export function SquadTable({ s }: { s: SquadState }) {
                   onSort={toggleSort}
                 />
                 <SortHeader
+                  col="r:ovr"
+                  label="Overall"
+                  info="How good he is in general from the attributes you can see, whatever the role (importance tiers in Settings › Role weights). CA, PA and hidden attributes never count."
+                  sorts={sorts}
+                  onSort={toggleSort}
+                />
+                <SortHeader
                   col="r:ip"
                   label="Best role in possession"
                   sorts={sorts}
@@ -268,6 +275,9 @@ export function SquadTable({ s }: { s: SquadState }) {
                 <>
                   <td className="px-4 py-2.5">
                     <ScoreCell score={fits.get(p.id)?.sel ?? null} />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <ScoreCell score={fits.get(p.id)?.ovr ?? null} />
                   </td>
                   <td className="px-4 py-2.5 whitespace-nowrap">
                     <ScoreCell

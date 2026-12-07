@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConfig } from '../../lib/config'
-import { allRoleFits } from '../../lib/roleFit'
+import { allRoleFits, overallScore } from '../../lib/roleFit'
 import { type ProfileData } from './shared'
 
 /** Closes a popover on an outside tap or Escape. */
@@ -31,5 +31,14 @@ export function useBestRole(data: ProfileData) {
         (f) => f.natural && f.role.phase === 'ip',
       ) ?? null,
     [data.attributes, data.positions, roles, roleWeights],
+  )
+}
+
+/** Overall: how good he is in general from the attributes you can see, whatever the role. */
+export function useOverall(data: ProfileData) {
+  const { roleWeights } = useConfig()
+  return useMemo(
+    () => overallScore(data.attributes, data.positions, roleWeights),
+    [data.attributes, data.positions, roleWeights],
   )
 }

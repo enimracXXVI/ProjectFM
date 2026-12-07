@@ -9,7 +9,7 @@ import { usePlayers } from '../../data/hooks'
 import { attrNumber } from '../../lib/attributes'
 import { useCurrentCareer } from '../../lib/career'
 import { useConfig } from '../../lib/config'
-import { allRoleFits, roleScore, type RoleFit } from '../../lib/roleFit'
+import { allRoleFits, roleScore, type RoleFit, overallScore } from '../../lib/roleFit'
 import { sortValue } from '../../lib/values'
 import { byLastName } from '../../lib/names'
 import { traitNames } from '../../data/traits'
@@ -112,11 +112,15 @@ export function useSquad() {
 
   // Role fit per player: selected role, best natural role in and out of possession
   const fits = useMemo(() => {
-    const map = new Map<string, { sel: number | null; ip?: RoleFit; oop?: RoleFit }>()
+    const map = new Map<
+      string,
+      { sel: number | null; ovr: number | null; ip?: RoleFit; oop?: RoleFit }
+    >()
     for (const p of data ?? []) {
       const all = allRoleFits(p.attributes, p.positions, config.roles, config.roleWeights)
       map.set(p.id, {
         sel: selectedRole ? roleScore(p.attributes, selectedRole, config.roleWeights) : null,
+        ovr: overallScore(p.attributes, p.positions, config.roleWeights),
         ip: all.find((f) => f.natural && f.role.phase === 'ip'),
         oop: all.find((f) => f.natural && f.role.phase === 'oop'),
       })
@@ -173,6 +177,7 @@ export function useSquad() {
         return n !== null && n > 0 ? n : f ? (config.footMins[f.level - 1] ?? f.level) : null
       }
       if (col === 'r:sel') return fits.get(p.id)?.sel ?? null
+      if (col === 'r:ovr') return fits.get(p.id)?.ovr ?? null
       if (col === 'r:ip') return fits.get(p.id)?.ip?.score ?? null
       if (col === 'r:oop') return fits.get(p.id)?.oop?.score ?? null
       if (col === 'tr:count') return traitsOf.get(p.id)?.length ?? 0

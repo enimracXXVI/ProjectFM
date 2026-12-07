@@ -20,6 +20,8 @@ export type SortCol =
   | 'profile'
   /** Find similar: how close to the player picked */
   | 'like'
+  /** Overall: visible attributes, whatever the role */
+  | 'ovr'
   /** Extra columns: an attribute (a:), a hidden value (h:) or a season stat (s:). */
   | `${'a' | 'h' | 's'}:${string}`
 

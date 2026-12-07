@@ -63,6 +63,11 @@ export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
               />
             )}
             <SortTh
+              label={'Overall'}
+              icon={sortIcon('ovr')}
+              onClick={(shift) => toggleSort('ovr', shift)}
+            />
+            <SortTh
               label={'Age'}
               icon={sortIcon('age')}
               onClick={(shift) => toggleSort('age', shift)}
@@ -112,7 +117,7 @@ export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
           </tr>
         </thead>
         <tbody className="divide-y divide-border bg-surface tabular-nums">
-          {shown.map(({ row, score, stat, level, prof, like: sim }) => (
+          {shown.map(({ row, score, stat, level, prof, like: sim, ovr }) => (
             <tr
               key={row[0]}
               onClick={(e) => !(e.target as HTMLElement).closest('a,button') && setPreview(row[0])}
@@ -182,6 +187,13 @@ export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                   )}
                 </td>
               )}
+              <td className="px-3 py-2">
+                {ovr === null ? (
+                  <span className="text-muted">–</span>
+                ) : (
+                  <span className={clsx('font-semibold', scoreTextColor(ovr))}>{ovr}</span>
+                )}
+              </td>
               <td className="px-3 py-2">{row[2] ?? '–'}</td>
               <td className="px-3 py-2">
                 <PositionPills text={row[7]} className="flex-nowrap" />

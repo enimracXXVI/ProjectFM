@@ -16,7 +16,7 @@ import { useCurrentCareer } from '../../lib/career'
 import { useConfig } from '../../lib/config'
 import { traitNames } from '../../data/traits'
 import { attributeLabel } from '../../data/config'
-import { parsePositions, roleScore } from '../../lib/roleFit'
+import { overallScore, parsePositions, roleScore } from '../../lib/roleFit'
 import { useWorld } from '../../world/hooks'
 import { attributeSimilarity, performanceSimilarity } from '../../world/similar'
 import { regionLookup, rowToPlayer, searchKey, type WorldRow } from '../../world/world'
@@ -463,6 +463,14 @@ export function useWorldResults(
   const betterScore = betterInfo?.score ?? null
   const betterNeed = betterInfo?.need ?? (Number(betterN) || profile?.metrics.length || 0)
   const regionOf = useMemo(() => regionLookup(config.regions), [config.regions])
+  // Overall of every player (visible attributes only), worked out once per world file
+  const overallOf = useMemo(() => {
+    const map = new Map<number, number | null>()
+    if (!data) return map
+    for (const r of data.file.rows)
+      map.set(r[0], overallScore(rowToPlayer(data.file, r).attributes, r[7], config.roleWeights))
+    return map
+  }, [data, config.roleWeights])
   const role = config.roles.find((r) => r.id === filters.roleId)
   // Traits the world's players have, by name (FM's numbers named in Settings > Player traits)
   const traitOptions = useMemo(() => {
@@ -547,6 +555,7 @@ export function useWorldResults(
       level: ReturnType<typeof levelOf>
       prof: number | null
       like: number | null
+      ovr: number | null
     }[] = []
     // Ranking by stats, a stat profile or level: first-team players only unless asked for
     const ranking = !!(f.statKey || f.profileId || f.weigh)
@@ -613,6 +622,7 @@ export function useWorldResults(
         stat: f.weigh && stat !== null ? stat * Math.min(1, (level?.level ?? 0) / top) : stat,
         level,
         like: null,
+        ovr: overallOf.get(r[0]) ?? null,
       })
     }
     if (role) {
@@ -653,21 +663,23 @@ export function useWorldResults(
             ? o.row[2]
             : col === 'like'
               ? o.like
-              : col === 'profile'
-                ? o.prof
-                : col === 'level'
-                  ? (o.level?.level ?? null)
-                  : col === 'stat'
-                    ? o.stat
-                    : col === 'role'
-                      ? o.score
-                      : col === 'ca'
-                        ? o.row[9]
-                        : col === 'pa'
-                          ? o.row[10]
-                          : col === 'cad'
-                            ? caDiff(o.row)
-                            : o.row[11]
+              : col === 'ovr'
+                ? o.ovr
+                : col === 'profile'
+                  ? o.prof
+                  : col === 'level'
+                    ? (o.level?.level ?? null)
+                    : col === 'stat'
+                      ? o.stat
+                      : col === 'role'
+                        ? o.score
+                        : col === 'ca'
+                          ? o.row[9]
+                          : col === 'pa'
+                            ? o.row[10]
+                            : col === 'cad'
+                              ? caDiff(o.row)
+                              : o.row[11]
     const compare = (a: (typeof out)[number], b: (typeof out)[number], { col, asc }: SortKey) => {
       if (col === 'name')
         return asc
@@ -690,6 +702,7 @@ export function useWorldResults(
     })
   }, [
     data,
+    overallOf,
     filters,
     caThen,
     caDiff,

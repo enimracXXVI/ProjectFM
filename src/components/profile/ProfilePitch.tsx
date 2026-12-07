@@ -5,7 +5,7 @@ import { useConfig } from '../../lib/config'
 import { PITCH_SPOTS, pitchSpots, SPOT_POSITION } from '../../lib/profile'
 import { allRoleFits, scoreColor } from '../../lib/roleFit'
 
-import { usePopover } from './pitchHooks'
+import { usePopover, useOverall } from './pitchHooks'
 import { type ProfileData } from './shared'
 
 export const popoverBox =
@@ -166,6 +166,7 @@ function spotClass(natural: boolean, r: number | undefined) {
  * A tap on a position shows the best roles there; the button below, his best roles overall.
  */
 export function PositionsPitch({ data }: { data: ProfileData }) {
+  const overall = useOverall(data)
   const { open, setOpen, ref } = usePopover()
   const [spot, setSpot] = useState<string | null>(null)
   const listed = new Set(pitchSpots(data.positions))
@@ -222,6 +223,7 @@ export function PositionsPitch({ data }: { data: ProfileData }) {
         className="mt-1 text-xs text-muted hover:text-text"
       >
         {data.positions ?? '–'} · <span className="text-accent">best roles</span>
+        {overall !== null && <> · Overall {overall}</>}
       </button>
       {open && (
         <div

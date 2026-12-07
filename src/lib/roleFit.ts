@@ -2,6 +2,10 @@ import { ATTRIBUTE_GROUPS } from '../import/fields'
 import type { AttributeValue } from '../import/types'
 import type { RoleDef } from '../data/roles'
 import { attrNumber, scoreBarColor } from './attributes'
+import { ATTRIBUTE_INFO, HIDDEN_NAMES } from '../data/attributeInfo'
+
+/** The attributes FM shows on a player's screen (not CA, PA or hidden ones). */
+const VISIBLE = new Set(Object.keys(ATTRIBUTE_INFO))
 
 /**
  * Role fit: how well a player suits a role, 0–100.
@@ -111,6 +115,37 @@ const OUTFIELD_ONLY = new Set<string>([
 ])
 
 const isGoalkeeperRole = (role: RoleDef) => role.positions.includes('GK')
+
+/**
+ * Overall, 0–100: how good a player is in general from the attributes you can see, whatever
+ * the role: every visible attribute by importance tier (Settings › Role weights). Keepers on
+ * keeper attributes, outfielders on outfield ones; CA, PA and hidden attributes never count.
+ */
+export function overallScore(
+  attributes: Record<string, AttributeValue>,
+  positions: string | null | undefined,
+  weights: RoleWeights,
+): number | null {
+  const gk = parsePositions(positions).includes('GK')
+  const tiers = gk ? weights.goalkeeper : weights.outfield
+  const tierOf = new Map(tiers.flatMap((t) => t.attributes.map((a) => [a, t.weight] as const)))
+  let sum = 0
+  let total = 0
+  let n = 0
+  for (const [name, value] of Object.entries(attributes)) {
+    if (HIDDEN_NAMES.has(name) || !VISIBLE.has(name)) continue
+    if (gk ? OUTFIELD_ONLY.has(name) : GK_ONLY.has(name)) continue
+    const v = attrNumber(value)
+    if (v === null) continue
+    const w = tierOf.get(name) ?? weights.defaultWeight
+    sum += w * v
+    total += w
+    n++
+  }
+  // Too few attributes known (a scouting report with most hidden) to say
+  if (n < 10 || !total) return null
+  return Math.round(((sum / total - 1) / 19) * 100)
+}
 
 /**
  * Score 0–100 for one player in one role, or null when the player has too few of the
