@@ -16,7 +16,7 @@ import type { WorldView } from './view'
 
 export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: WorldView }) {
   const { layout, like, cells, preview, setPreview } = s
-  const { caThen, caDiff, metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
+  const { caDiff, metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
   const { toggleSort, sortIcon, shown, leagueCell, config } = v
   return (
     <div
@@ -85,13 +85,6 @@ export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                 label={'CA'}
                 icon={sortIcon('ca')}
                 onClick={(shift) => toggleSort('ca', shift)}
-              />
-            )}
-            {caThen && (
-              <SortTh
-                label={'CA ±'}
-                icon={sortIcon('cad')}
-                onClick={(shift) => toggleSort('cad', shift)}
               />
             )}
             {config.showHidden && (
@@ -213,10 +206,16 @@ export function WorldTable({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
               <td className="max-w-56 px-3 py-2 whitespace-nowrap text-muted">
                 {leagueCell(row, level)}
               </td>
-              {config.showHidden && <td className="px-3 py-2">{row[9] ?? '–'}</td>}
-              {caThen && (
-                <td className="px-3 py-2">
-                  {caDiff(row) === null ? '–' : <CaChange diff={caDiff(row)!} />}
+              {config.showHidden && (
+                <td className="px-3 py-2 whitespace-nowrap">
+                  {row[9] ?? '–'}
+                  {/* CA swing since the season picked in Filters, small like the profile's +1 marks */}
+                  {!!caDiff(row) && (
+                    <CaChange
+                      diff={caDiff(row)!}
+                      className="ml-0.5 align-super text-[9px] font-normal"
+                    />
+                  )}
                 </td>
               )}
               {config.showHidden && <td className="px-3 py-2">{row[10] ?? '–'}</td>}

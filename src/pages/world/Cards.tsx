@@ -1,7 +1,5 @@
 import { clsx } from 'clsx'
-import { CaChange } from '../../components/CaSwings'
 import { PlayerCard } from '../../components/PlayerCard'
-import { seasonText } from '../../data/seasons'
 import { formatMetric } from '../../world/stats'
 import { Flag } from '../../components/Pictures'
 import { PositionPills } from '../../components/PositionPills'
@@ -13,7 +11,7 @@ import type { WorldView } from './view'
 
 export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: WorldView }) {
   const { layout, cells } = s
-  const { caThen, caDiff, metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
+  const { metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
   const { shown, leagueText, config } = v
   return (
     <ul
@@ -87,14 +85,6 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
               { label: 'Value', value: eur(row[11]) },
               ...(config.showHidden && row[9]
                 ? [{ label: 'CA/PA', value: `${row[9]}/${row[10]}` }]
-                : []),
-              ...(caThen && caDiff(row) !== null
-                ? [
-                    {
-                      label: `CA since ${caThen.start ? 'start' : 'end'} ${seasonText(caThen.season)}`,
-                      value: <CaChange diff={caDiff(row)!} />,
-                    },
-                  ]
                 : []),
               ...shownCols.slice(0, 10).map((c) => {
                 const v = extraValue(row, c)
