@@ -353,7 +353,8 @@ export function Segmented<T extends string>({
           aria-pressed={value === k}
           onClick={() => onChange(k)}
           className={clsx(
-            'min-h-9 rounded-md px-3',
+            // Equal shares of the width when the switch is given more room than its text needs
+            'min-h-9 flex-1 rounded-md px-3 whitespace-nowrap',
             value === k ? 'bg-surface-2 text-text' : 'text-muted hover:text-text',
           )}
         >

@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useBackToSettings } from '../lib/settingsNav'
 import { useConfirm } from './confirm'
 import { Button, ErrorText } from './form'
 import { PageHeader } from './ui'
@@ -34,12 +35,7 @@ export function SettingsShell({
   const confirm = useConfirm()
   return (
     <>
-      <Link
-        to="/settings"
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Settings
-      </Link>
+      <BackToSettings />
       <PageHeader title={title} info={subtitle} />
       {tabs}
       {children}
@@ -74,5 +70,19 @@ export function SettingsShell({
         <ErrorText error={error} />
       </div>
     </>
+  )
+}
+
+/** "← Settings" at the top of a settings page: back one step when Settings was the page before. */
+export function BackToSettings() {
+  const back = useBackToSettings()
+  return (
+    <Link
+      to="/settings"
+      onClick={back}
+      className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
+    >
+      <ArrowLeft className="size-4" aria-hidden /> Settings
+    </Link>
   )
 }

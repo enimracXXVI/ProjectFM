@@ -1,5 +1,5 @@
-import { ArrowLeft, KeyRound, Link2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { BackToSettings } from '../../components/SettingsShell'
+import { KeyRound, Link2 } from 'lucide-react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { Card, PageHeader } from '../../components/ui'
 import { COLUMN_NOTES, STORAGE_FILES, TABLE_NOTES, readSchema } from '../../data/schema'
@@ -10,12 +10,7 @@ const schema = readSchema()
 export function DatabaseSettings() {
   return (
     <>
-      <Link
-        to="/settings"
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Settings
-      </Link>
+      <BackToSettings />
       <PageHeader
         title="Database"
         info="Where everything is stored, read from the database updates you ran."

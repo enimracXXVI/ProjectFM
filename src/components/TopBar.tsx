@@ -1,8 +1,8 @@
 import { clsx } from 'clsx'
 import { Settings, Upload } from 'lucide-react'
-import { useEffect, type MouseEvent } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useCareer } from '../lib/career'
+import { useSettingsCog, useTrackSettings } from '../lib/settingsNav'
 import { useChecks } from '../lib/useChecks'
 import { Crest } from './Crest'
 import { GlobalSearch } from './GlobalSearch'
@@ -19,25 +19,8 @@ const desktopItems = (() => {
   return [...items, ...extra]
 })()
 
-// The last page outside Settings, where the cog goes back to when pressed in Settings
-let outside = '/'
-
-/** The Settings cog: opens Settings, and pressed again in Settings, closes it. */
-function useSettingsCog() {
-  const { pathname, search } = useLocation()
-  const navigate = useNavigate()
-  const inSettings = pathname.startsWith('/settings')
-  useEffect(() => {
-    if (!inSettings) outside = pathname + search
-  }, [inSettings, pathname, search])
-  return (e: MouseEvent) => {
-    if (!inSettings) return
-    e.preventDefault()
-    navigate(outside)
-  }
-}
-
 export function TopBar({ onTop }: { onTop: () => void }) {
+  useTrackSettings()
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-bg/95 pt-safe backdrop-blur">
       <PhoneBar />

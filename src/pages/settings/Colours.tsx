@@ -1,8 +1,8 @@
-import { ArrowLeft, Check, Copy } from 'lucide-react'
+import { BackToSettings } from '../../components/SettingsShell'
+import { Check, Copy } from 'lucide-react'
 import { LoanColorsEditor } from './LoanColors'
 import { RoleColorsEditor } from './RoleColors'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { SettingsSection } from '../../components/SettingsSection'
 import { PageHeader } from '../../components/ui'
 import { PALETTE } from '../../data/palette'
@@ -28,12 +28,7 @@ export function ColoursSettings() {
 
   return (
     <>
-      <Link
-        to="/settings"
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Settings
-      </Link>
+      <BackToSettings />
       <PageHeader
         title="Colours"
         info="Every colour the app uses. Tap a HEX code to copy it. The role highlight colours can be changed."

@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { BackToSettings } from '../../components/SettingsShell'
 import { Link } from 'react-router-dom'
 import { Card, PageHeader } from '../../components/ui'
 import { SETTINGS_GROUPS } from './sections'
@@ -7,12 +7,7 @@ import { SETTINGS_GROUPS } from './sections'
 export function SettingsGuide() {
   return (
     <>
-      <Link
-        to="/settings"
-        className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-text"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Settings
-      </Link>
+      <BackToSettings />
       <PageHeader
         title="Settings guide"
         info="What each settings page is for and when you would change it. Most pages only need changing after an FM update; every page has a Reset button that brings back the defaults."
