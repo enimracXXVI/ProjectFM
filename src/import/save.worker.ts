@@ -14,13 +14,19 @@ interface PyodideLike {
     unmount(path: string): void
     writeFile(path: string, data: string | Uint8Array): void
     readFile(path: string): Uint8Array
+    unlink(path: string): void
     filesystems: { WORKERFS: { stream_ops: { read: (...a: unknown[]) => unknown } } }
     ErrnoError: new (code: number) => Error
   }
   unpackArchive(buffer: ArrayBuffer, format: string): void
   runPython(code: string): unknown
   pyimport(name: string): {
-    extract: (path: string, check?: string | null, report?: boolean) => string
+    extract: (
+      path: string,
+      check?: string | null,
+      report?: boolean,
+      outPath?: string,
+    ) => string | null
   }
 }
 
@@ -105,17 +111,24 @@ self.onmessage = async (
     }
     py.FS.mkdirTree('/save')
     py.FS.mount(py.FS.filesystems.WORKERFS, { files: [e.data.file] }, '/save')
-    const raw = py
-      .pyimport('extract')
-      .extract('/save/' + e.data.file.name, e.data.check || null, !!e.data.report) as unknown
+    // The result comes back as a file: one giant string from Python reached the browser as
+    // garbage (312 million characters, December 2027 save)
+    py.pyimport('extract').extract(
+      '/save/' + e.data.file.name,
+      e.data.check || null,
+      !!e.data.report,
+      '/tmp/out.json',
+    )
+    const raw = new TextDecoder().decode(py.FS.readFile('/tmp/out.json'))
+    py.FS.unlink('/tmp/out.json')
     let data: SaveData
     try {
-      data = JSON.parse(raw as string) as SaveData
+      data = JSON.parse(raw) as SaveData
     } catch (error) {
       // What the reader handed back instead, so the import result shows the cause
-      const text = typeof raw === 'string' ? raw : String(raw)
+      const text = raw
       throw new Error(
-        `${error instanceof Error ? error.message : String(error)}; the reader returned ${typeof raw}` +
+        `${error instanceof Error ? error.message : String(error)}; the reader returned` +
           ` (${text.length.toLocaleString('en')} characters) starting ${JSON.stringify(text.slice(0, 200))}`,
         { cause: error },
       )

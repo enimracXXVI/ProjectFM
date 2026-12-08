@@ -1761,7 +1761,8 @@ def _future_moves(c, today):
     return out
 
 
-def extract(path, check=None, report=False):
+def extract(path, check=None, report=False, out_path=None):
+    """The save as JSON text; with out_path, written to that file instead (returns None)."""
     # Seconds each part of the reading took (shown in the import result)
     timings, clock = {}, [time.perf_counter()]
 
@@ -1990,7 +1991,17 @@ def extract(path, check=None, report=False):
             out["scoutsError"] = str(e)
         mark("staff and scouts")
         out["timings"] = timings
-        return json.dumps(out, default=_plain)
+        text = json.dumps(out, default=_plain)
+        if out_path is None:
+            return text
+        # In pieces: the browser gets the result as a file, never as one giant string
+        # (a 312-million-character string reached the browser as garbage)
+        del out
+        step = 16 * 1024 * 1024
+        with open(out_path, "wb") as f:
+            for i in range(0, len(text), step):
+                f.write(text[i : i + step].encode("utf-8"))
+        return None
 
 
 if __name__ == "__main__":
