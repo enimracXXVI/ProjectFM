@@ -34,6 +34,7 @@ import { useConfig } from '../lib/config'
 import { reachBand, reachForHeight } from '../lib/reach'
 import { useUrlState, oneOf } from '../lib/urlState'
 import { FOCUS_KEY } from '../training/focus'
+import { TRAINING_KEYS } from '../training/individual'
 import { type ProfileData } from '../components/profile/shared'
 
 const HIDDEN_LIST = [...HIDDEN_PLAYER_ATTRS, ...PERSONALITY_KEYS.map(([, label]) => label)]
@@ -59,7 +60,11 @@ export function PlayerDetail() {
   if (isPending) return <p className="text-sm text-muted">Loading…</p>
   if (error || !p) return <Placeholder>{error?.message ?? 'Player not found'}</Placeholder>
 
-  const focus = config.trainingFocuses.find((f) => f.name === p.extra[FOCUS_KEY]) ?? null
+  // The focus he trains (from the save or set in Training), else the one picked here before
+  const focus =
+    config.trainingFocuses.find((f) => String(f.code) === p.extra[TRAINING_KEYS.focus]) ??
+    config.trainingFocuses.find((f) => f.name === p.extra[FOCUS_KEY]) ??
+    null
   // Compare with the previous import to show development
   const latest = snapshots?.at(-1) ?? null
   const previous = snapshots && snapshots.length > 1 ? snapshots[snapshots.length - 2] : null
@@ -72,6 +77,7 @@ export function PlayerDetail() {
     previous: previous?.attributes ?? null,
     trained: focus?.attributes,
     trainedBy: focus?.name,
+    extra: p.extra,
     feet: [p.left_foot, p.right_foot],
     info: [
       { label: 'Team', value: <TeamName player={p} /> },

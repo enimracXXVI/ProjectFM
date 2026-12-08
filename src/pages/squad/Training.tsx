@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { attributeLabel } from '../../data/config'
 import type { PlayerRow } from '../../data/db'
-import { attrColor, attrNumber, formatAttr } from '../../lib/attributes'
+import { attrColor, formatAttr } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import {
   INTENSITY_TEXT,
@@ -18,8 +18,9 @@ import {
   restBack,
   restDaysLeft,
 } from '../../training/individual'
-import { focusesForPlayer, focusesForRole, type TrainingFocus } from '../../training/focus'
-import { KEY_TEXT, PREFERRED_TEXT } from '../../lib/roleMarks'
+import { focusesForPlayer, type TrainingFocus } from '../../training/focus'
+import { suggestFocuses } from '../../training/suggest'
+import { FocusSuggestionList, SuggestionRoles } from '../../components/FocusSuggestion'
 import { setPlayerExtra } from '../../data/api'
 import { parsePositions } from '../../lib/roleFit'
 import type { RoleDef } from '../../data/roles'
@@ -246,27 +247,12 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
     return () => document.removeEventListener('keydown', key)
   }, [onClose])
   const current = player.extra[TRAINING_KEYS.focus] ?? ''
-  const offered = focusesForPlayer(player.positions, config.trainingFocuses)
-  // The in-possession role he trains: his key, then preferred attributes come first
-  const role =
-    ipTrainingRole(player.extra[TRAINING_KEYS.ip], config.trainingRoleCodes, config.roles)?.role ??
-    null
-  const ranked = role ? focusesForRole(offered, role, (a) => attrNumber(player.attributes[a])) : []
-  const helping = ranked.filter((r) => r.gain > 0)
+  const { roles, offered, helping } = suggestFocuses(player, config)
   const rows = offered
     .filter((f) => !helping.some((h) => h.focus.code === f.code))
     .map((f) => ({ f, ...focusValues(player, f) }))
     .sort((a, b) => (a.avg ?? 99) - (b.avg ?? 99))
   const pick = (code: string) => mutation.mutate(code)
-  const attrs = (list: { attribute: string; value: number | null }[]) =>
-    list.map(({ attribute, value }) => (
-      <span key={attribute} className="whitespace-nowrap">
-        <span className="text-muted">{attributeLabel(config, attribute)}</span>{' '}
-        <span className={clsx('font-semibold tabular-nums', attrColor(value ?? undefined))}>
-          {value ?? '–'}
-        </span>
-      </span>
-    ))
   return (
     <div
       role="dialog"
@@ -293,53 +279,26 @@ function WhichFocus({ player, onClose }: { player: PlayerRow; onClose: () => voi
           </button>
         </div>
         <div className="grid content-start gap-3 overflow-y-auto p-2">
-          {role ? (
+          {roles.length > 0 && (
             <section className="grid gap-1">
+              <p className="px-1 text-xs text-muted">
+                For <SuggestionRoles roles={roles} />
+              </p>
               {helping.length === 0 && (
                 <p className="px-1 text-sm text-muted">
-                  No focus works on this role&apos;s attributes (Settings &gt; Training focuses).
+                  No focus works on these roles&apos; attributes (Settings &gt; Training focuses).
                 </p>
               )}
-              <ul className="grid gap-1">
-                {helping.map((r, k) => (
-                  <li key={r.focus.code}>
-                    <button
-                      type="button"
-                      disabled={mutation.isPending}
-                      onClick={() => pick(String(r.focus.code))}
-                      className={clsx(
-                        'grid w-full gap-0.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2',
-                        current === String(r.focus.code) && 'bg-accent/15 ring-1 ring-accent/50',
-                      )}
-                    >
-                      <span className="flex items-center gap-2 font-semibold">
-                        {r.focus.name}
-                        {k === 0 && (
-                          <span className="rounded bg-accent/20 px-1.5 py-0.5 text-[10px] tracking-wide text-accent uppercase">
-                            Suggested
-                          </span>
-                        )}
-                      </span>
-                      {r.key.length > 0 && (
-                        <span className="flex flex-wrap gap-x-2 text-xs">
-                          <span className={KEY_TEXT}>Key</span>
-                          {attrs(r.key)}
-                        </span>
-                      )}
-                      {r.preferred.length > 0 && (
-                        <span className="flex flex-wrap gap-x-2 text-xs">
-                          <span className={PREFERRED_TEXT}>Preferred</span>
-                          {attrs(r.preferred)}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <FocusSuggestionList
+                rows={helping}
+                current={current}
+                onPick={pick}
+                disabled={mutation.isPending}
+              />
             </section>
-          ) : null}
+          )}
           <section className="grid gap-1">
-            {role && rows.length > 0 && (
+            {roles.length > 0 && rows.length > 0 && (
               <p className="px-1 text-xs font-semibold tracking-wide text-muted uppercase">
                 Other focuses
               </p>

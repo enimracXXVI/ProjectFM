@@ -7,6 +7,7 @@ import { RolePicker } from './highlight'
 import { popoverBox, Pitch, BestRoles, PositionsPitch } from './ProfilePitch'
 import { Feet, Details } from './ProfileDetails'
 import { AttributesWide, AttributesCompact } from './ProfileAttributes'
+import { ProfileFocus } from './ProfileFocus'
 import { type ProfileData } from './shared'
 import { useHighlight } from './highlightState'
 import { usePopover, useBestRole, useOverall } from './pitchHooks'
@@ -69,6 +70,7 @@ export function ProfileTab({
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 self-start card p-4">
           <PositionsPitch data={data} />
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
+          <ProfileFocus data={data} />
           <Details data={data} withFeet />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -82,6 +84,9 @@ export function ProfileTab({
       <div className="grid gap-3 lg:hidden">
         <div className="card p-3">
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
+        </div>
+        <div className="min-w-0 card p-3 empty:hidden">
+          <ProfileFocus data={data} />
         </div>
         <div className="card p-2">
           <AttributesCompact data={data} highlight={highlight} />

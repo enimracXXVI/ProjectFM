@@ -8,7 +8,7 @@ import {
   restDaysLeft,
   trainingFields,
 } from './individual'
-import { focusesForRole } from './focus'
+import { focusesForRoles } from './focus'
 
 const roles = DEFAULT_CONFIG.roles
 const ip = (raw: number) => ipTrainingRole(String(raw), codes, roles)?.role?.name
@@ -56,7 +56,7 @@ describe('which focus for the role he trains', () => {
     const focuses = DEFAULT_CONFIG.trainingFocuses.filter((f) => f.who !== 'goalkeeper')
     const role = { key: ['Acceleration', 'Pace', 'Stamina'], preferred: ['Agility'] }
     const values: Record<string, number> = { Acceleration: 9, Pace: 10, Stamina: 16, Agility: 8 }
-    const list = focusesForRole(focuses, role, (a) => values[a] ?? null)
+    const list = focusesForRoles(focuses, [role], (a) => values[a] ?? null)
     expect(list[0].focus.name).toBe('Quickness') // key Acc 9 and Pace 10
     expect(list[0].key.map((k) => k.attribute)).toEqual(['Acceleration', 'Pace'])
     expect(list.find((x) => x.focus.name === 'Agility and Balance')?.preferred).toEqual([

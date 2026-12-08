@@ -54,38 +54,46 @@ export function withWho(list: (Omit<TrainingFocus, 'who'> & { who?: FocusWho })[
     .sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99))
 }
 
-/** What a focus does for a role: the role's key and preferred attributes it works on. */
-interface FocusForRole {
+/** What a focus does for the roles a player trains: their key and preferred attributes it works on. */
+export interface FocusForRole {
   focus: TrainingFocus
-  /** Higher helps the role more: weak key attributes count double, weak preferred ones once. */
+  /**
+   * Higher helps more: the room to grow (20 minus his value) of each role attribute the focus
+   * works on, key ones twice, averaged over all the attributes the focus works on.
+   */
   gain: number
   key: { attribute: string; value: number | null }[]
   preferred: { attribute: string; value: number | null }[]
 }
 
 /**
- * The focuses a player can take, ranked by how much they help the role he trains: each of the
- * role's key attributes a focus works on adds twice its room to grow (20 minus his value),
- * each preferred one once. Focuses that work on none of them come last (gain 0).
+ * The focuses a player can take, ranked by how much they help the roles he trains (in and out of
+ * possession together). Averaged rather than added up, so a focus whose attributes are mostly
+ * weak role attributes beats one that also works on many he doesn't need. Attributes he has no
+ * value for (masked, or not his kind) leave the average; focuses that help no role attribute come
+ * last (gain 0).
  */
-export function focusesForRole(
+export function focusesForRoles(
   focuses: TrainingFocus[],
-  role: { key: string[]; preferred: string[] },
+  roles: { key: string[]; preferred: string[] }[],
   value: (attribute: string) => number | null,
 ): FocusForRole[] {
-  const part = (f: TrainingFocus, list: string[]) =>
+  const keys = new Set(roles.flatMap((r) => r.key))
+  const preferredSet = new Set(roles.flatMap((r) => r.preferred).filter((a) => !keys.has(a)))
+  const part = (f: TrainingFocus, list: Set<string>) =>
     f.attributes
-      .filter((a) => list.includes(a))
+      .filter((a) => list.has(a))
       .map((attribute) => ({ attribute, value: value(attribute) }))
       .sort((a, b) => (a.value ?? 99) - (b.value ?? 99))
   return focuses
     .map((focus) => {
-      const key = part(focus, role.key)
-      const preferred = part(focus, role.preferred)
+      const key = part(focus, keys)
+      const preferred = part(focus, preferredSet)
       const room = (x: { value: number | null }) => (x.value === null ? 0 : 20 - x.value)
-      const gain =
+      const known = focus.attributes.filter((a) => value(a) !== null).length
+      const sum =
         key.reduce((t, x) => t + 2 * room(x), 0) + preferred.reduce((t, x) => t + room(x), 0)
-      return { focus, gain, key, preferred }
+      return { focus, gain: known ? sum / known : 0, key, preferred }
     })
     .sort((a, b) => b.gain - a.gain || a.focus.name.localeCompare(b.focus.name))
 }

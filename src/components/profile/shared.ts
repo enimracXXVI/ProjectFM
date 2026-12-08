@@ -23,6 +23,8 @@ export interface ProfileData {
   /** Sections after Traits (Training for your players). */
   sections: { title: string; body: ReactNode }[]
   goalkeeper: boolean
+  /** His extra fields (your players: the training read from the save). */
+  extra?: Record<string, string>
 }
 
 export const heading = 'mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase'
