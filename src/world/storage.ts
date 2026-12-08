@@ -229,12 +229,10 @@ export async function saveTopLeagues(
   const path = `${await folder(careerId)}/${TOP_NAME}`
   // The bucket takes only gzip and octet-stream (supabase/migrations/0005_world_data.sql)
   const blob = new Blob([JSON.stringify(top)], { type: 'application/octet-stream' })
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, {
-      upsert: true,
-      contentType: 'application/octet-stream',
-      cacheControl: '0',
-    })
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+    upsert: true,
+    contentType: 'application/octet-stream',
+    cacheControl: '0',
+  })
   if (error) throw new Error(error.message)
 }
