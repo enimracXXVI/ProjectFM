@@ -105,11 +105,21 @@ self.onmessage = async (
     }
     py.FS.mkdirTree('/save')
     py.FS.mount(py.FS.filesystems.WORKERFS, { files: [e.data.file] }, '/save')
-    const data = JSON.parse(
-      py
-        .pyimport('extract')
-        .extract('/save/' + e.data.file.name, e.data.check || null, !!e.data.report) as string,
-    ) as SaveData
+    const raw = py
+      .pyimport('extract')
+      .extract('/save/' + e.data.file.name, e.data.check || null, !!e.data.report) as unknown
+    let data: SaveData
+    try {
+      data = JSON.parse(raw as string) as SaveData
+    } catch (error) {
+      // What the reader handed back instead, so the import result shows the cause
+      const text = typeof raw === 'string' ? raw : String(raw)
+      throw new Error(
+        `${error instanceof Error ? error.message : String(error)}; the reader returned ${typeof raw}` +
+          ` (${text.length.toLocaleString('en')} characters) starting ${JSON.stringify(text.slice(0, 200))}`,
+        { cause: error },
+      )
+    }
     const read = performance.now()
     // Every player, in the same shape as a Reader dump: squad import and world database
     const dump = dumpFromSave(data)
