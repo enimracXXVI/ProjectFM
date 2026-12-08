@@ -16,7 +16,13 @@ export interface ReadSaveResult {
   staffWorld: Blob | null
   staffCount: number
   /** The fmsave version that read the save, and why the newest was not used (if so). */
-  reader: { version: string; latestError?: string; latestVersion?: string }
+  reader: {
+    version: string
+    latestError?: string
+    latestVersion?: string
+    /** Seconds the reading took from start to end, a failed newest reader included. */
+    seconds?: number
+  }
 }
 
 export interface SaveHistory {
@@ -134,6 +140,8 @@ export async function readSave(
   /** Build the League report too. */
   report?: boolean,
 ): Promise<ReadSaveResult> {
+  const began = performance.now()
+  const since = (t: number) => Math.round((performance.now() - t) / 100) / 10
   const versions = await readerVersions()
   try {
     const { readerVersion, ...r } = await runReader(
@@ -144,8 +152,9 @@ export async function readSave(
       check,
       report,
     )
-    return { ...r, reader: { version: readerVersion } }
+    return { ...r, reader: { version: readerVersion, seconds: since(began) } }
   } catch (error) {
+    const failed = since(began)
     // Same version both ways: nothing else to try
     if (versions && versions.version === versions.fallback) throw error
     const { readerVersion, ...r } = await runReader(
@@ -156,9 +165,12 @@ export async function readSave(
       check,
       report,
     )
+    // The failed try counts in the time too
+    r.data.timings = { 'newest reader (failed)': failed, ...r.data.timings }
     return {
       ...r,
       reader: {
+        seconds: since(began),
         version: readerVersion,
         latestVersion: versions?.version,
         latestError: error instanceof Error ? error.message : String(error),

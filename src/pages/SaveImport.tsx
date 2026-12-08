@@ -90,7 +90,8 @@ export function SaveImport({
     mutationFn: async (target: Career) => {
       // Seconds each saving step took (shown with the reading's)
       const saving: Record<string, number> = {}
-      let last = performance.now()
+      const began = performance.now()
+      let last = began
       const mark = (name: string) => {
         const now = performance.now()
         saving[name] = Math.round((now - last) / 100) / 10
@@ -200,7 +201,8 @@ export function SaveImport({
         }
       }
       mark('competitions and tactics')
-      return { ...result, competitions, tactics, past, saving }
+      const savingSeconds = Math.round((performance.now() - began) / 100) / 10
+      return { ...result, competitions, tactics, past, saving, savingSeconds }
     },
     onSuccess: () => qc.invalidateQueries(),
   })
@@ -396,14 +398,25 @@ export function SaveImport({
             </li>
           )}
           <li className="text-muted">
-            Time: reading{' '}
-            {Object.entries(data.timings ?? {})
-              .map(([k, v]) => `${k} ${v}s`)
-              .join(' · ')}
-            {' · '}saving{' '}
-            {Object.entries(r.saving)
-              .map(([k, v]) => `${k} ${v}s`)
-              .join(' · ')}
+            <details>
+              <summary className="cursor-pointer">
+                Time: {duration((reader?.seconds ?? sum(data.timings)) + r.savingSeconds)}
+              </summary>
+              <ul className="mt-1 grid gap-0.5 pl-4">
+                <li>
+                  Reading {duration(reader?.seconds ?? sum(data.timings))}:{' '}
+                  {Object.entries(data.timings ?? {})
+                    .map(([k, v]) => `${k} ${v}s`)
+                    .join(' · ')}
+                </li>
+                <li>
+                  Saving {duration(r.savingSeconds)}:{' '}
+                  {Object.entries(r.saving)
+                    .map(([k, v]) => `${k} ${v}s`)
+                    .join(' · ')}
+                </li>
+              </ul>
+            </details>
           </li>
           <li className={statsPlayers ? '' : 'text-amber-300'}>
             {statsPlayers
@@ -476,4 +489,13 @@ export function SaveImport({
       <ErrorText error={mutation.error ?? newCareer.error} />
     </Card>
   )
+}
+
+const sum = (t: Record<string, number> | undefined) =>
+  Object.values(t ?? {}).reduce((a, b) => a + b, 0)
+
+/** 452.3 → "7 min 32 s"; under a minute, "41 s". */
+function duration(seconds: number) {
+  const s = Math.round(seconds)
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
 }
