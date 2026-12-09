@@ -76,7 +76,7 @@ export function trainingCells(p: PlayerRow, config: AppConfig): TrainingCells {
 }
 
 /** A player's values for a focus's attributes, and their average (none when not known). */
-export function focusValues(player: PlayerRow, focus: TrainingFocus) {
+export function focusValues(player: Pick<PlayerRow, 'attributes'>, focus: TrainingFocus) {
   const values = focus.attributes.map((a) => ({ a, v: player.attributes[a] }))
   const nums = values.map((x) => attrNumber(x.v)).filter((n): n is number => n !== null)
   const avg = nums.length ? nums.reduce((t, n) => t + n, 0) / nums.length : null

@@ -4,22 +4,6 @@ import { attrColor } from '../lib/attributes'
 import { useConfig } from '../lib/config'
 import { KEY_TEXT, PREFERRED_TEXT } from '../lib/roleMarks'
 import type { FocusForRole } from '../training/focus'
-import type { SuggestionRole } from '../training/suggest'
-
-/** The roles a suggestion is for: "Target Forward + Centre Forward (best fit)". */
-export function SuggestionRoles({ roles }: { roles: SuggestionRole[] }) {
-  return (
-    <span>
-      {roles.map((r, i) => (
-        <span key={r.role.id}>
-          {i > 0 && ' + '}
-          {r.role.name}
-          {!r.trained && <span className="text-muted"> (best fit)</span>}
-        </span>
-      ))}
-    </span>
-  )
-}
 
 /** Focuses that help his roles, best first; buttons when `onPick` is given. */
 export function FocusSuggestionList({

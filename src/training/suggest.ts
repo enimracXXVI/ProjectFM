@@ -1,8 +1,6 @@
 import type { AttributeValue } from '../import/types'
 import type { RoleDef } from '../data/roles'
 import { allRoleFits, type RoleWeights } from '../lib/roleFit'
-import { attrNumber } from '../lib/attributes'
-import { focusesForPlayer, focusesForRoles, type TrainingFocus } from './focus'
 import {
   TRAINING_KEYS,
   ipTrainingRole,
@@ -43,30 +41,4 @@ export function suggestionRoles(
     if (oopRole) out.push({ role: oopRole, trained: !!oop?.role })
   }
   return out
-}
-
-/** The focuses FM offers him, best for his roles first. */
-export function suggestFocuses(
-  player: {
-    attributes: Record<string, AttributeValue>
-    positions: string | null
-    extra?: Record<string, string>
-  },
-  config: {
-    roles: RoleDef[]
-    roleWeights: RoleWeights
-    trainingRoleCodes: TrainingRoleCodes
-    trainingFocuses: TrainingFocus[]
-  },
-) {
-  const roles = suggestionRoles(player, config)
-  const offered = focusesForPlayer(player.positions, config.trainingFocuses)
-  const ranked = roles.length
-    ? focusesForRoles(
-        offered,
-        roles.map((r) => r.role),
-        (a) => attrNumber(player.attributes[a]),
-      )
-    : []
-  return { roles, offered, helping: ranked.filter((r) => r.gain > 0) }
 }

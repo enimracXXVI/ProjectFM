@@ -13,6 +13,7 @@ import { TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Flag } from '../components/Pictures'
 import { FindSimilar } from '../components/profile/FindSimilar'
+import { FocusButton } from '../components/WhichFocus'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { InfoCard, type InfoRow } from '../components/profile/InfoCard'
 import { isoDate } from '../lib/format'
@@ -77,7 +78,6 @@ export function PlayerDetail() {
     previous: previous?.attributes ?? null,
     trained: focus?.attributes,
     trainedBy: focus?.name,
-    extra: p.extra,
     feet: [p.left_foot, p.right_foot],
     info: [
       { label: 'Team', value: <TeamName player={p} /> },
@@ -161,6 +161,7 @@ export function PlayerDetail() {
               <Scale className="size-4" aria-hidden />{' '}
               <span className="hidden sm:inline">Compare</span>
             </button>
+            <FocusButton player={p} squad={p} />
             <FindSimilar uid={p.fm_uid} data={data} />
           </span>
         }

@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { NotesPanel } from '../components/NotesPanel'
 import { ProfileStrip, ProfileTab, ProfileTabs } from '../components/profile/Profile'
 import { FindSimilar } from '../components/profile/FindSimilar'
+import { FocusButton } from '../components/WhichFocus'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { ClubCrest, Flag } from '../components/Pictures'
 import { InfoCard } from '../components/profile/InfoCard'
@@ -174,6 +175,13 @@ export function WorldPlayer() {
               <Scale className="size-4" aria-hidden />{' '}
               <span className="hidden sm:inline">Compare</span>
             </button>
+            <FocusButton
+              player={{
+                name: p.name,
+                attributes: profile.attributes,
+                positions: profile.positions,
+              }}
+            />
             <FindSimilar uid={p.id} data={profile} />
           </span>
         }
