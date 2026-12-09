@@ -103,7 +103,7 @@ export const TEAM_RULES: TeamRule[] = [
     about:
       'Outfield average Work Rate, Stamina, Aggression and Teamwork: 15+ Much more often, 13+ More often, 10.5+ Standard, below Less often.',
     check: (c) => {
-      const v = mean(c.at(OUTFIELD), ['Work Rate', 'Stamina', 'Aggression', 'Teamwork'])
+      const v = mean(c.at(OUTFIELD), ['Work Rate', 'Stamina', 'Aggression', 'Team Work'])
       if (v === null) return null
       return {
         to: scale(

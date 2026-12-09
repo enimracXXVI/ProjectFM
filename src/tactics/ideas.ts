@@ -105,7 +105,7 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['FB', 'WB'],
-        attributes: ['Stamina', 'Teamwork', 'Pace', 'Crossing'],
+        attributes: ['Stamina', 'Team Work', 'Pace', 'Crossing'],
         why: 'They run the whole flank: defend, then overlap to the byline to cross.',
       },
       {
@@ -289,7 +289,7 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['CM', 'DM'],
-        attributes: ['Work Rate', 'Stamina', 'Teamwork', 'Tackling'],
+        attributes: ['Work Rate', 'Stamina', 'Team Work', 'Tackling'],
         why: 'They close the second ball and win it.',
       },
       {
@@ -366,7 +366,7 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['CM', 'DM'],
-        attributes: ['Work Rate', 'Stamina', 'Teamwork', 'Strength'],
+        attributes: ['Work Rate', 'Stamina', 'Team Work', 'Strength'],
         why: 'They win the second balls.',
       },
       {
@@ -481,12 +481,12 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['DM', 'CM'],
-        attributes: ['Positioning', 'Teamwork', 'Work Rate', 'Tackling'],
+        attributes: ['Positioning', 'Team Work', 'Work Rate', 'Tackling'],
         why: 'Screen the defence and keep the shape.',
       },
       {
         lines: ['FB', 'WB', 'WM'],
-        attributes: ['Positioning', 'Teamwork', 'Work Rate', 'Stamina'],
+        attributes: ['Positioning', 'Team Work', 'Work Rate', 'Stamina'],
         why: 'Track runners and keep the block narrow.',
       },
       {
@@ -539,12 +539,12 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['WB'],
-        attributes: ['Stamina', 'Work Rate', 'Pace', 'Teamwork'],
+        attributes: ['Stamina', 'Work Rate', 'Pace', 'Team Work'],
         why: 'They defend as full-backs and break as wingers.',
       },
       {
         lines: ['CM', 'DM'],
-        attributes: ['Teamwork', 'Positioning', 'Passing', 'Work Rate'],
+        attributes: ['Team Work', 'Positioning', 'Passing', 'Work Rate'],
         why: 'A disciplined midfield that plays the counter.',
       },
       {
@@ -615,7 +615,7 @@ export const DEFAULT_GAME_IDEAS: GameIdea[] = [
       },
       {
         lines: ['DM'],
-        attributes: ['Work Rate', 'Positioning', 'Tackling', 'Teamwork'],
+        attributes: ['Work Rate', 'Positioning', 'Tackling', 'Team Work'],
         why: 'Someone has to cover for the artists.',
       },
       {
@@ -1072,3 +1072,17 @@ export const applyCodes = (
     const d = defs.find((y) => y.name === x.instruction)
     return d ? choose(d, codes, x.code) : codes
   }, base)
+
+/**
+ * Ideas saved before the attribute names were fixed: "Teamwork" is "Team Work" in player data
+ * (it was silently skipped).
+ */
+export function fixIdeaNames(ideas: GameIdea[]): GameIdea[] {
+  return ideas.map((idea) => ({
+    ...idea,
+    needs: idea.needs.map((n) => ({
+      ...n,
+      attributes: n.attributes.map((a) => (a === 'Teamwork' ? 'Team Work' : a)),
+    })),
+  }))
+}

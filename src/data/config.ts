@@ -57,7 +57,7 @@ import {
 import { DEFAULT_ROLE_WARNINGS, type RoleWarning } from '../tactics/warnings'
 import { DEFAULT_TACTICAL_STYLES, type TacticalStyle } from '../tactics/styles'
 import { DEFAULT_MATCH_DATA, type MatchData } from '../tactics/matchData'
-import { DEFAULT_GAME_IDEAS, type GameIdea } from '../tactics/ideas'
+import { DEFAULT_GAME_IDEAS, fixIdeaNames, type GameIdea } from '../tactics/ideas'
 import { DEFAULT_OLDER_ROLES, shownOlderRoles, type OlderRole } from './olderRoles'
 import { DEFAULT_TRAIT_NAMES } from './traits'
 import { DEFAULT_TRAIT_GUIDE, type TraitGuideEntry } from './traitGuide'
@@ -416,7 +416,7 @@ export function mergeConfig(stored: Stored): AppConfig {
       pdf: stored.benchmarks?.pdf ?? DEFAULT_CONFIG.benchmarks.pdf,
     },
     tacticRules: { ...DEFAULT_CONFIG.tacticRules, ...stored.tacticRules },
-    gameIdeas: stored.gameIdeas ?? DEFAULT_CONFIG.gameIdeas,
+    gameIdeas: stored.gameIdeas ? fixIdeaNames(stored.gameIdeas) : DEFAULT_CONFIG.gameIdeas,
     learned: { ...DEFAULT_CONFIG.learned, ...stored.learned },
     competitions: { ...DEFAULT_CONFIG.competitions, ...stored.competitions },
     mobileBar: stored.mobileBar ?? DEFAULT_CONFIG.mobileBar,
