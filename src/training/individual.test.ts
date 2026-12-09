@@ -64,4 +64,21 @@ describe('which focus for the role he trains', () => {
     ])
     expect(list.at(-1)?.gain).toBe(0)
   })
+
+  it('does not let an out-of-possession preferred attribute outweigh the in-possession job', () => {
+    const focuses = [
+      { code: 1, name: 'Marking', who: 'all' as const, attributes: ['Marking'] },
+      {
+        code: 2,
+        name: 'Attacking Movement',
+        who: 'all' as const,
+        attributes: ['Off The Ball', 'Anticipation'],
+      },
+    ]
+    const striker = { phase: 'ip' as const, key: ['Off The Ball', 'Anticipation'], preferred: [] }
+    const pressing = { phase: 'oop' as const, key: [], preferred: ['Marking'] }
+    const values: Record<string, number> = { Marking: 4, 'Off The Ball': 13, Anticipation: 13 }
+    const list = focusesForRoles(focuses, [striker, pressing], (a) => values[a] ?? null)
+    expect(list[0].focus.name).toBe('Attacking Movement')
+  })
 })

@@ -59,7 +59,8 @@ export interface FocusForRole {
   focus: TrainingFocus
   /**
    * Higher helps more: the room to grow (20 minus his value) of each role attribute the focus
-   * works on, key ones twice, averaged over all the attributes the focus works on.
+   * works on, key ones twice and out-of-possession ones half, averaged over all the attributes
+   * the focus works on.
    */
   gain: number
   key: { attribute: string; value: number | null }[]
@@ -75,9 +76,20 @@ export interface FocusForRole {
  */
 export function focusesForRoles(
   focuses: TrainingFocus[],
-  roles: { key: string[]; preferred: string[] }[],
+  roles: { key: string[]; preferred: string[]; phase?: 'ip' | 'oop' }[],
   value: (attribute: string) => number | null,
 ): FocusForRole[] {
+  // Weight of each role attribute: key 2, preferred 1; out-of-possession roles count half (a
+  // striker's Marking must not outweigh his in-possession job). The highest weight wins.
+  const weight = new Map<string, number>()
+  for (const r of roles) {
+    const phase = r.phase === 'oop' ? 0.5 : 1
+    for (const [list, w] of [
+      [r.preferred, 1],
+      [r.key, 2],
+    ] as const)
+      for (const a of list) weight.set(a, Math.max(weight.get(a) ?? 0, w * phase))
+  }
   const keys = new Set(roles.flatMap((r) => r.key))
   const preferredSet = new Set(roles.flatMap((r) => r.preferred).filter((a) => !keys.has(a)))
   const part = (f: TrainingFocus, list: Set<string>) =>
@@ -91,8 +103,10 @@ export function focusesForRoles(
       const preferred = part(focus, preferredSet)
       const room = (x: { value: number | null }) => (x.value === null ? 0 : 20 - x.value)
       const known = focus.attributes.filter((a) => value(a) !== null).length
-      const sum =
-        key.reduce((t, x) => t + 2 * room(x), 0) + preferred.reduce((t, x) => t + room(x), 0)
+      const sum = [...key, ...preferred].reduce(
+        (t, x) => t + (weight.get(x.attribute) ?? 0) * room(x),
+        0,
+      )
       return { focus, gain: known ? sum / known : 0, key, preferred }
     })
     .sort((a, b) => b.gain - a.gain || a.focus.name.localeCompare(b.focus.name))
