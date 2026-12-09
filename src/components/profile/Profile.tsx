@@ -8,8 +8,17 @@ import { popoverBox, Pitch, BestRoles, PositionsPitch } from './ProfilePitch'
 import { Feet, Details } from './ProfileDetails'
 import { AttributesWide, AttributesCompact } from './ProfileAttributes'
 import { type ProfileData } from './shared'
+import { FocusLine } from '../WhichFocus'
 import { useHighlight } from './highlightState'
 import { usePopover, useBestRole, useOverall } from './pitchHooks'
+
+/** Who the training focus suggestion is for. */
+const focusPlayer = (data: ProfileData) => ({
+  name: data.name,
+  attributes: data.attributes,
+  positions: data.positions,
+  extra: data.squad?.extra,
+})
 
 /** Mobile summary strip: small pitch, feet, a few facts and the best role. */
 export function ProfileStrip({ data }: { data: ProfileData }) {
@@ -40,6 +49,7 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
             <ChevronRight className="size-3.5" aria-hidden />
           </button>
         )}
+        <FocusLine player={focusPlayer(data)} squad={data.squad} />
       </div>
       {open && (
         <div className={clsx(popoverBox, 'top-full right-0 left-0 mt-1')}>
@@ -68,6 +78,9 @@ export function ProfileTab({
       <div className="hidden gap-4 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 self-start card p-4">
           <PositionsPitch data={data} />
+          <div className="-mt-3 flex justify-center">
+            <FocusLine player={focusPlayer(data)} squad={data.squad} />
+          </div>
           <RolePicker data={data} value={roleId} onChange={setRoleId} />
           <Details data={data} withFeet />
         </div>

@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import type { AttributeValue } from '../../import/types'
+import type { PlayerRow } from '../../data/db'
 
 /** Everything the Profile tab shows, the same for squad and world players. */
 export interface ProfileData {
@@ -23,6 +24,10 @@ export interface ProfileData {
   /** Sections after Traits (Training for your players). */
   sections: { title: string; body: ReactNode }[]
   goalkeeper: boolean
+  /** Name for the training focus pop-up. */
+  name: string
+  /** Your player: his training (roles, focus) fills the focus pop-up, and picks there save. */
+  squad?: PlayerRow
 }
 
 export const heading = 'mb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase'

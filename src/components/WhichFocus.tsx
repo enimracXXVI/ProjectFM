@@ -11,7 +11,7 @@ import { attrColor, attrNumber, formatAttr } from '../lib/attributes'
 import { useConfig } from '../lib/config'
 import { parsePositions } from '../lib/roleFit'
 import { focusesForPlayer, focusesForRoles, type TrainingFocus } from '../training/focus'
-import { TRAINING_KEYS } from '../training/individual'
+import { NONE, PLAYING, TRAINING_KEYS } from '../training/individual'
 import { suggestionRoles } from '../training/suggest'
 import { focusValues } from '../pages/squad/trainingCells'
 import { ConesIcon } from './ConesIcon'
@@ -89,7 +89,7 @@ function RolePick({
         onChange={(e) => onChange(e.target.value)}
         className="min-h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm text-text"
       >
-        <option value={NO_ROLE}>None</option>
+        <option value={NO_ROLE}>{phase === 'ip' ? 'Playing position' : 'None'}</option>
         {natural.length > 0 && <optgroup label="His positions">{natural.map(opt)}</optgroup>}
         {other.length > 0 && <optgroup label="Other roles">{other.map(opt)}</optgroup>}
       </select>
@@ -132,10 +132,33 @@ export function WhichFocus({
     return () => document.removeEventListener('keydown', key)
   }, [onClose])
   const start = useMemo(() => suggestionRoles(player, config), [player, config])
-  const [ip, setIp] = useState(() => start.find((r) => r.role.phase === 'ip')?.role.id ?? NO_ROLE)
-  const [oop, setOop] = useState(
+  const [ip, setIpState] = useState(
+    () => start.find((r) => r.role.phase === 'ip')?.role.id ?? NO_ROLE,
+  )
+  const [oop, setOopState] = useState(
     () => start.find((r) => r.role.phase === 'oop')?.role.id ?? NO_ROLE,
   )
+  // Your player: a role picked here is his training role too (as in Squad > Training)
+  const roleSave = useMutation({
+    mutationFn: (patch: Record<string, string>) =>
+      setPlayerExtra(squad!, {
+        ...patch,
+        [TRAINING_KEYS.asOf]:
+          squad!.extra[TRAINING_KEYS.asOf] || new Date().toISOString().slice(0, 10),
+      }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['players', squad!.career_id] })
+      qc.invalidateQueries({ queryKey: ['player', squad!.id] })
+    },
+  })
+  const setIp = (v: string) => {
+    setIpState(v)
+    if (squad) roleSave.mutate({ [TRAINING_KEYS.ip]: v === NO_ROLE ? PLAYING : `role:${v}` })
+  }
+  const setOop = (v: string) => {
+    setOopState(v)
+    if (squad) roleSave.mutate({ [TRAINING_KEYS.oop]: v === NO_ROLE ? NONE : `role:${v}` })
+  }
   const roles = config.roles.filter((r) => r.id === ip || r.id === oop)
   const offered = focusesForPlayer(player.positions, config.trainingFocuses)
   const helping = roles.length
@@ -261,27 +284,38 @@ export function WhichFocus({
             </ul>
           </section>
         </div>
-        {mutation.isError && (
-          <p className="px-3 pb-3 text-sm text-red-400">{(mutation.error as Error).message}</p>
+        {(mutation.error ?? roleSave.error) && (
+          <p className="px-3 pb-3 text-sm text-red-400">
+            {((mutation.error ?? roleSave.error) as Error).message}
+          </p>
         )}
       </div>
     </div>
   )
 }
 
-/** The profile header's cones button: opens the focus suggestion for any player. */
-export function FocusButton({ player, squad }: { player: FocusPlayer; squad?: PlayerRow }) {
+/** The suggested focus as one line (cones icon + name); tapping it opens the pop-up. */
+export function FocusLine({ player, squad }: { player: FocusPlayer; squad?: PlayerRow }) {
+  const config = useConfig()
   const [open, setOpen] = useState(false)
+  const best = useMemo(() => {
+    const roles = suggestionRoles(player, config).map((r) => r.role)
+    if (!roles.length) return null
+    const offered = focusesForPlayer(player.positions, config.trainingFocuses)
+    const top = focusesForRoles(offered, roles, (a) => attrNumber(player.attributes[a]))[0]
+    return top && top.gain > 0 ? top.focus : null
+  }, [player, config])
   return (
     <>
       <button
         type="button"
-        aria-label={`Which focus for ${player.name}?`}
-        title="Which focus?"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface/60 px-3 hover:bg-surface-2"
+        className="flex min-h-8 max-w-full items-center gap-1.5 text-xs text-muted hover:text-text"
       >
-        <ConesIcon className="size-4" aria-hidden />
+        <ConesIcon className="size-3.5 shrink-0" aria-hidden />
+        <span className="truncate">
+          Focus: <span className="font-semibold text-text">{best?.name ?? '–'}</span>
+        </span>
       </button>
       {open && <WhichFocus player={player} squad={squad} onClose={() => setOpen(false)} />}
     </>
