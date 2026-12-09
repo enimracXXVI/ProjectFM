@@ -66,7 +66,13 @@ import {
   type TrainingSchedule,
   type TrainingSession,
 } from '../training/schedule'
-import { DEFAULT_TRAINING_FOCUSES, type TrainingFocus, withWho } from '../training/focus'
+import {
+  DEFAULT_FOCUS_WEIGHTS,
+  DEFAULT_TRAINING_FOCUSES,
+  type FocusWeights,
+  type TrainingFocus,
+  withWho,
+} from '../training/focus'
 import { DEFAULT_NOTE_CATEGORIES, type NoteCategory } from './notes'
 import { DEFAULT_STATUSES, normalizeStatus, type StatusInfo } from './statusInfo'
 
@@ -211,6 +217,8 @@ export interface AppConfig {
   matchData: MatchData
   /** FM's individual training focuses and the attributes each works on. */
   trainingFocuses: TrainingFocus[]
+  /** How the training focus suggestion weighs role attributes. */
+  focusWeights: FocusWeights
   /** Your weekly training schedules (shared by all careers). */
   trainingSchedules: TrainingSchedule[]
   /** Categories for Dashboard notes, in order. */
@@ -316,6 +324,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   traitNames: DEFAULT_TRAIT_NAMES,
   traitGuide: DEFAULT_TRAIT_GUIDE,
   trainingFocuses: DEFAULT_TRAINING_FOCUSES,
+  focusWeights: DEFAULT_FOCUS_WEIGHTS,
   trainingSchedules: [],
   noteCategories: DEFAULT_NOTE_CATEGORIES,
 }
@@ -450,6 +459,7 @@ export function mergeConfig(stored: Stored): AppConfig {
       ? withWho(stored.trainingFocuses)
       : DEFAULT_CONFIG.trainingFocuses,
     trainingSchedules: stored.trainingSchedules ?? DEFAULT_CONFIG.trainingSchedules,
+    focusWeights: { ...DEFAULT_CONFIG.focusWeights, ...stored.focusWeights },
     // Saved warnings first; warnings added later appear with their defaults
     roleWarnings: [
       ...(stored.roleWarnings ?? []),

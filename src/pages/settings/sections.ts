@@ -304,6 +304,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about: 'The individual training focuses and which attributes each works on.',
       },
       {
+        to: '/settings/focus-suggestion',
+        label: 'Focus suggestion',
+        hint: 'How Which focus? weighs key, preferred and OOP attributes',
+        about:
+          'The weights the training focus suggestion gives a role’s key and preferred attributes, and how much the OOP role counts next to the IP role.',
+      },
+      {
         to: '/settings/training-roles',
         label: 'Training roles',
         hint: 'How the save numbers the roles players train',

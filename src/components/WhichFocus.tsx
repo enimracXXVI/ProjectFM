@@ -162,9 +162,12 @@ export function WhichFocus({
   const roles = config.roles.filter((r) => r.id === ip || r.id === oop)
   const offered = focusesForPlayer(player.positions, config.trainingFocuses)
   const helping = roles.length
-    ? focusesForRoles(offered, roles, (a) => attrNumber(player.attributes[a])).filter(
-        (r) => r.gain > 0,
-      )
+    ? focusesForRoles(
+        offered,
+        roles,
+        (a) => attrNumber(player.attributes[a]),
+        config.focusWeights,
+      ).filter((r) => r.gain > 0)
     : []
   const rows = offered
     .filter((f) => !helping.some((h) => h.focus.code === f.code))
@@ -302,7 +305,12 @@ export function FocusLine({ player, squad }: { player: FocusPlayer; squad?: Play
     const roles = suggestionRoles(player, config).map((r) => r.role)
     if (!roles.length) return null
     const offered = focusesForPlayer(player.positions, config.trainingFocuses)
-    const top = focusesForRoles(offered, roles, (a) => attrNumber(player.attributes[a]))[0]
+    const top = focusesForRoles(
+      offered,
+      roles,
+      (a) => attrNumber(player.attributes[a]),
+      config.focusWeights,
+    )[0]
     return top && top.gain > 0 ? top.focus : null
   }, [player, config])
   return (

@@ -54,12 +54,24 @@ export function withWho(list: (Omit<TrainingFocus, 'who'> & { who?: FocusWho })[
     .sort((a, b) => (order.indexOf(a.name) + 1 || 99) - (order.indexOf(b.name) + 1 || 99))
 }
 
+/** How the focus suggestion weighs a role's attributes (Settings > Focus suggestion). */
+export interface FocusWeights {
+  /** Key attributes. */
+  key: number
+  /** Preferred attributes. */
+  preferred: number
+  /** Out-of-possession roles count this share of the in-possession weights. */
+  oop: number
+}
+
+export const DEFAULT_FOCUS_WEIGHTS: FocusWeights = { key: 2, preferred: 1, oop: 0.5 }
+
 /** What a focus does for the roles a player trains: their key and preferred attributes it works on. */
 export interface FocusForRole {
   focus: TrainingFocus
   /**
    * Higher helps more: the room to grow (20 minus his value) of each role attribute the focus
-   * works on, key ones twice and out-of-possession ones half, averaged over all the attributes
+   * works on, by the weights in Settings > Focus suggestion, averaged over all the attributes
    * the focus works on.
    */
   gain: number
@@ -78,15 +90,16 @@ export function focusesForRoles(
   focuses: TrainingFocus[],
   roles: { key: string[]; preferred: string[]; phase?: 'ip' | 'oop' }[],
   value: (attribute: string) => number | null,
+  weights: FocusWeights = DEFAULT_FOCUS_WEIGHTS,
 ): FocusForRole[] {
-  // Weight of each role attribute: key 2, preferred 1; out-of-possession roles count half (a
-  // striker's Marking must not outweigh his in-possession job). The highest weight wins.
+  // Weight of each role attribute; out-of-possession roles count less by default (a striker's
+  // Marking must not outweigh his in-possession job). The highest weight wins.
   const weight = new Map<string, number>()
   for (const r of roles) {
-    const phase = r.phase === 'oop' ? 0.5 : 1
+    const phase = r.phase === 'oop' ? weights.oop : 1
     for (const [list, w] of [
-      [r.preferred, 1],
-      [r.key, 2],
+      [r.preferred, weights.preferred],
+      [r.key, weights.key],
     ] as const)
       for (const a of list) weight.set(a, Math.max(weight.get(a) ?? 0, w * phase))
   }

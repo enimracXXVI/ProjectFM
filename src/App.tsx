@@ -37,6 +37,7 @@ import { PersonalitySettings } from './pages/settings/Personality'
 import { FmCodesSettings } from './pages/settings/FmCodes'
 import { TrainingSessionsSettings } from './pages/settings/TrainingSessions'
 import { TrainingFocusesSettings } from './pages/settings/TrainingFocuses'
+import { FocusWeightsSettings } from './pages/settings/FocusWeights'
 import { TacticalStylesSettings } from './pages/settings/TacticalStyles'
 import { MatchDataSettings } from './pages/settings/MatchData'
 import { OlderRolesSettings } from './pages/settings/OlderRoles'
@@ -143,6 +144,7 @@ function SignedIn() {
         <Route path="settings/position-order" element={<PositionOrderSettings />} />
         <Route path="settings/training-sessions" element={<TrainingSessionsSettings />} />
         <Route path="settings/training-focuses" element={<TrainingFocusesSettings />} />
+        <Route path="settings/focus-suggestion" element={<FocusWeightsSettings />} />
         <Route path="settings/tactical-styles" element={<TacticalStylesSettings />} />
         <Route path="settings/match-data" element={<MatchDataSettings />} />
         <Route path="settings/older-roles" element={<OlderRolesSettings />} />
