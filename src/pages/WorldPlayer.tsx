@@ -160,16 +160,16 @@ export function WorldPlayer() {
         extra={
           mine && (
             <Link to={`/squad/${mine.id}`} className="font-semibold text-accent hover:underline">
-              In your squad →
+              {mine.in_squad ? 'In your squad →' : 'Former player →'}
             </Link>
           )
         }
         action={
-          // Compare: your squad's copy when he is yours, else the world player
+          // Compare: your squad's copy while he is yours, else the world player (current data)
           <span className="flex gap-2">
             <button
               type="button"
-              onClick={() => navigate(compareUrlWith(mine ? mine.id : `w${p.id}`))}
+              onClick={() => navigate(compareUrlWith(mine?.in_squad ? mine.id : `w${p.id}`))}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-surface/60 px-3 text-sm font-semibold hover:bg-surface-2"
             >
               <Scale className="size-4" aria-hidden />{' '}

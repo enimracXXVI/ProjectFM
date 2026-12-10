@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 48
+READER_VERSION = 49
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1719,22 +1719,33 @@ def _world_history(save, club_uid, last_season_rows=()):
     return {"years": out, "latestMine": max(mine) if mine else None, "about": about}
 
 
-def _loan_info(c, club_uid):
+def _loan_spell(c, today=None):
+    """The latest record of another club without terms of its own (the loan spell), or None.
+    With today, only a spell that has started."""
+    try:
+        return next(
+            (
+                e
+                for e in reversed(list(c.chain or ()))
+                if not e.has_terms
+                and e.club_uid is not None
+                and e.club_uid != c.club_uid
+                and (today is None or e.start is None or e.start <= today)
+            ),
+            None,
+        )
+    except Exception:
+        return None
+
+
+def _loan_info(c, club_uid, loaned_out=False):
     """A loan to or from the club: who owns him, where he plays, the dates and the wage the
     borrowing club pays. fmsave flags most loans; a few (Pote at Fiorentina, owned by
     Sporting) only show as a chain record of the managed club without terms of its own."""
     try:
-        chain = list(c.chain or ())
-        # The latest record of another club without terms of its own: the loan spell
-        spell = next(
-            (
-                e
-                for e in reversed(chain)
-                if not e.has_terms and e.club_uid is not None and e.club_uid != c.club_uid
-            ),
-            None,
-        )
-        if not c.on_loan and not (spell and c.club_uid != club_uid and spell.club_uid == club_uid):
+        spell = _loan_spell(c)
+        loan_in = spell and c.club_uid != club_uid and spell.club_uid == club_uid
+        if not c.on_loan and not loan_in and not (loaned_out and spell):
             return None
         return {
             "from": c.loan_parent_club_name or c.club_name,
@@ -1793,11 +1804,17 @@ def extract(path, check=None, report=False, out_path=None):
             contracts_error = None
         except Exception as e:  # never lose the squad import over one part of the save
             contracts, contracts_error = [], str(e)
-        # Players the club owns who are out on loan (fmsave flags these loans)
-        loaned_out = {
-            c.player_uid for c in contracts if c.on_loan and c.club_uid == club_uid
-        }
         mine = {p.uid for p in players}
+        # Players the club owns who are out on loan. fmsave flags most of these loans; the
+        # rest are the club's contract with the player registered elsewhere and a spell at
+        # another club without terms of its own (the mirror of Pote's loan in)
+        today = save.info.game_date
+        loaned_out = {
+            c.player_uid
+            for c in contracts
+            if c.club_uid == club_uid
+            and (c.on_loan or (c.player_uid not in mine and _loan_spell(c, today) is not None))
+        }
         if loaned_out - mine:
             try:
                 players += [p for p in save.players() if p.uid in loaned_out and p.uid not in mine]
@@ -1847,7 +1864,7 @@ def extract(path, check=None, report=False, out_path=None):
                 "kind": c.kind,
                 "onLoan": c.on_loan,
                 "club": c.club_name,
-                "loan": _loan_info(c, club_uid),
+                "loan": _loan_info(c, club_uid, c.player_uid in loaned_out),
                 "future": _future_moves(c, save.info.game_date),
                 "clauses": [
                     {"kind": cl.kind, "value": getattr(cl, "value", None)} for cl in (c.clauses or ())
