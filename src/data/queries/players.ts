@@ -14,9 +14,18 @@ export async function listPlayers(careerId: string): Promise<PlayerRow[]> {
   return rows.map(ownNumberOnly).sort(byLastName)
 }
 
-/** A player joining the club has no squad number here yet (the save gives his current club's). */
+/**
+ * A player joining the club has no squad number here yet: the save gives his current club's,
+ * kept as "Current squad number" for his contract box.
+ */
 const ownNumberOnly = (p: PlayerRow): PlayerRow =>
-  p.extra?.Joining && p.squad_number != null ? { ...p, squad_number: null } : p
+  p.extra?.Joining && p.squad_number != null
+    ? {
+        ...p,
+        squad_number: null,
+        extra: { ...p.extra, 'Current squad number': String(p.squad_number) },
+      }
+    : p
 
 export async function getPlayer(id: string): Promise<PlayerRow> {
   return ownNumberOnly(check(await supabase.from('players').select('*').eq('id', id).single()))

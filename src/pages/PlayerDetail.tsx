@@ -177,6 +177,7 @@ export function PlayerDetail() {
             <>
               <div className="grid items-start gap-4 md:grid-cols-2">
                 <ContractCard player={p} club={career.club} />
+                <FutureContractCard player={p} />
                 <PlanCard player={p} />
               </div>
               <NotesPanel scope={{ kind: 'player', id: p.id }} />
@@ -207,18 +208,57 @@ export function PlayerDetail() {
 }
 
 /**
- * The stored agreed contract ("Club from d/m/yyyy to d/m/yyyy, €X p/a") split into its
- * club, dates and wage, so each fits on a line.
+ * The stored agreed contract ("Club from d/m/yyyy to d/m/yyyy, €X p/a") split into its club,
+ * start, end and wage.
  */
 export function splitAgreed(text: string | undefined): {
   club?: string
-  dates?: string
+  from?: string
+  to?: string
   wage?: string
 } {
   if (!text) return {}
   const m = text.match(/^(.*) from (\d+\/\d+\/\d+)(?: to (\d+\/\d+\/\d+))?(?:, (.+))?$/)
   if (!m) return { club: text }
-  return { club: m[1], dates: m[3] ? `${m[2]} – ${m[3]}` : `from ${m[2]}`, wage: m[4] }
+  return { club: m[1], from: m[2], to: m[3], wage: m[4] }
+}
+
+/**
+ * A contract in the save that starts later (a transfer, a loan's obligation to buy or a renewal
+ * already agreed): its own box. The club's crest comes from the world database by name.
+ */
+function FutureContractCard({ player: p }: { player: PlayerRow }) {
+  const career = useCurrentCareer()
+  const { data } = useWorld(career.id)
+  const f = splitAgreed(p.extra['Agreed contract'])
+  const crest = useMemo(() => {
+    if (!f.club || !data) return null
+    const r = data.file.rows.find((x) => x[5] === f.club && x[23] != null)
+    return r ? r[23] : null
+  }, [data, f.club])
+  if (!f.club) return null
+  return (
+    <InfoCard
+      title="Future contract"
+      rows={[
+        {
+          label: 'Club',
+          value: (
+            <>
+              <ClubCrest id={crest} />
+              <span className="truncate" title={f.club}>
+                {f.club}
+              </span>
+            </>
+          ),
+          hint: 'A contract in the save that starts later: a transfer, a loan with an obligation to buy, or a renewal already agreed.',
+        },
+        { label: 'From', value: f.from },
+        { label: 'To', value: f.to },
+        { label: 'Wage', value: f.wage },
+      ]}
+    />
+  )
 }
 
 /** Contract keys shown in this order at the top of the Contract box. */
@@ -249,7 +289,6 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
       </span>
     </>
   )
-  const agreed = splitAgreed(p.extra['Agreed contract'])
   // On loan here: the owning club holds the contract (as FM and sortitoutsi show it)
   const loanedIn = isLoanedIn(p)
   const loanedOut = p.extra.team === 'loan' && !!p.extra['On loan at']
@@ -264,7 +303,10 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
     },
     ...(loanedIn ? [{ label: 'On loan at', value: ourClub }] : []),
     ...(loanedOut ? [{ label: 'On loan at', value: p.extra['On loan at'] }] : []),
-    { label: 'Squad number', value: p.squad_number },
+    {
+      label: 'Squad number',
+      value: joining ? p.extra['Current squad number'] : p.squad_number,
+    },
     ...CONTRACT_FIRST.map((k) => ({ label: labelOf(k), value: p.extra[k] })),
     { label: 'Signed', value: p.extra.Signed },
     ...(loanedIn || loanedOut
@@ -278,13 +320,6 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
           },
         ]
       : []),
-    {
-      label: 'Agreed contract',
-      value: agreed.club,
-      hint: 'A contract in the save that starts later: a loan with an obligation to buy, or a transfer or renewal already agreed. Not yet checked against FM.',
-    },
-    { label: 'Agreed dates', value: agreed.dates },
-    { label: 'Agreed wage', value: agreed.wage },
     { label: 'Value', value },
     ...contractCols
       .filter((c) => !CONTRACT_FIRST.includes(c.key) && c.key !== 'Transfer Value')

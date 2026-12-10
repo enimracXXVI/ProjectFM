@@ -434,8 +434,7 @@ export function summarizeDump(dump: Dump, knownUids: number[]): DumpSummary {
     players: mine.map((p) => ({
       player: withJoining(playerFromDump(p), p.joining),
       level: teamLevel(p),
-      // A player joining has his current club's number, not one here
-      squadNo: p.joining ? null : readerSquadNumber(p),
+      squadNo: readerSquadNumber(p),
       // FM team slot from the save: 0 first team, 1 U20, 2 U18, 3 youth candidates (seen after
       // the user's 2027 youth intake)
       team: p.loanedOut
