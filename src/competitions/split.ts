@@ -2,6 +2,7 @@
  * Competitions by season. Around the start of a season the save holds last season's fixtures
  * and the new one's together; each fixture says its season, so they are filed by it.
  */
+import { saveSeasonOf } from '../data/seasons'
 import type { CompetitionsFile } from './types'
 
 /** The file with only what belongs to `season` (fixtures, their players' rows, squads). */
@@ -50,4 +51,18 @@ export function splitBySeason(file: CompetitionsFile): CompetitionsFile[] {
     const part = onlySeason(file, s)
     return s === newest ? part : { ...part, injuries: [] }
   })
+}
+
+/**
+ * What a save older than the last import adds: its seasons before the last import's season
+ * (finished ones, the save's own too when it has ended since).
+ */
+export function pastSeasonParts(
+  file: CompetitionsFile,
+  latestGameDate: string | null | undefined,
+  startMonth: number,
+): CompetitionsFile[] {
+  const current = saveSeasonOf(null, latestGameDate, startMonth)
+  if (current == null) return []
+  return splitBySeason(file).filter((p) => p.season != null && p.season < current)
 }
