@@ -27,9 +27,15 @@ export interface SeasonStatsFile {
  */
 export const STATS_FORMAT = 50
 
-/** The stored copy has everything the current format holds. */
+/**
+ * The stored copy has everything the current format holds. A copy whose league lines are all
+ * missing (FM 27.2 saves: fmsave could not read the league tables) is not: a later reading
+ * replaces it.
+ */
 export const isCurrentStats = (file: SeasonStatsFile | null | undefined) =>
-  !!file?.league && (file.reader ?? 0) >= STATS_FORMAT
+  !!file?.league &&
+  (Object.keys(file.league).length > 0 || (file.split?.length ?? 0) > 0) &&
+  (file.reader ?? 0) >= STATS_FORMAT
 
 export type StatKind = 'overall' | 'league' | 'cup' | 'continental'
 export const STAT_KINDS: [StatKind, string][] = [
