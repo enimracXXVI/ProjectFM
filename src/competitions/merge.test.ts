@@ -19,4 +19,11 @@ describe('saving a season over the stored copy', () => {
     const dates = mergeCompetitions(older, newer).competitions[0].fixtures.map((f) => f.date)
     expect(dates.sort()).toEqual(['2026-08-20', '2026-12-01'])
   })
+
+  it('keeps a score read earlier when the newer read has none', () => {
+    const older = file([fx('2026-08-20', true)])
+    const newer = file([{ ...fx('2026-08-20', true), hg: null, ag: null }])
+    const f = mergeCompetitions(older, newer).competitions[0].fixtures[0]
+    expect([f.hg, f.ag, f.played]).toEqual([1, 0, true])
+  })
 })

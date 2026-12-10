@@ -108,10 +108,13 @@ export function mergeCompetitions(
     const oldFixtures = new Map(was.fixtures.map((f) => [fixtureKey(f), f]))
     const fixtures = c.fixtures.map((f) => {
       const o = oldFixtures.get(fixtureKey(f))
-      // Goal times and penalties read earlier stay when the save no longer has them
-      return o && !f.events?.length && o.events?.length
-        ? { ...f, events: o.events, pens: f.pens ?? o.pens }
-        : f
+      if (!o) return f
+      // A score read earlier stays when the newer read has none (fmsave does not decode
+      // every score), and so do goal times and penalties
+      const scored = f.hg === null && o.hg !== null ? { ...f, hg: o.hg, ag: o.ag, played: true } : f
+      return !scored.events?.length && o.events?.length
+        ? { ...scored, events: o.events, pens: scored.pens ?? o.pens }
+        : scored
     })
     // Played games the save has dropped since (cup rounds, last season's games) stay; unplayed
     // ones may have moved, so only the newer file's count
