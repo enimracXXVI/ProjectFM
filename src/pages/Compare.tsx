@@ -40,19 +40,25 @@ export function Compare() {
   // Anyone in the world database can be compared too (ids "w<FM id>")
   const world = useWorld(career.id).data?.file
   const worldRows = useMemo(() => new Map((world?.rows ?? []).map((r) => [`w${r[0]}`, r])), [world])
-  const players = ids
-    .map((id) => {
-      const row = world && id.startsWith('w') ? worldRows.get(id) : undefined
-      return row ? fromWorld(world!, row, config) : byId.get(id)
-    })
-    .filter((p): p is PlayerRow => !!p)
+  const lookup = (id: string) => {
+    const row = world && id.startsWith('w') ? worldRows.get(id) : undefined
+    return row ? fromWorld(world!, row, config) : byId.get(id)
+  }
+  const players = ids.map(lookup).filter((p): p is PlayerRow => !!p)
+  // The comparison before this one (Compare on a player page starts afresh)
+  const prev = (params.get('prev') ?? '')
+    .split(',')
+    .filter((id) => id && !ids.includes(id))
+    .map((id) => ({ id, player: lookup(id) }))
+    .filter((x): x is { id: string; player: PlayerRow } => !!x.player)
 
-  const setIds = (next: string[]) => {
+  const setIds = (next: string[], keepPrev = true) => {
     saveCompareIds(next)
     // Keep the role, pizza, season and competitions picked: only the players change
     const live = new URLSearchParams(window.location.search)
     if (next.length) live.set('ids', next.join(','))
     else live.delete('ids')
+    if (!keepPrev) live.delete('prev')
     setParams(live, { replace: true })
   }
 
@@ -128,6 +134,28 @@ export function Compare() {
   return (
     <>
       <PageHeader title="Compare" />
+
+      {prev.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="min-w-0 text-muted">
+            Previous: {prev.map((x) => x.player.name).join(', ')}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIds([...ids, ...prev.map((x) => x.id)].slice(0, MAX_PLAYERS), false)}
+            className="min-h-9 rounded-lg border border-border px-3 font-semibold hover:bg-surface-2"
+          >
+            Add back
+          </button>
+          <button
+            type="button"
+            onClick={() => setIds(ids, false)}
+            className="min-h-9 px-1 text-muted hover:text-text"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         {series.map((s) => (

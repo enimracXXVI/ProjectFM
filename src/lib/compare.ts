@@ -17,9 +17,12 @@ export function saveCompareIds(ids: string[]): void {
   }
 }
 
-/** Adds a player (max 5, newest kept) and returns the URL of the comparison. */
+/**
+ * A new comparison with this player; the one before is passed along (`prev`) so the compare page
+ * can name those players and add them back.
+ */
 export function compareUrlWith(id: string): string {
-  const ids = [...loadCompareIds().filter((x) => x !== id), id].slice(-5)
-  saveCompareIds(ids)
-  return `/compare?ids=${ids.join(',')}`
+  const prev = loadCompareIds().filter((x) => x !== id)
+  saveCompareIds([id])
+  return `/compare?ids=${id}${prev.length ? `&prev=${prev.join(',')}` : ''}`
 }

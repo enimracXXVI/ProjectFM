@@ -4,7 +4,7 @@ import { Face, Flag } from '../../components/Pictures'
 import { PositionPills } from '../../components/PositionPills'
 import { Link } from 'react-router-dom'
 import { StatusChip } from '../../components/StatusChip'
-import { TeamBadge, TeamName } from '../../components/TeamBadge'
+import { TeamBadge } from '../../components/TeamBadge'
 import { FIELD_INFO } from '../../data/attributeInfo'
 import { attributeLabel, isLoanedIn } from '../../data/config'
 import { loanNameStyle, loanRowStyle } from '../../lib/loanStyle'
@@ -147,7 +147,6 @@ export function SquadTable({ s }: { s: SquadState }) {
               ))
             ) : view === 'profile' ? (
               <>
-                <SortHeader col="team" label="Team" sorts={sorts} onSort={toggleSort} />
                 <SortHeader col="plan" label="Plan" sorts={sorts} onSort={toggleSort} />
                 {profileCols.map((c) => (
                   <SortHeader
@@ -300,9 +299,6 @@ export function SquadTable({ s }: { s: SquadState }) {
                 ))
               ) : view === 'profile' ? (
                 [
-                  <td key="team" className="px-4 py-1.5">
-                    {isPast ? <TeamBadge player={p} /> : <TeamName player={p} />}
-                  </td>,
                   <td key="plan" className="px-4 py-1.5 whitespace-nowrap">
                     {planOf(p).kind || planOf(p).rivals.length ? (
                       <PlanChips player={p} squad={data} onEdit={() => setEditing(p)} />
