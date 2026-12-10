@@ -207,14 +207,20 @@ export interface Suggestion {
   label: string
   from: number | null
   to: number
+  /** The player is already in the XI, so the two swap slots: gain of both slots together. */
+  swapGain?: number
 }
 
-/** For each slot: a clearly better role for the player there, or a clearly better player. */
+/**
+ * For each slot: a clearly better role for the player there, or a clearly better player.
+ * Locked slots never give or take a player in a swap.
+ */
 export function suggestions(
   slots: TacticSlot[],
   squad: PlayerRow[],
   ctx: FitContext,
   margin = 5,
+  locked?: Set<number>,
 ): Suggestion[] {
   const out: Suggestion[] = []
   const at = ctx.fmCodes ? fmPositions(slots, 'ip', ctx.fmCodes) : null
@@ -244,14 +250,24 @@ export function suggestions(
           to: best.score,
         })
     }
-    // Better player for the slot as it is (one who can play the position)
-    let bestP: { p: PlayerRow; score: number } | null = null
+    // Better player for the slot as it is (one who can play the position). A player already
+    // in the XI swaps slots, so the swap must help both slots together.
+    let bestP: { p: PlayerRow; score: number; gain: number; swap: boolean } | null = null
     for (const p of squad) {
       if (p.id === s.player || !playsPosition(p, s.position)) continue
       const sc = slotScore(p, s, ctx)
-      if (sc !== null && (!bestP || sc > bestP.score)) bestP = { p, score: sc }
+      if (sc === null) continue
+      let gain = sc - (current ?? 0)
+      const j = slots.findIndex((x, k) => k !== i && x.player === p.id)
+      if (j >= 0) {
+        if (locked?.has(j) || locked?.has(i)) continue
+        const there = slotScore(p, slots[j], ctx) ?? 0
+        const back = player ? (slotScore(player, slots[j], ctx) ?? 0) : 0
+        gain += back - there
+      }
+      if (!bestP || gain > bestP.gain) bestP = { p, score: sc, gain, swap: j >= 0 }
     }
-    if (bestP && bestP.score >= (current ?? 0) + margin)
+    if (bestP && bestP.gain >= margin)
       out.push({
         slot: i,
         kind: 'player',
@@ -259,6 +275,7 @@ export function suggestions(
         label: bestP.p.name,
         from: current,
         to: bestP.score,
+        ...(bestP.swap ? { swapGain: bestP.gain } : {}),
       })
   })
   return out

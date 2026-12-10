@@ -50,7 +50,7 @@ export function SquadFit({
   const config = useConfig()
   const ctx = { roles: config.roles, weights: config.roleWeights, fmCodes: config.fmCodes }
   const { fits, team } = gradeTactic(slots, squad, ctx)
-  const tips = suggestions(slots, squad, ctx)
+  const tips = suggestions(slots, squad, ctx, 5, locked)
   const cover = benchCover(slots, squad, ctx)
   const bestTeam = gradeTactic(
     slots.map((s, i) => ({ ...s, player: best[i] })),
@@ -170,6 +170,8 @@ export function SquadFit({
                       >
                         {tip.kind === 'role' ? 'Role: ' : 'Player: '}
                         {tip.label} ({tip.from ?? '–'} → {tip.to})
+                        {tip.swapGain !== undefined &&
+                          ` · swaps${f.player ? ` with ${shortName(f.player)}` : ''}, +${tip.swapGain} both slots`}
                       </button>
                     )}
                   </td>

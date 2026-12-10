@@ -76,6 +76,27 @@ describe('tactic analysis', () => {
   })
 })
 
+describe('suggestions with players already in the XI', () => {
+  it('does not suggest a swap that only moves the loss to the other slot', () => {
+    const squad = [player('a', 'ST (C)', 18), player('b', 'ST (C)', 10)]
+    const two = [
+      { ...slots[1], player: 'a' },
+      { ...slots[1], player: 'b' },
+    ]
+    expect(suggestions(two, squad, ctx).filter((s) => s.kind === 'player')).toEqual([])
+  })
+
+  it('never swaps a locked slot', () => {
+    const squad = [player('keeper', 'GK, ST (C)', 18), player('b', 'GK, ST (C)', 6)]
+    const xi = [
+      { ...slots[0], player: 'b' },
+      { ...slots[1], player: 'keeper' },
+    ]
+    const tips = suggestions(xi, squad, ctx, 5, new Set([1]))
+    expect(tips.filter((s) => s.kind === 'player')).toEqual([])
+  })
+})
+
 describe('withPlayer', () => {
   it('swaps when the player is already in another slot', () => {
     const slots = [
