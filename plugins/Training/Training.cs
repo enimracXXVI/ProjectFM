@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using Il2CppInterop.Runtime.Attributes;
@@ -12,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.Training
 {
-    [BepInPlugin("projectfm.training", "ProjectFM Training", "2.2.0")]
+    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -27,34 +28,61 @@ namespace ProjectFM.Training
         }
     }
 
-    /// <summary>Training.cfg next to the plugin.</summary>
+    /// <summary>
+    /// The settings, in BepInEx\config\projectFM.FM27.Training.cfg in BepInEx's own format. The
+    /// file is checked every 2 seconds and read again when it changes (no restart needed). The
+    /// old Training.cfg next to the plugin is carried over once, then removed.
+    /// </summary>
     internal static class Settings
     {
         public static float ListWidth = 45f;
         public static bool RowButtons = true, TopButtons = true;
         public static Color PraiseColour = new Color(0.20f, 0.66f, 0.33f), CriticiseColour = new Color(0.80f, 0.26f, 0.21f);
-        private static readonly string Path = System.IO.Path.Combine(
-            System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "Training.cfg");
+        private static readonly string Path = System.IO.Path.Combine(Paths.ConfigPath, "projectFM.FM27.Training.cfg");
+        private static ConfigFile cfg;
+        private static ConfigEntry<float> width;
+        private static ConfigEntry<bool> rows, tops;
+        private static ConfigEntry<string> praise, criticise;
         private static DateTime stamp;
 
         public static void Load()
         {
             try
             {
-                if (!File.Exists(Path))
-                    File.WriteAllLines(Path, new[]
-                    {
-                        "# ProjectFM Training. Edit while FM runs: applied within 2 seconds.",
-                        "# Individual training: width of the player list, in % of the block (FM's own is 30)",
-                        "ListWidth = 45",
-                        "# FM's Praise / Criticise Training/Development buttons on each player's row",
-                        "RowButtons = true",
-                        "# Button colours (#RRGGBB)",
-                        "PraiseColour = #33A854",
-                        "CriticiseColour = #CC4236",
-                    });
+                if (cfg == null) Open();
+                else cfg.Reload();
                 stamp = File.GetLastWriteTimeUtc(Path);
-                foreach (var raw in File.ReadAllLines(Path))
+                ListWidth = Math.Clamp(width.Value, 15f, 85f);
+                RowButtons = rows.Value;
+                TopButtons = tops.Value;
+                if (ColorUtility.TryParseHtmlString(praise.Value, out var p)) PraiseColour = p;
+                if (ColorUtility.TryParseHtmlString(criticise.Value, out var c)) CriticiseColour = c;
+            }
+            catch (Exception e) { Plugin.L.LogWarning("training: settings: " + e.Message); }
+        }
+
+        private static void Open()
+        {
+            cfg = new ConfigFile(Path, true, MetadataHelper.GetMetadata(typeof(Plugin)));
+            const string S = "Individual training";
+            width = cfg.Bind(S, "ListWidth", 45f, new ConfigDescription(
+                "Width of the player list, in % of the block (FM's own is 30)", new AcceptableValueRange<float>(15f, 85f)));
+            rows = cfg.Bind(S, "RowButtons", true, "FM's Praise / Criticise Training/Development buttons on each player's row");
+            tops = cfg.Bind(S, "TopButtons", true, "The same buttons above each table, for FM's ticked players");
+            praise = cfg.Bind(S, "PraiseColour", "#33A854", "Praise button colour (#RRGGBB)");
+            criticise = cfg.Bind(S, "CriticiseColour", "#CC4236", "Criticise button colour (#RRGGBB)");
+            CarryOver();
+        }
+
+        /// <summary>Training.cfg next to the plugin (versions before 2.3): its values, once.</summary>
+        private static void CarryOver()
+        {
+            var old = System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(typeof(Settings).Assembly.Location) ?? Paths.PluginPath, "Training.cfg");
+            try
+            {
+                if (!File.Exists(old)) return;
+                foreach (var raw in File.ReadAllLines(old))
                 {
                     var line = raw.Trim();
                     if (line.StartsWith("#")) continue;
@@ -63,14 +91,18 @@ namespace ProjectFM.Training
                     var k = line.Substring(0, eq).Trim().ToLowerInvariant();
                     var v = line.Substring(eq + 1).Trim();
                     bool on = v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1" || v.Equals("yes", StringComparison.OrdinalIgnoreCase);
-                    if (k == "rowbuttons") RowButtons = on;
-                    if ((k == "praisecolour" || k == "criticisecolour") && ColorUtility.TryParseHtmlString(v, out var c)) { if (k == "praisecolour") PraiseColour = c; else CriticiseColour = c; }
-                    if (k == "topbuttons") TopButtons = on;
+                    if (k == "rowbuttons") rows.Value = on;
+                    if (k == "topbuttons") tops.Value = on;
+                    if (k == "praisecolour") praise.Value = v;
+                    if (k == "criticisecolour") criticise.Value = v;
                     if (k == "listwidth" && float.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
-                        ListWidth = Math.Clamp(n, 15f, 85f);
+                        width.Value = Math.Clamp(n, 15f, 85f);
                 }
+                cfg.Save();
+                File.Delete(old);
+                Plugin.L.LogInfo("training: settings carried over from " + old);
             }
-            catch (Exception e) { Plugin.L.LogWarning("training: settings: " + e.Message); }
+            catch (Exception e) { Plugin.L.LogWarning("training: old settings: " + e.Message); }
         }
 
         public static void Reload()
