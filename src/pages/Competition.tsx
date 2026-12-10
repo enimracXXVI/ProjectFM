@@ -28,6 +28,7 @@ import {
 } from '../competitions/view'
 import { useSeasonStats, useStatsSeasons, useWorld } from '../world/hooks'
 import { statsIndex } from '../world/stats'
+import { topLeagueStats } from '../world/benchmarks'
 import { useMemo } from 'react'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
@@ -430,8 +431,8 @@ function MyGames({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition
 }
 
 /**
- * A league's players: the season stats FM keeps for every player (his league games), for the
- * players at the league's clubs. FM's per-match records only cover some teams, so they are used
+ * A league's players: the season stats FM keeps for every player, his league games in this
+ * league that season (wherever he plays now). FM's per-match records only cover some teams, so they are used
  * only when the season stats are not there (an older import).
  */
 function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompetition }) {
@@ -443,10 +444,15 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
   const { data: statsFile, isPending } = useSeasonStats(career.id, season)
   const all = useMemo(() => {
     if (!world || !statsFile || comp.databaseId == null) return null
-    const stats = statsIndex(statsFile, 'league')
+    // The league games he played in this league that season (stats imported with reader 47 or
+    // later say where each was played); older stats: league games of the league's players now
+    const byLeague = !!statsFile.league
+    const stats = byLeague
+      ? topLeagueStats(statsFile, [comp.databaseId])
+      : statsIndex(statsFile, 'league')
     const out: Leader[] = []
     for (const r of world.file.rows) {
-      if (r[28] !== comp.databaseId) continue
+      if (!byLeague && r[28] !== comp.databaseId) continue
       const st = stats.get(r[0])
       if (!st) continue
       const apps = (st.starts ?? 0) + (st.substitute_appearances ?? 0)

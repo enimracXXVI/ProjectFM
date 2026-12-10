@@ -7,7 +7,7 @@
  */
 import type { Career } from '../data/db'
 import type { SaveHistory } from '../import/readSave'
-import { deleteSeasonStats, listStatsFiles, uploadSeasonStats } from './storage'
+import { deleteSeasonStats, listStatsFiles, loadSeasonStats, uploadSeasonStats } from './storage'
 
 export type HistoryYear = 'auto' | 'start' | 'end'
 
@@ -89,7 +89,14 @@ export async function storeHistory(
       continue
     }
     const size = have.get(start)
-    if (size !== undefined && mode === 'auto' && y.blob.size <= size) {
+    // A stored copy without league lines (imported before reader 47) is replaced: the
+    // history's copy says which league each player's games were in
+    if (
+      size !== undefined &&
+      mode === 'auto' &&
+      y.blob.size <= size &&
+      (await hasLeagueLines(career.id, start))
+    ) {
       lines.push({ ...base, season: start, done: 'kept' })
       continue
     }
@@ -104,4 +111,12 @@ export async function storeHistory(
   )
   if (stale.length) await deleteSeasonStats(career.id, stale)
   return { lines, note: null, mapping: offset === 0 ? 'start' : 'end', removed: stale }
+}
+
+async function hasLeagueLines(careerId: string, season: number): Promise<boolean> {
+  try {
+    return !!(await loadSeasonStats(careerId, season))?.league
+  } catch {
+    return true
+  }
 }
