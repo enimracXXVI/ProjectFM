@@ -31,6 +31,8 @@ export interface SaveHistory {
   /** Per FM history year: players with minutes, and how many are the user's. */
   about: Record<string, { players: number; mine: number; noMinutes?: number }>
   years: { year: number; blob: Blob; players: number }[]
+  /** Years not read again: the app already holds them in the current format. */
+  skipped?: number[]
 }
 
 type ReaderCopy = 'latest' | 'known-good'
@@ -42,6 +44,7 @@ function runReader(
   copy: ReaderCopy,
   check?: string,
   report?: boolean,
+  skipYears?: number[],
 ): Promise<Omit<ReadSaveResult, 'reader'> & { readerVersion: string }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./save.worker.ts', import.meta.url), { type: 'module' })
@@ -82,6 +85,7 @@ function runReader(
       copy,
       check,
       report,
+      skipYears,
       base: new URL(import.meta.env.BASE_URL, location.href).href,
     })
   })
@@ -139,6 +143,8 @@ export async function readSave(
   check?: string,
   /** Build the League report too. */
   report?: boolean,
+  /** History years the app already holds in the current format: not read again. */
+  skipYears?: number[],
 ): Promise<ReadSaveResult> {
   const began = performance.now()
   const since = (t: number) => Math.round((performance.now() - t) / 100) / 10
@@ -151,6 +157,7 @@ export async function readSave(
       'latest',
       check,
       report,
+      skipYears,
     )
     return { ...r, reader: { version: readerVersion, seconds: since(began) } }
   } catch (error) {
@@ -164,6 +171,7 @@ export async function readSave(
       'known-good',
       check,
       report,
+      skipYears,
     )
     // The failed try counts in the time too
     r.data.timings = { 'newest reader (failed)': failed, ...r.data.timings }

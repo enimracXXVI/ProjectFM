@@ -9,12 +9,15 @@ import { useImports, usePlayers } from '../data/hooks'
 import { nextReader, readSave, type ReadSaveResult } from '../import/readSave'
 import { READER_VERSION } from '../import/save'
 import { useCurrentCareer } from '../lib/career'
+import { useConfig } from '../lib/config'
+import { historySkipYears } from '../world/history'
 import { SaveImport } from './SaveImport'
 import { TextInput } from '../components/TextInput'
 
 /** Import: your FM save (.fm). */
 export function Import() {
   const career = useCurrentCareer()
+  const { historyYear } = useConfig()
   const imports = useImports(career.id)
   const latest =
     [...(imports.data ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
@@ -74,12 +77,15 @@ export function Import() {
     setStage('loading')
     try {
       const uids = (knownPlayers ?? []).map((p) => p.fm_uid).filter((u): u is number => u != null)
+      // Past seasons already stored in the current format are not read again (faster)
+      const skipYears = await historySkipYears(career.id, historyYear)
       const result = await readSave(
         f,
         uids,
         (s) => setStage(s === 'reading' ? 'reading' : 'loading'),
         check.trim() || undefined,
         report,
+        skipYears,
       )
       // The save is read: SaveImport now writes it into the app (and reports when done)
       setStage('saving')

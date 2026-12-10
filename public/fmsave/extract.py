@@ -8,7 +8,9 @@ import json
 import time
 import re
 import struct
-from dataclasses import asdict, is_dataclass
+from dataclasses import fields as _dc_fields, is_dataclass
+from functools import lru_cache
+from operator import attrgetter
 from datetime import date, datetime, timedelta
 
 import fmsave
@@ -118,6 +120,42 @@ _contracts.ContractDecoder.decode_chain_record = _note_chain_record
 _MORALE_OFFSET = 97
 
 
+_FIELD_NAMES = {}
+
+
+def asdict(obj):
+    """dataclasses.asdict for JSON: the same keys and values, without its deep copies (it was
+    a sixth of the reading time)."""
+    t = type(obj)
+    names = _FIELD_NAMES.get(t)
+    if names is None:
+        names = _FIELD_NAMES[t] = tuple(f.name for f in _dc_fields(obj))
+    out = {}
+    for n in names:
+        v = getattr(obj, n)
+        if is_dataclass(v) and not isinstance(v, type):
+            v = asdict(v)
+        elif isinstance(v, (list, tuple)):
+            v = [asdict(x) if is_dataclass(x) and not isinstance(x, type) else x for x in v]
+        out[n] = v
+    return out
+
+
+_KIND_TEXT = {}
+
+
+def _kind(r):
+    """_plain(r.kind), worked out once per kind."""
+    k = r.kind
+    try:
+        return _KIND_TEXT[k]
+    except KeyError:
+        t = _KIND_TEXT[k] = _plain(k)
+        return t
+    except TypeError:  # not hashable
+        return _plain(k)
+
+
 def _plain(v):
     if isinstance(v, (date, datetime)):
         return v.isoformat()
@@ -130,7 +168,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 50
+READER_VERSION = 51
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -294,6 +332,7 @@ def _scouts(save, club_uid):
     return out
 
 
+@lru_cache(maxsize=None)
 def _camel(name):
     return {"free_kick_taking": "FreeKicks"}.get(name) or "".join(w.title() for w in name.split("_"))
 
@@ -1535,23 +1574,38 @@ def _played(r):
                 or (getattr(r, "substitute_appearances", 0) or 0))
 
 
+# Lookups shared by the World stats of every season read (cleared for each save)
+_SAVE_CACHE = {}
+
+
+def _once(name, make):
+    if name not in _SAVE_CACHE:
+        _SAVE_CACHE[name] = make()
+    return _SAVE_CACHE[name]
+
+
 def _line_leagues(save, rows):
     """{id(line): league id} for league lines: the competition the line names (FM database
     id, as the World's leagues), else the one most lines of the same club and team name that
     season, else (first team) the club's league today. None when not known (a reserve team's
     line naming nothing)."""
-    try:
-        comp_db = {c.id: c.database_id for c in save.competitions()}
-    except Exception:
-        comp_db = {}
-    try:
-        league_of = _leagues_once(save)[0]
-    except Exception:
-        league_of = {}
+    def comps():
+        try:
+            return {c.id: c.database_id for c in save.competitions()}
+        except Exception:
+            return {}
+
+    def leagues():
+        try:
+            return _leagues_once(save)[0]
+        except Exception:
+            return {}
+
+    comp_db = _once("comp_db", comps)
+    league_of = _once("league_of", leagues)
+    rows = [r for r in rows if _kind(r) == "league"]
     named, votes = {}, {}
     for r in rows:
-        if _plain(r.kind) != "league":
-            continue
         ref = getattr(r, "competition_reference", None)
         lid = comp_db.get(ref) if ref is not None and ref != _EMPTY_NUMBER else None
         if lid is None:
@@ -1562,8 +1616,6 @@ def _line_leagues(save, rows):
         v[lid] = v.get(lid, 0) + 1
     out = {}
     for r in rows:
-        if _plain(r.kind) != "league":
-            continue
         if id(r) in named:
             out[id(r)] = named[id(r)]
             continue
@@ -1594,14 +1646,14 @@ def _world_stats(save, rows):
     if _EXTRA:
         names += [n for n in _EXTRA_FIELDS if n not in names]
     names = [n for n in names if n != "reserve_minutes"] + ["reserve_minutes"]
-    unique = {p.uid: _pid(p) for p in save.players()}
+    unique = _once("unique", lambda: {p.uid: _pid(p) for p in save.players()})
     # One line per player, team and competition kind: FM keeps a loan and the permanent
     # contract that follows it at the same club as two sets of lines carrying the same season
     # (Garnacho at Aston Villa, 2026/27); the larger copy counts once. Different teams in one
     # season (a real move) still add up
     one = {}
     for r in rows:
-        key = (r.player_uid, getattr(r, "team_id", None), _plain(r.kind))
+        key = (r.player_uid, getattr(r, "team_id", None), _kind(r))
         old = one.get(key)
         if old is None or (r.minutes or 0, getattr(r, "starts", 0) or 0) > (
                 old.minutes or 0, getattr(old, "starts", 0) or 0):
@@ -1617,15 +1669,36 @@ def _world_stats(save, rows):
     # (a player who moved within a league keeps the club he played most for)
     club_of_line = {}
     acc = {}
+    ri, ai = names.index("rated_appearances"), names.index("average_rating")
+    # The values of a line in field order, fast: fmsave's fields at once, then (missing or
+    # left out by fmsave) the numbers read beside it, as _value
+    read = names[:-1]
+    have = {f.name for f in fields(rows[0])}
+    own = [n for n in read if n in have]  # fmsave's fields
+    getter = attrgetter(*own)
+    pad = [None] * (len(read) - len(own))  # numbers fmsave has no field for (read beside)
+    if read[:len(own)] != own or not own:  # not fmsave's fields first: one by one
+        getter = None
     for r in rows:
-        kind = _plain(r.kind)
+        kind = _kind(r)
         if kind not in _WORLD_STAT_KINDS:
             continue
         uid = unique.get(r.player_uid)
         if uid is None or not _played(r):
             continue
         key = (uid, _WORLD_STAT_KINDS.index(kind))
-        vals = [_value(r, n) for n in names[:-1]]
+        try:
+            if getter is None:
+                raise AttributeError
+            got = getter(r)
+            vals = (list(got) if len(own) > 1 else [got]) + pad
+        except AttributeError:  # a line of another kind (this season's beside the archive)
+            vals = [getattr(r, n, None) for n in read]
+        if None in vals:
+            e = _EXTRA.get(id(r))
+            if e and e[0] is r:
+                ex = e[1]
+                vals = [ex.get(n) if v is None else v for n, v in zip(read, vals)]
         vals.append(r.minutes if (getattr(r, "team_slot", 0) or 0) > 0 else 0)
         vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
         if kind == "league":
@@ -1638,24 +1711,21 @@ def _world_stats(save, rows):
             if old is None:
                 by_league[lkey] = list(vals)
             else:
-                ra, rb = old[names.index("rated_appearances")], vals[names.index("rated_appearances")]
-                i = names.index("average_rating")
-                rating = (old[i] * ra + vals[i] * rb) / (ra + rb) if ra + rb else 0
+                ra, rb = old[ri], vals[ri]
+                rating = (old[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
                 by_league[lkey] = [a + b for a, b in zip(old, vals)]
-                by_league[lkey][i] = rating
+                by_league[lkey][ai] = rating
         if key in acc:
             old = acc[key]
-            ra, rb = old[names.index("rated_appearances")], vals[names.index("rated_appearances")]
-            i = names.index("average_rating")
-            rating = (old[i] * ra + vals[i] * rb) / (ra + rb) if ra + rb else 0
+            ra, rb = old[ri], vals[ri]
+            rating = (old[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
             acc[key] = [a + b for a, b in zip(old, vals)]
-            acc[key][i] = rating
+            acc[key][ai] = rating
         else:
             acc[key] = vals
     # A player with no "all competitions" line (archived seasons often keep only league, cup
     # and continental lines: Hugo Caroz's 2026/27) gets their sum, as FM's Overall (Club)
     overall = _WORLD_STAT_KINDS.index("overall")
-    ri, ai = names.index("rated_appearances"), names.index("average_rating")
     has_overall = {uid for uid, k in acc if k == overall}
     for (uid, k), vals in list(acc.items()):
         if k == overall or uid in has_overall:
@@ -1686,10 +1756,13 @@ def _world_stats(save, rows):
                 split.append([uid, lid, *[round(v, 2) if isinstance(v, float) else v
                                           for v in by_league[(uid, lid)]]])
     # "unique id:league" -> [club Unique ID (crest), club name] for every league line
-    try:
-        info = {c.uid: (c.unique_id, c.name) for c in save.clubs()}
-    except Exception:
-        info = {}
+    def club_info():
+        try:
+            return {c.uid: (c.unique_id, c.name) for c in save.clubs()}
+        except Exception:
+            return {}
+
+    info = _once("club_info", club_info)
     clubs = {}
     for (uid, lid), mins in club_of_line.items():
         if not lid:
@@ -1702,7 +1775,7 @@ def _world_stats(save, rows):
             "league": league, "split": split, "clubs": clubs, "reader": READER_VERSION}
 
 
-def _world_history(save, club_uid, last_season_rows=()):
+def _world_history(save, club_uid, last_season_rows=(), skip_years=()):
     """Archived season stats (the save's player history), one World stats table per year, for
     the most recent years. The year's meaning (start or end of the season) is not confirmed,
     so the most recent year of the user's own players is given too: the app lines it up with
@@ -1719,13 +1792,19 @@ def _world_history(save, club_uid, last_season_rows=()):
         if r.season_year:
             counts[r.season_year] = counts.get(r.season_year, 0) + 1
     last = max(counts, key=counts.get) if counts else None
+    # Years the app already holds in the current format (it sends them): not built again. The
+    # newest years never are skipped: the season just finished still fills up
+    skip = set(skip_years or ()) - {last, max(years) if years else None}
+    skipped = []
     for y in years:
         year_rows = [r for r in rows if r.season_year == y]
         # The season just finished also holds the "this season" stats of teams whose league
         # has not moved them into the history yet
         if y == last:
             year_rows += list(last_season_rows)
-        table = _world_stats(save, year_rows)
+        table = None if y in skip else _world_stats(save, year_rows)
+        if y in skip:
+            skipped.append(y)
         if table:
             out[str(y)] = table
         # What each year holds, so the user can tell which season it is
@@ -1736,7 +1815,8 @@ def _world_history(save, club_uid, last_season_rows=()):
             "mine": len({r.player_uid for r in year_rows
                          if getattr(r, "club_uid", None) == club_uid and _played(r)}),
         }
-    return {"years": out, "latestMine": max(mine) if mine else None, "about": about}
+    return {"years": out, "latestMine": max(mine) if mine else None, "about": about,
+            "skipped": skipped}
 
 
 def _loan_spell(c, today=None):
@@ -1826,7 +1906,7 @@ def _future_moves(c, today):
     return out
 
 
-def extract(path, check=None, report=False, out_path=None):
+def extract(path, check=None, report=False, out_path=None, skip_years=None):
     """The save as JSON text; with out_path, written to that file instead (returns None)."""
     # Seconds each part of the reading took (shown in the import result)
     timings, clock = {}, [time.perf_counter()]
@@ -1836,6 +1916,9 @@ def extract(path, check=None, report=False, out_path=None):
         timings[name] = round(now - clock[0], 1)
         clock[0] = now
 
+    _SAVE_CACHE.clear()
+    if isinstance(skip_years, str):  # from the app: JSON text
+        skip_years = json.loads(skip_years)
     with fmsave.open(path) as save:
         # First, so the contract records are noted the one time fmsave reads them
         try:
@@ -1973,7 +2056,7 @@ def extract(path, check=None, report=False, out_path=None):
             out["worldStatsError"] = str(e)
         mark("world stats")
         try:
-            out["worldHistory"] = _world_history(save, club_uid, last_season_rows)
+            out["worldHistory"] = _world_history(save, club_uid, last_season_rows, skip_years)
         except Exception as e:  # FM27's history layout is not confirmed: never lose the import
             out["worldHistory"] = None
             out["worldHistoryError"] = str(e)

@@ -26,6 +26,8 @@ interface PyodideLike {
       check?: string | null,
       report?: boolean,
       outPath?: string,
+      /** History years the app already holds in the current format (JSON list). */
+      skipYears?: string,
     ) => string | null
   }
 }
@@ -81,6 +83,7 @@ self.onmessage = async (
     check?: string
     /** Build the League report (every club's league and the evidence). */
     report?: boolean
+    skipYears?: number[]
   }>,
 ) => {
   try {
@@ -118,6 +121,7 @@ self.onmessage = async (
       e.data.check || null,
       !!e.data.report,
       '/tmp/out.json',
+      JSON.stringify(e.data.skipYears ?? []),
     )
     const raw = new TextDecoder().decode(py.FS.readFile('/tmp/out.json'))
     py.FS.unlink('/tmp/out.json')
@@ -152,6 +156,7 @@ self.onmessage = async (
       ? {
           latestMine: data.worldHistory.latestMine,
           about: data.worldHistory.about ?? {},
+          skipped: data.worldHistory.skipped ?? [],
           years: await Promise.all(
             Object.entries(data.worldHistory.years).map(async ([year, table]) => ({
               year: Number(year),

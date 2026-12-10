@@ -76,7 +76,10 @@ export async function storeHistory(
     )
   const have = new Map((await listStatsFiles(career.id)).map((f) => [f.season, f.size]))
   const lines: HistoryLine[] = []
-  for (const y of [...history.years].sort((a, b) => b.year - a.year)) {
+  // Years the reader skipped (the app holds them in the current format) count as kept
+  const skipped = (history.skipped ?? []).map((year) => ({ year, blob: null, players: 0 }))
+  const all: { year: number; blob: Blob | null; players: number }[] = [...history.years, ...skipped]
+  for (const y of all.sort((a, b) => b.year - a.year)) {
     const start = y.year + offset
     const about = history.about[String(y.year)] ?? { players: y.players, mine: 0 }
     const base = {
@@ -90,6 +93,10 @@ export async function storeHistory(
       continue
     }
     const size = have.get(start)
+    if (!y.blob) {
+      lines.push({ ...base, season: size === undefined ? null : start, done: 'kept' })
+      continue
+    }
     // A stored copy in an older format (before STATS_FORMAT: no league lines or clubs) is
     // replaced by the history's
     if (
@@ -114,11 +121,37 @@ export async function storeHistory(
   return { lines, note: null, mapping: offset === 0 ? 'start' : 'end', removed: stale }
 }
 
-async function storedIsCurrent(careerId: string, season: number): Promise<boolean> {
+/**
+ * History years the reader need not read again (the import is faster): each one's season is
+ * stored in the current format whether the years are start or end years (both the year's
+ * season and the one before it). Only with the years read automatically: a set mapping
+ * always stores. Recent seasons only: the reader reads the last few years.
+ */
+export async function historySkipYears(careerId: string, mode: HistoryYear): Promise<number[]> {
+  if (mode !== 'auto') return []
+  try {
+    const seasons = (await listStatsFiles(careerId))
+      .map((f) => f.season)
+      .sort((a, b) => b - a)
+      .slice(0, 5)
+    const current = new Set<number>()
+    for (const s of seasons) if (await storedIsCurrent(careerId, s, false)) current.add(s)
+    return [...current].filter((y) => current.has(y - 1)).sort((a, b) => a - b)
+  } catch {
+    return []
+  }
+}
+
+async function storedIsCurrent(
+  careerId: string,
+  season: number,
+  /** What an unreadable copy counts as. */
+  unreadable = true,
+): Promise<boolean> {
   try {
     return isCurrentStats(await loadSeasonStats(careerId, season))
   } catch {
-    return true
+    return unreadable
   }
 }
 
