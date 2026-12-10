@@ -12,7 +12,7 @@ import type { WorldView } from './view'
 export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: WorldView }) {
   const { layout, cells } = s
   const { metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
-  const { shown, leagueText, config } = v
+  const { shown, leagueCell, config } = v
   return (
     <ul
       className={clsx(
@@ -20,7 +20,7 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
         layout === 'table' && 'hidden',
       )}
     >
-      {shown.map(({ row, score, stat, prof, like: sim, ovr }) => (
+      {shown.map(({ row, score, stat, level, prof, like: sim, ovr }) => (
         <li key={row[0]}>
           <PlayerCard
             to={`/world/${row[0]}`}
@@ -56,9 +56,8 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                   {row[3]}
                 </span>
                 <span>{row[2]} yrs</span>
-                <span className="min-w-0 truncate">
-                  {[row[5] ?? 'Free agent', leagueText(row)].filter(Boolean).join(' · ')}
-                </span>
+                <span className="min-w-0 truncate">{row[5] ?? 'Free agent'}</span>
+                {row[28] != null && leagueCell(row, level)}
               </>
             }
             figures={[

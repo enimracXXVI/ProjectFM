@@ -1,4 +1,7 @@
 import { worldFilterDefs } from './filters'
+import { clsx } from 'clsx'
+import { Emblem } from '../../components/Emblem'
+import { SMALL_FLAG } from '../competitionParts'
 import { profileFitsRole } from '../../world/profiles'
 import { leagueName, levelOf } from '../../world/leagues'
 import { seasonText } from '../../data/seasons'
@@ -146,36 +149,59 @@ export function worldView(
     row[28] != null
       ? leagueName(row[28], data.file.leagues?.[String(row[28])], config.competitions)
       : null
-  const leagueCell = (row: WorldRow, level: ReturnType<typeof levelOf>) => (
-    <span
-      className="inline-flex max-w-56 items-center gap-1.5"
-      title={(() => {
-        const l = row[28] != null ? data.file.leagues?.[String(row[28])] : undefined
-        const how = `${config.leagueLevel.strength}% squad strength (best ${config.leagueLevel.best}), ${100 - config.leagueLevel.strength}% reputation`
-        if (level?.from === 'club')
-          return `The save gives this club no league: its own level ${level.level} (${how})`
-        return `League level ${level?.level ?? '–'} (${how}) · squad strength ${l?.strength ?? '–'} · reputation ${l?.rep != null ? Math.round(l.rep / 100) : '–'}`
-      })()}
-    >
-      <span className="truncate">{leagueText(row) ?? '–'}</span>
-      {row[30] === 1 && (
-        <span className="shrink-0 rounded bg-pink-500/15 px-1 text-[10px] font-semibold text-pink-300">
-          Women
-        </span>
-      )}
-      {(row[31] ?? 0) > 0 && (
-        <span className="shrink-0 rounded bg-sky-500/15 px-1 text-[10px] font-semibold text-sky-300">
-          Youth/res.
-        </span>
-      )}
-      {level && (
-        <span className="shrink-0 tabular-nums">
-          {level.from === 'club' ? '≈' : ''}
-          {level.level}
-        </span>
-      )}
-    </span>
-  )
+  // The league without its country (the flag shows it) and the country's FM nation id
+  const leagueOf = (row: WorldRow) => {
+    if (row[28] == null) return null
+    const info = data.file.leagues?.[String(row[28])]
+    return {
+      name: config.competitions[String(row[28])]?.name || info?.name || `#${row[28]}`,
+      nation: info?.nation ?? null,
+    }
+  }
+  const leagueCell = (row: WorldRow, level: ReturnType<typeof levelOf>) => {
+    const league = leagueOf(row)
+    return (
+      <span
+        className="inline-flex max-w-56 items-center gap-1.5"
+        title={(() => {
+          const l = row[28] != null ? data.file.leagues?.[String(row[28])] : undefined
+          const how = `${config.leagueLevel.strength}% squad strength (best ${config.leagueLevel.best}), ${100 - config.leagueLevel.strength}% reputation`
+          if (level?.from === 'club')
+            return `The save gives this club no league: its own level ${level.level} (${how})`
+          return `League level ${level?.level ?? '–'} (${how}) · squad strength ${l?.strength ?? '–'} · reputation ${l?.rep != null ? Math.round(l.rep / 100) : '–'}`
+        })()}
+      >
+        {league && (
+          <>
+            <Emblem kind="flag" id={league.nation} className={SMALL_FLAG} fallback />
+            <Emblem kind="comp" id={row[28]} className="size-4 shrink-0 object-contain" fallback />
+          </>
+        )}
+        <span className="truncate">{league?.name ?? '–'}</span>
+        {row[30] === 1 && (
+          <span className="shrink-0 rounded bg-pink-500/15 px-1 text-[10px] font-semibold text-pink-300">
+            Women
+          </span>
+        )}
+        {(row[31] ?? 0) > 0 && (
+          <span className="shrink-0 rounded bg-sky-500/15 px-1 text-[10px] font-semibold text-sky-300">
+            Youth/res.
+          </span>
+        )}
+        {level && (
+          <span
+            className={clsx(
+              'shrink-0 rounded px-1.5 text-[11px] leading-5 font-semibold tabular-nums',
+              levelBadge(level.level),
+            )}
+          >
+            {level.from === 'club' ? '≈' : ''}
+            {level.level}
+          </span>
+        )}
+      </span>
+    )
+  }
   return {
     keys,
     toggleSort,
@@ -193,3 +219,12 @@ export function worldView(
 }
 
 export type WorldView = ReturnType<typeof worldView>
+
+/** A league level (0–100) as a coloured badge, in the same bands as the attribute colours. */
+export function levelBadge(level: number): string {
+  if (level >= 75) return 'bg-emerald-400/15 text-emerald-300'
+  if (level >= 60) return 'bg-lime-300/15 text-lime-200'
+  if (level >= 45) return 'bg-slate-300/15 text-slate-200'
+  if (level >= 25) return 'bg-amber-400/15 text-amber-300'
+  return 'bg-red-400/15 text-red-300'
+}
