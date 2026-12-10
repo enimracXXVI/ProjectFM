@@ -18,6 +18,12 @@ interface PizzaBench {
 const AVG_COLOR = 'rgba(255,255,255,0.75)'
 const ELITE_COLOR = '#fbbf24'
 
+/** The tiers a slice is coloured by: below average, average to elite, elite and above. */
+const TIER_COLORS = ['#94a3b8', '#34d399', '#fbbf24'] as const
+/** Where a slice without benchmark lines puts average and elite (percentiles). */
+const AVG_PCT = 50
+const ELITE_PCT = 90
+
 /** "+52%" in green, "−12%" in red. */
 export function VersusText({ pct, against }: { pct: number; against: Target }) {
   return (
@@ -67,8 +73,8 @@ function arc(r: number, a1: number, a2: number) {
 
 /**
  * Pizza chart: one slice per figure, its length the percentile (0–100) against the pool.
- * One player: slices in the colour of their stat box. Several: the first player filled, the
- * others as lines across each slice in their colour. Tapping a slice shows every value.
+ * One player: filled by tier (below average, average to elite, elite). Several: the tiers
+ * shaded behind, every player an arc across each slice in his colour. Tapping a slice shows every value.
  */
 export function PizzaChart({
   title,
@@ -108,8 +114,10 @@ export function PizzaChart({
   const info = (
     <>
       {note && <span className="mb-1 block">{note}</span>}
-      Slice length is the percentile (0–100); the number in the middle is the average of them. Hover
-      or tap a slice for the values.
+      Slice length is the percentile (0–100); the number in the middle is the average of them.
+      Colours: grey below average, green from average to elite, gold elite (the benchmark lines
+      where a slice has them, else the 50th and 90th percentile). Several players: each is an arc in
+      his colour. Hover or tap a slice for the values.
       {bench && (
         <span className="mt-1 block">
           Lines across a slice: average (white, dashed) and elite (gold) from {bench.source}
@@ -149,6 +157,14 @@ export function PizzaChart({
                 const [a1, a2, mid] = angles[i]
                 const colour = colors[s.group] ?? '#94a3b8'
                 const first = series[0]?.parts[i]?.pct ?? null
+                // Average and elite on this slice: the benchmark lines, else the 50th and 90th
+                const avg = bench?.marks[i]?.avg ?? AVG_PCT
+                const elite = Math.max(bench?.marks[i]?.elite ?? ELITE_PCT, avg)
+                const tiers = [
+                  [0, avg],
+                  [avg, elite],
+                  [elite, 100],
+                ] as const
                 const [lx, ly] = polar(R + 18, mid)
                 const cos = Math.cos(mid)
                 const anchor = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end'
@@ -169,13 +185,19 @@ export function PizzaChart({
                   >
                     {/* Whole slice: hit area and faint background */}
                     <path d={sector(R0, R, a1, a2)} fill={colour} fillOpacity={0.08} />
-                    {first !== null && (
-                      <path
-                        d={sector(R0, radius(first), a1, a2)}
-                        fill={many ? series[0].color : colour}
-                        fillOpacity={active === null || active === i ? 0.85 : 0.45}
-                      />
-                    )}
+                    {/* One player: the slice filled grey to average, green to elite, gold beyond.
+                        Several: those tiers shaded faintly behind every player's arc */}
+                    {tiers.map(([from, to], k) => {
+                      const top = many ? to : Math.min(to, first ?? -1)
+                      return top > from ? (
+                        <path
+                          key={k}
+                          d={sector(radius(from), radius(top), a1, a2)}
+                          fill={TIER_COLORS[k]}
+                          fillOpacity={many ? 0.1 : active === null || active === i ? 0.85 : 0.45}
+                        />
+                      ) : null
+                    })}
                     {/* Stat box band on the rim */}
                     <path d={sector(R + 3, R + 8, a1, a2)} fill={colour} />
                     {bench?.marks[i] && (
@@ -195,7 +217,7 @@ export function PizzaChart({
                         />
                       </>
                     )}
-                    {series.slice(1).map((o) => {
+                    {(many ? series : []).map((o) => {
                       const pct = o.parts[i]?.pct
                       return pct == null ? null : (
                         <path
@@ -320,19 +342,25 @@ export function PizzaChart({
           <div className="mt-1 text-sm">
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
               {many &&
-                series.map((s, k) => (
+                series.map((s) => (
                   <span key={s.name} className="inline-flex items-center gap-1">
                     <span
-                      className={clsx(
-                        'inline-block',
-                        k ? 'h-1 w-3 rounded' : 'size-2.5 rounded-sm',
-                      )}
+                      className="inline-block h-1 w-3 rounded"
                       style={{ backgroundColor: s.color }}
                     />
                     {s.name}
                     {s.score != null && ` (${s.score})`}
                   </span>
                 ))}
+              {TIER_COLORS.map((c, k) => (
+                <span key={c} className="inline-flex items-center gap-1">
+                  <span
+                    className="size-2.5 rounded-sm"
+                    style={{ backgroundColor: c, opacity: many ? 0.5 : 0.85 }}
+                  />
+                  {['Below average', 'Average to elite', 'Elite'][k]}
+                </span>
+              ))}
               {bench && bench.marks.some(Boolean) && (
                 <>
                   <span className="inline-flex items-center gap-1">
