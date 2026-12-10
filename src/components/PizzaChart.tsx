@@ -194,7 +194,7 @@ export function PizzaChart({
                           key={k}
                           d={sector(radius(from), radius(top), a1, a2)}
                           fill={TIER_COLORS[k]}
-                          fillOpacity={many ? 0.1 : active === null || active === i ? 0.85 : 0.45}
+                          fillOpacity={many ? 0.2 : active === null || active === i ? 0.85 : 0.45}
                         />
                       ) : null
                     })}

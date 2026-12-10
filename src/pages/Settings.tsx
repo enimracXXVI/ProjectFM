@@ -39,6 +39,9 @@ const GROUP_ICON: Record<string, [LucideIcon, string]> = {
   'FM game data': [Database, 'bg-slate-400/15 text-slate-300'],
 }
 
+/** Cards in balanced columns (reading order down each column): 1 on phones, 2, then 3. */
+const COLUMNS = 'gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid'
+
 export function SettingsPage() {
   const checks = useChecks()
   const { session } = useAuth()
@@ -46,6 +49,7 @@ export function SettingsPage() {
   const [confirm, setConfirm] = useState('')
   const [query, setQuery] = useState('')
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const q = query.trim().toLowerCase()
   const [state, setState] = useState<{ busy?: boolean; done?: boolean; error?: unknown }>({})
 
@@ -65,37 +69,54 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchInput
-          placeholder="Find a setting"
-          aria-label="Find a setting"
-          value={query}
-          onSearch={setQuery}
-          className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base sm:max-w-xs md:text-sm"
-        />
-        <Link to="/settings/guide" className="text-sm font-semibold text-accent">
-          What is each setting for?
-        </Link>
-      </div>
-      {/* Cards flow into columns side by side on wide screens, in reading order */}
-      <div className="gap-4 lg:columns-2 2xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
-        <HiddenValuesCard />
-
-        {SETTINGS_GROUPS.filter((g) => !g.advanced).map((g) => (
-          <GroupCard key={g.title} group={g} q={q} checksTotal={checks.total} />
-        ))}
-        <Card>
-          <p className="text-sm text-muted">Signed in as</p>
-          <p className="font-medium break-all">{session?.user.email}</p>
-          <Button variant="ghost" className="mt-3" onClick={() => signOut()}>
-            Sign out
-          </Button>
-        </Card>
-
-        <Card>
-          <h2 className="font-semibold">Password</h2>
-          <form onSubmit={submit} className="grid gap-3">
+      <PageHeader
+        title="Settings"
+        after={
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 sm:w-auto sm:flex-nowrap">
+            <SearchInput
+              placeholder="Find a setting"
+              aria-label="Find a setting"
+              value={query}
+              onSearch={setQuery}
+              className="min-h-11 w-full rounded-lg border border-border bg-surface px-3 text-base sm:w-64 md:text-sm"
+            />
+            <Link
+              to="/settings/guide"
+              className="shrink-0 text-sm font-semibold whitespace-nowrap text-accent"
+            >
+              What is each setting for?
+            </Link>
+          </div>
+        }
+        actions={
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="min-w-0 text-sm">
+              <span className="text-muted">Signed in as </span>
+              <span className="font-medium break-all">{session?.user.email}</span>
+            </span>
+            <Button variant="ghost" onClick={() => setPasswordOpen(true)}>
+              Change password
+            </Button>
+            <Button variant="ghost" onClick={() => signOut()}>
+              Sign out
+            </Button>
+          </div>
+        }
+      />
+      {passwordOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Change password"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+          onClick={() => setPasswordOpen(false)}
+        >
+          <form
+            onSubmit={submit}
+            onClick={(e) => e.stopPropagation()}
+            className="grid w-full max-w-sm gap-3 card p-4 shadow-2xl"
+          >
+            <h2 className="font-semibold">Change password</h2>
             <Field
               label="New password"
               type="password"
@@ -114,13 +135,26 @@ export function SettingsPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
-            <Button type="submit" disabled={state.busy}>
-              {state.busy ? 'Saving…' : 'Save password'}
-            </Button>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={state.busy}>
+                {state.busy ? 'Saving…' : 'Save password'}
+              </Button>
+              <Button variant="ghost" onClick={() => setPasswordOpen(false)}>
+                Close
+              </Button>
+            </div>
             {state.done && <p className="text-sm text-accent">Password saved.</p>}
             <ErrorText error={state.error} />
           </form>
-        </Card>
+        </div>
+      )}
+      {/* Cards flow into columns side by side on wide screens, in reading order */}
+      <div className={COLUMNS}>
+        <HiddenValuesCard />
+
+        {SETTINGS_GROUPS.filter((g) => !g.advanced).map((g) => (
+          <GroupCard key={g.title} group={g} q={q} checksTotal={checks.total} />
+        ))}
       </div>
 
       {/* Rarely changed pages: closed until opened, open while searching */}
@@ -139,7 +173,7 @@ export function SettingsPage() {
             · traits, tactic assistant, training, FM codes and names
           </span>
         </summary>
-        <div className="gap-4 lg:columns-2 2xl:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid">
+        <div className={COLUMNS}>
           {SETTINGS_GROUPS.filter((g) => g.advanced).map((g) => (
             <GroupCard key={g.title} group={g} q={q} checksTotal={checks.total} />
           ))}

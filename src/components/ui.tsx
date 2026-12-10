@@ -14,23 +14,29 @@ export function PageHeader({
   info,
   count,
   actions,
+  after,
 }: {
   title: string
   info?: ReactNode
   count?: ReactNode
   actions?: ReactNode
+  /** Next to the title on the same row (wraps under it on phones). */
+  after?: ReactNode
 }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <SectionIcon />
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-        {count !== undefined && count !== null && (
-          <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted tabular-nums">
-            {count}
-          </span>
-        )}
-        {info && <InfoTip text={info} label={`About ${title}`} />}
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <SectionIcon />
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+          {count !== undefined && count !== null && (
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-muted tabular-nums">
+              {count}
+            </span>
+          )}
+          {info && <InfoTip text={info} label={`About ${title}`} />}
+        </div>
+        {after}
       </div>
       {actions}
     </div>
