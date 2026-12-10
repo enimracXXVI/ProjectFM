@@ -110,4 +110,19 @@ describe('dump import', () => {
     expect(s.players.some((x) => x.player.name === 'Jari Litmanen')).toBe(false)
     expect(s.clubOf).toEqual({ 352: 'JK Tallinna Kalev', 43084560: 'A.C.F. Fiorentina' })
   })
+
+  it('lists a player with an agreed move to the club as joining, in the first team', () => {
+    const other = dump.players.find((p) => p.name === 'Jari Litmanen')!
+    const s = summarizeDump(
+      {
+        ...dump,
+        players: [...dump.players.filter((p) => p !== other), { ...other, joining: '2028-07-01' }],
+      },
+      [],
+    )
+    const j = s.players.find((x) => x.player.name === 'Jari Litmanen')!
+    expect(j.team).toBe('first')
+    expect(j.player.extra.Joining).toBe('2028-07-01')
+    expect(s.players.find((x) => x.player.name === 'Dodo')!.player.extra.Joining).toBeUndefined()
+  })
 })

@@ -1,6 +1,6 @@
 import { InfoTip } from '../../components/ChartFrame'
 import { useState } from 'react'
-import { DEFAULT_LOAN_COLORS, type LoanColors } from '../../data/config'
+import { DEFAULT_JOINING_COLORS, DEFAULT_LOAN_COLORS, type LoanColors } from '../../data/config'
 import { useConfig } from '../../lib/config'
 import { useSaveConfig } from '../../lib/useSaveConfig'
 import { loanNameStyle, loanRowStyle } from '../../lib/loanStyle'
@@ -11,10 +11,30 @@ const MODES: [LoanColors['mode'], string][] = [
   ['off', 'Off'],
 ]
 
-/** How Squad marks players on loan at the club, with a preview. */
-export function LoanColorsEditor() {
-  const { loanColors } = useConfig()
-  const { save, reset } = useSaveConfig('loanColors')
+const KINDS = {
+  loanColors: {
+    title: 'Players on loan',
+    tip: 'How Squad marks players you have on loan from another club.',
+    sample: 'Franco Mastantuono',
+    defaults: DEFAULT_LOAN_COLORS,
+  },
+  joiningColors: {
+    title: 'Players joining',
+    tip: 'How Squad marks players with an agreed move to your club (from the save), until they join.',
+    sample: 'Rasmus Højlund',
+    defaults: DEFAULT_JOINING_COLORS,
+  },
+} as const
+
+/** How Squad marks players on loan at the club (or joining it), with a preview. */
+export function LoanColorsEditor({
+  kind = 'loanColors',
+}: {
+  kind?: 'loanColors' | 'joiningColors'
+}) {
+  const k = KINDS[kind]
+  const loanColors = useConfig()[kind]
+  const { save, reset } = useSaveConfig(kind)
   const [form, setForm] = useState(loanColors)
   const [prev, setPrev] = useState(JSON.stringify(loanColors))
   if (prev !== JSON.stringify(loanColors)) {
@@ -25,8 +45,8 @@ export function LoanColorsEditor() {
   return (
     <section className="mb-6 grid gap-3 card p-4">
       <h2 className="flex items-center gap-1 font-semibold">
-        Players on loan
-        <InfoTip text={<>How Squad marks players you have on loan from another club.</>} />
+        {k.title}
+        <InfoTip text={<>{k.tip}</>} />
       </h2>
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex rounded-lg border border-border p-1" role="radiogroup">
@@ -50,7 +70,7 @@ export function LoanColorsEditor() {
         <label className="flex items-center gap-2 text-sm">
           <input
             type="color"
-            aria-label="Loan colour"
+            aria-label={`${k.title} colour`}
             value={form.color}
             onChange={(e) => setForm({ ...form, color: e.target.value })}
             className="size-10 cursor-pointer rounded border border-border bg-transparent"
@@ -60,7 +80,7 @@ export function LoanColorsEditor() {
       </div>
       <ul className="grid max-w-sm gap-0.5 text-sm">
         <li className="rounded px-2 py-1" style={loanRowStyle(form)}>
-          <span style={loanNameStyle(form)}>Franco Mastantuono</span>
+          <span style={loanNameStyle(form)}>{k.sample}</span>
         </li>
         <li className="rounded px-2 py-1">Moise Kean</li>
       </ul>
@@ -76,7 +96,7 @@ export function LoanColorsEditor() {
         <button
           type="button"
           onClick={() => {
-            setForm(DEFAULT_LOAN_COLORS)
+            setForm(k.defaults)
             reset.mutate()
           }}
           className="min-h-10 rounded-lg border border-border px-4 text-sm"

@@ -35,6 +35,7 @@ export function ColoursSettings() {
       />
       <RoleColorsEditor />
       <LoanColorsEditor />
+      <LoanColorsEditor kind="joiningColors" />
       <div className="grid gap-4">
         {PALETTE.map((group) => (
           <SettingsSection

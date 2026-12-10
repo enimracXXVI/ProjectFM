@@ -4,8 +4,7 @@ import { Flag } from '../../components/Pictures'
 import { PositionPills } from '../../components/PositionPills'
 import { StatusChip } from '../../components/StatusChip'
 import { TeamBadge } from '../../components/TeamBadge'
-import { isLoanedIn } from '../../data/config'
-import { loanNameStyle, loanRowStyle } from '../../lib/loanStyle'
+import { playerMark } from '../../lib/loanStyle'
 import { PlanChips } from '../../components/Plans'
 
 import type { SquadState } from './useSquad'
@@ -27,9 +26,9 @@ export function SquadCards({ s }: { s: SquadState }) {
             number={p.squad_number}
             name={p.name}
             dim={!p.in_squad}
-            style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
-            nameStyle={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
-            nameTitle={isLoanedIn(p) ? `On loan from ${p.extra['Loan from']}` : undefined}
+            style={playerMark(p, config).row}
+            nameStyle={playerMark(p, config).name}
+            nameTitle={playerMark(p, config).title}
             badges={
               <>
                 <TeamBadge player={p} />

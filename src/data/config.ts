@@ -109,6 +109,11 @@ export interface LoanColors {
 }
 export const DEFAULT_LOAN_COLORS: LoanColors = { mode: 'name', color: '#7dd3fc' }
 
+export const DEFAULT_JOINING_COLORS: LoanColors = { mode: 'row', color: '#c4b5fd' }
+
+/** Players at another club with an agreed move to the club (from the save, reader 52). */
+export const isJoining = (p: { extra: Record<string, string> }) => !!p.extra.Joining
+
 /** Players at the club on loan from another (not the club's own players out on loan). */
 export const isLoanedIn = (p: { extra: Record<string, string> }) =>
   !!p.extra['Loan from'] && p.extra.team !== 'loan'
@@ -197,6 +202,8 @@ export interface AppConfig {
   roleColors: { key: string; preferred: string }
   /** How Squad marks players on loan at the club: their name, the whole row, or nothing. */
   loanColors: LoanColors
+  /** How Squad marks players joining the club. */
+  joiningColors: LoanColors
   /** How the save numbers the roles players train (Squad > Training). */
   trainingRoleCodes: TrainingRoleCodes
   /** Picking a player for a tactic slot: FM position rating (1–20) that counts as able to play there. */
@@ -315,6 +322,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   positionMin: 15,
   roleColors: DEFAULT_ROLE_COLORS,
   loanColors: DEFAULT_LOAN_COLORS,
+  joiningColors: DEFAULT_JOINING_COLORS,
   trainingRoleCodes: DEFAULT_TRAINING_ROLE_CODES,
   roleWarnings: DEFAULT_ROLE_WARNINGS,
   trainingSessions: DEFAULT_TRAINING_SESSIONS,
@@ -449,6 +457,7 @@ export function mergeConfig(stored: Stored): AppConfig {
     positionMin: stored.positionMin ?? DEFAULT_CONFIG.positionMin,
     roleColors: { ...DEFAULT_CONFIG.roleColors, ...stored.roleColors },
     loanColors: { ...DEFAULT_CONFIG.loanColors, ...stored.loanColors },
+    joiningColors: { ...DEFAULT_CONFIG.joiningColors, ...stored.joiningColors },
     trainingRoleCodes: isTrainingRoleCodes(stored.trainingRoleCodes)
       ? stored.trainingRoleCodes
       : DEFAULT_TRAINING_ROLE_CODES,

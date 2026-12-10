@@ -168,7 +168,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 51
+READER_VERSION = 52
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -819,7 +819,7 @@ def _leagues_from_history(save, groups, nation):
     return out
 
 
-def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=None):
+def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=None, joining=None):
     """Every player in the same shape as a ProjectFM Reader dump.json (players only).
 
     Nations are FM database ids (`natDb`); the app turns them into names.
@@ -907,6 +907,9 @@ def _dump(save, club_uid, club_name, extras, loaned_out=frozenset(), reserve_of=
         # The managed club's players out on loan at other clubs
         if p.uid in loaned_out:
             row["loanedOut"] = True
+        # Joining the managed club: the agreed move's start date
+        if joining and p.uid in joining:
+            row["joining"] = joining[p.uid].isoformat()
         number, morale = extras.get(p.uid, (None, None))
         if number is not None:
             row["squadNo"] = number
@@ -1892,6 +1895,20 @@ def _loan_info(c, club_uid, loaned_out=False, today=None):
         return None
 
 
+def _joining(c, club_uid, today):
+    """The start date of an agreed move to the club, or None: the latest contract record with
+    terms that starts after the game date is the club's (the same rule as the agreed contract
+    shown on the player: Drăguşin and Njie to Fiorentina, checked in game)."""
+    try:
+        recs = [e for e in (c.chain or ()) if e.has_terms and e.start and today and e.start > today]
+    except Exception:
+        return None
+    if not recs:
+        return None
+    last = max(recs, key=lambda e: e.start)
+    return last.start if last.club_uid == club_uid else None
+
+
 def _future_moves(c, today):
     """Contracts agreed to start later (a loan with an obligation to buy, or a transfer already
     agreed): club, start, end and wage. Read from chain records with terms that start after
@@ -1956,11 +1973,20 @@ def extract(path, check=None, report=False, out_path=None, skip_years=None):
             return owner is not None and owner.club_uid == club_uid and spell is not None
 
         loaned_out = {c.player_uid for c in contracts if ours_on_loan(c)}
-        if loaned_out - mine:
+        # Players at other clubs with an agreed move to the club (shown in the squad as joining)
+        joining = {}
+        for c in contracts:
+            if c.player_uid in mine or c.player_uid in loaned_out:
+                continue
+            d = _joining(c, club_uid, today)
+            if d is not None:
+                joining[c.player_uid] = d
+        if (loaned_out | set(joining)) - mine:
             try:
-                players += [p for p in save.players() if p.uid in loaned_out and p.uid not in mine]
+                players += [p for p in save.players()
+                            if (p.uid in loaned_out or p.uid in joining) and p.uid not in mine]
             except Exception:
-                loaned_out = set()
+                loaned_out, joining = set(), {}
         uid_to_unique = {p.uid: _pid(p) for p in players}
         out = {
             "reader": READER_VERSION,
@@ -2116,7 +2142,7 @@ def extract(path, check=None, report=False, out_path=None, skip_years=None):
         except Exception:
             reserve_of = {}
         out["dump"] = _dump(save, club_uid, clubs[0].club_name, extras, frozenset(loaned_out),
-                            reserve_of)
+                            reserve_of, joining)
         # League ids that changed since readers before 43 (for the user's league names)
         out["leagueIdMoves"] = {str(k): v for k, v in _LEAGUE_MOVES.items() if k != v}
         mark("world players and leagues")

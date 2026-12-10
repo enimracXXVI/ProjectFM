@@ -295,6 +295,8 @@ export async function importFmSave(opts: {
     ...[
       ...DUMP_PRESENT.extra,
       'team',
+      // Cleared once the player has joined (or the move fell through)
+      'Joining',
       'Traits',
       ...SAVE_CONTRACT_KEYS,
       'Full name',

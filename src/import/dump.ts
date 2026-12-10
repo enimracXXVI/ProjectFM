@@ -57,6 +57,8 @@ export interface DumpPerson {
   women?: boolean
   /** Owned by the managed club and out on loan elsewhere (reader 27). */
   loanedOut?: boolean
+  /** Joining the club: the agreed move's start date (yyyy-mm-dd, reader 52). */
+  joining?: string
   lastName?: string | null
   commonName?: string | null
   job?: string
@@ -407,12 +409,18 @@ export interface DumpSummary {
   clubOf: Record<number, string | null>
 }
 
+const withJoining = <T extends { extra: Record<string, string> }>(p: T, date?: string): T =>
+  date ? { ...p, extra: { ...p.extra, Joining: date } } : p
+
 /** Picks out what ProjectFM imports from a parsed dump. */
 export function summarizeDump(dump: Dump, knownUids: number[]): DumpSummary {
   const club = dump.meta.myClub
   if (!club) throw new Error('This dump does not say which club you manage.')
   // Players out on loan are the club's too (reader 27)
-  const mine = dump.players.filter((p) => (p.club === club || p.loanedOut) && p.name !== '?')
+  // Players with an agreed move to the club are listed as joining (reader 52)
+  const mine = dump.players.filter(
+    (p) => (p.club === club || p.loanedOut || p.joining) && p.name !== '?',
+  )
   const scouts = dump.staff.filter(
     (s) => s.club === club && (s.jobId === JOB_SCOUT || s.jobId === JOB_CHIEF_SCOUT),
   )
@@ -424,14 +432,16 @@ export function summarizeDump(dump: Dump, knownUids: number[]): DumpSummary {
     totalPlayers: dump.players.length,
     totalStaff: dump.staff.length,
     players: mine.map((p) => ({
-      player: playerFromDump(p),
+      player: withJoining(playerFromDump(p), p.joining),
       level: teamLevel(p),
       squadNo: readerSquadNumber(p),
       // FM team slot from the save: 0 first team, 1 U20, 2 U18, 3 youth candidates (seen after
       // the user's 2027 youth intake)
       team: p.loanedOut
         ? ('loan' as const)
-        : ((['first', 'u21', 'u18', 'yc'] as const)[p.teamType ?? 0] ?? 'first'),
+        : p.joining
+          ? ('first' as const)
+          : ((['first', 'u21', 'u18', 'yc'] as const)[p.teamType ?? 0] ?? 'first'),
     })),
     scouts: scouts.map(staffFromDump),
     clubOf,

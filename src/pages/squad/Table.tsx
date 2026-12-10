@@ -6,8 +6,8 @@ import { Link } from 'react-router-dom'
 import { StatusChip } from '../../components/StatusChip'
 import { TeamBadge } from '../../components/TeamBadge'
 import { FIELD_INFO } from '../../data/attributeInfo'
-import { attributeLabel, isLoanedIn } from '../../data/config'
-import { loanNameStyle, loanRowStyle } from '../../lib/loanStyle'
+import { attributeLabel } from '../../data/config'
+import { playerMark } from '../../lib/loanStyle'
 import { attrColor, formatAttr } from '../../lib/attributes'
 import { PlanChips } from '../../components/Plans'
 import { planOf } from '../../lib/plans'
@@ -187,11 +187,11 @@ export function SquadTable({ s }: { s: SquadState }) {
                 // Fade former players' cells (not the row: the frozen cell must stay opaque)
                 !p.in_squad && '[&>td]:text-muted [&>td>*]:opacity-50',
               )}
-              style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
+              style={playerMark(p, config).row}
             >
               <td
                 className="sticky left-0 z-[1] bg-surface px-2 py-2.5 whitespace-nowrap shadow-[inset_-1px_0_0_var(--color-border)] group-hover:bg-surface-2 md:px-4"
-                style={isLoanedIn(p) ? loanRowStyle(config.loanColors) : undefined}
+                style={playerMark(p, config).row}
               >
                 <span className="inline-flex items-center gap-1 align-middle">
                   <Link
@@ -205,8 +205,8 @@ export function SquadTable({ s }: { s: SquadState }) {
                     {/* Phones: a short name column, so the figures beside it can be seen */}
                     <span
                       className="max-w-[7.5rem] truncate md:max-w-none"
-                      style={isLoanedIn(p) ? loanNameStyle(config.loanColors) : undefined}
-                      title={isLoanedIn(p) ? `On loan from ${p.extra['Loan from']}` : undefined}
+                      style={playerMark(p, config).name}
+                      title={playerMark(p, config).title}
                     >
                       {p.name}
                     </span>
