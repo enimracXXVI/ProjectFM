@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.19.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.20.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -948,13 +948,14 @@ namespace ProjectFM.ConditionRings
                 var setter = new SIStyleSetter { name = name };
                 setter.pickingMode = PickingMode.Ignore;
                 setter.style.alignSelf = new StyleEnum<Align>(Align.Center);
-                var cfg = new SI.VisualScripting.DataDrivenVisualRunnerConfig<SI.VisualScripting.VisualArgs<BindingBag, SIStyleSetter>, SI.VisualScripting.VisualArgs>();
+                // FM 27.2: the bind function takes the setter interface (ISIStyleSetter), set through BindFunction
+                var cfg = new SI.VisualScripting.DataDrivenVisualRunnerConfig<SI.VisualScripting.VisualArgs<BindingBag, ISIStyleSetter>, SI.VisualScripting.VisualArgs>();
                 var guid = new SI.Core.AssetGUID(StyleFunction);
                 cfg.m_target = guid;
                 var vin = new SI.VisualScripting.VariableVisualArgs();
                 vin.m_argumentBytes = args;
                 vin.OnAfterDeserialize();
-                var din = new SI.VisualScripting.DataDrivenVisualArgs<SI.VisualScripting.VisualArgs<BindingBag, SIStyleSetter>>();
+                var din = new SI.VisualScripting.DataDrivenVisualArgs<SI.VisualScripting.VisualArgs<BindingBag, ISIStyleSetter>>();
                 din.m_variable = vin;
                 cfg.m_inputs = din;
                 var vout = new SI.VisualScripting.VariableVisualArgs();
@@ -963,7 +964,7 @@ namespace ProjectFM.ConditionRings
                 var dout = new SI.VisualScripting.DataDrivenVisualArgs<SI.VisualScripting.VisualArgs>();
                 dout.m_variable = vout;
                 cfg.m_outputs = dout;
-                setter.m_bindFunction = cfg;
+                setter.BindFunction = cfg;
                 return setter;
             }
             catch (Exception ex)
