@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.20.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.21.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -478,7 +478,7 @@ namespace ProjectFM.ConditionRings
 
         private static void Rebind(VisualElement e)
         {
-            if (rebind && e != null) try { e.TryCast<SIText>()?.BindToData(); e.TryCast<SIStyleSetter>()?.BindToData(); } catch { }
+            if (rebind && e != null) try { e.TryCast<SIText>()?.BindToData(); } catch { }
         }
 
         // Re-binding is not always enough: in the match bar (and rows) FM can hand a cell to the
@@ -943,6 +943,11 @@ namespace ProjectFM.ConditionRings
 
         private static SIStyleSetter StyleSetter(string name, byte[] args)
         {
+            // FM 27.2: a style setter made outside FM's own screens has no core set up, and binding
+            // it crashes the game (native access violation, which cannot be caught). Rings use the
+            // colour of FM's icon level instead.
+            if (!setterFailed) { setterFailed = true; Plugin.L.LogInfo("rings: FM's style-table colours off (FM 27.2), using FM's icon level colours"); }
+            if (setterFailed) return null;
             try
             {
                 var setter = new SIStyleSetter { name = name };
