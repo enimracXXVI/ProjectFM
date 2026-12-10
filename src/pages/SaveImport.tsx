@@ -1,9 +1,10 @@
-import { caOfRows, saveCaSeason } from '../world/caHistory'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { caOfRows, latestGameDate, saveCaSeason } from '../world/caHistory'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ErrorText } from '../components/form'
 import { Card } from '../components/ui'
+import type { CompetitionsFile } from '../competitions/types'
 import { uploadCompetitions } from '../competitions/storage'
 import { splitBySeason } from '../competitions/split'
 import {
@@ -85,6 +86,13 @@ export function SaveImport({
   } = useConfig()
   const qc = useQueryClient()
   const [into, setInto] = useState<Career | null>(null)
+  // In-game date of the last import, to tell an older save
+  const latest = useQuery({
+    queryKey: ['latestGameDate', career.id],
+    queryFn: () => latestGameDate(career.id),
+    retry: 1,
+  })
+  const olderSave = !!(data.gameDate && latest.data && data.gameDate < latest.data)
 
   const mutation = useMutation({
     mutationFn: async (target: Career) => {
@@ -96,6 +104,18 @@ export function SaveImport({
         const now = performance.now()
         saving[name] = Math.round((now - last) / 100) / 10
         last = now
+      }
+      // A save older than the last import: only the matches of the seasons before its own,
+      // which FM drops from later saves; the squad and everything else stay as they are
+      if (olderSave && target.id === career.id) {
+        const own = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
+        const parts = data.competitions
+          ? splitBySeason({ version: 1, ...data.competitions }).filter(
+              (p) => p.season != null && own != null && p.season < own,
+            )
+          : []
+        for (const part of parts) await uploadCompetitions(target.id, part)
+        return { olderOnly: true as const, seasons: parts.map(seasonMatches) }
       }
       // A career with nothing in it yet takes the save's club name
       if (!sameClub(target.club, data.club))
@@ -202,7 +222,15 @@ export function SaveImport({
       }
       mark('competitions and tactics')
       const savingSeconds = Math.round((performance.now() - began) / 100) / 10
-      return { ...result, competitions, tactics, past, saving, savingSeconds }
+      return {
+        olderOnly: false as const,
+        ...result,
+        competitions,
+        tactics,
+        past,
+        saving,
+        savingSeconds,
+      }
     },
     onSuccess: () => qc.invalidateQueries(),
   })
@@ -210,13 +238,15 @@ export function SaveImport({
   // Another club than the career's: only a problem when the career already holds data
   const players = usePlayers(career.id)
   const staff = useStaff(career.id)
-  const check: 'checking' | 'ok' | 'other-club' = sameClub(career.club, data.club)
-    ? 'ok'
-    : players.isPending || staff.isPending
-      ? 'checking'
-      : players.data?.length || staff.data?.length
-        ? 'other-club'
-        : 'ok'
+  const check: 'checking' | 'ok' | 'other-club' = latest.isPending
+    ? 'checking'
+    : sameClub(career.club, data.club)
+      ? 'ok'
+      : players.isPending || staff.isPending
+        ? 'checking'
+        : players.data?.length || staff.data?.length
+          ? 'other-club'
+          : 'ok'
 
   const newCareer = useMutation({
     mutationFn: async () => {
@@ -249,6 +279,36 @@ export function SaveImport({
   if (busy) return null
 
   const r = mutation.data
+  if (r?.olderOnly)
+    return (
+      <Card className="mt-4 border-accent/50">
+        <p className="font-semibold text-accent">Past seasons&apos; matches added</p>
+        <p className="mt-1 text-sm text-muted">
+          This save (in-game {data.gameDate}) is older than your last import ({latest.data}), so
+          only the matches of earlier seasons were added. Squad, staff, World and tactics stay as
+          they are.
+        </p>
+        <ul className="mt-1 grid gap-0.5 text-sm">
+          {r.seasons.length ? (
+            r.seasons.map((s) => (
+              <li key={s.season}>
+                {seasonText(s.season)}: {s.matches} of your matches with a score
+              </li>
+            ))
+          ) : (
+            <li className="text-amber-300">No earlier season in this save</li>
+          )}
+        </ul>
+        <div className="mt-2 flex flex-wrap gap-4 text-sm font-semibold text-accent">
+          <Link to="/competitions" className="underline">
+            Competitions
+          </Link>
+          <button type="button" className="underline" onClick={onDone}>
+            Close
+          </button>
+        </div>
+      </Card>
+    )
   if (r)
     return (
       <Card className="mt-4 border-accent/50">
@@ -498,4 +558,12 @@ const sum = (t: Record<string, number> | undefined) =>
 function duration(seconds: number) {
   const s = Math.round(seconds)
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+}
+
+/** A season file's matches of the club with a score. */
+function seasonMatches(file: CompetitionsFile) {
+  const matches = file.competitions
+    .flatMap((c) => c.fixtures)
+    .filter((f) => (f.home === file.club || f.away === file.club) && f.hg !== null).length
+  return { season: file.season!, matches }
 }

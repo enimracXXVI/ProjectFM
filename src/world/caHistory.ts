@@ -143,3 +143,9 @@ export function latestSeason(history: CaHistory | undefined): number | null {
   const keys = Object.keys(history?.seasons ?? {}).map(Number)
   return keys.length ? Math.max(...keys) : null
 }
+
+/** In-game date of the career's most recent save import (null when none recorded). */
+export async function latestGameDate(careerId: string): Promise<string | null> {
+  const dates = Object.values((await loadCaHistory(careerId)).at).filter((d): d is string => !!d)
+  return dates.length ? dates.sort().at(-1)! : null
+}
