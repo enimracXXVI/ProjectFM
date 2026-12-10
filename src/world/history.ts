@@ -120,3 +120,19 @@ async function hasLeagueLines(careerId: string, season: number): Promise<boolean
     return true
   }
 }
+
+/**
+ * A finished season's stats from a save older than the last import (its own season's stats):
+ * stored when the app has none for the season, or only a copy without league lines. A copy
+ * with league lines stays.
+ */
+export async function storeOlderSeasonStats(
+  careerId: string,
+  season: number,
+  blob: Blob,
+): Promise<'stored' | 'kept'> {
+  if ((await listStatsFiles(careerId)).some((f) => f.season === season))
+    if (await hasLeagueLines(careerId, season)) return 'kept'
+  await uploadSeasonStats(careerId, season, blob)
+  return 'stored'
+}

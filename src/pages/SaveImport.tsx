@@ -34,7 +34,7 @@ import {
 import { topLeagueIds } from '../world/benchmarks'
 import { mergeSameLeagues, withLevels } from '../world/leagues'
 import type { ReadSaveResult } from '../import/readSave'
-import { storeHistory } from '../world/history'
+import { storeHistory, storeOlderSeasonStats } from '../world/history'
 
 const sameClub = (a: string, b: string) =>
   a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase())
@@ -112,7 +112,17 @@ export function SaveImport({
           ? pastSeasonParts({ version: 1, ...data.competitions }, latest.data, seasonStartMonth)
           : []
         for (const part of parts) await uploadCompetitions(target.id, part)
-        return { olderOnly: true as const, seasons: parts.map(seasonMatches) }
+        // The save's own season, when finished since: its season stats too (they say which
+        // league each player's games were in)
+        const own = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
+        const current = saveSeasonOf(null, latest.data, seasonStartMonth)
+        let seasonStats: { season: number; done: 'stored' | 'kept' } | null = null
+        if (stats && own !== null && current !== null && own < current) {
+          seasonStats = { season: own, done: await storeOlderSeasonStats(target.id, own, stats) }
+          await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
+          await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
+        }
+        return { olderOnly: true as const, seasons: parts.map(seasonMatches), seasonStats }
       }
       // A career with nothing in it yet takes the save's club name
       if (!sameClub(target.club, data.club))
@@ -294,6 +304,12 @@ export function SaveImport({
             ))
           ) : (
             <li className="text-amber-300">No earlier season in this save</li>
+          )}
+          {r.seasonStats && (
+            <li>
+              {seasonText(r.seasonStats.season)} player stats:{' '}
+              {r.seasonStats.done === 'stored' ? 'stored' : 'already stored (kept)'}
+            </li>
           )}
         </ul>
         <div className="mt-2 flex flex-wrap gap-4 text-sm font-semibold text-accent">

@@ -27,7 +27,7 @@ import {
   type Leader,
 } from '../competitions/view'
 import { useSeasonStats, useStatsSeasons, useWorld } from '../world/hooks'
-import { statsIndex } from '../world/stats'
+import { seasonText } from '../data/seasons'
 import { topLeagueStats } from '../world/benchmarks'
 import { useMemo } from 'react'
 import { useCurrentCareer } from '../lib/career'
@@ -439,20 +439,16 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
   const career = useCurrentCareer()
   const { data: world } = useWorld(career.id)
   const { data: seasons } = useStatsSeasons(career.id)
-  const season =
-    file.season != null && seasons?.includes(file.season) ? file.season : (seasons?.[0] ?? null)
+  // Only this season's own stats, and only with league lines (reader 47 on): they say which
+  // league each player's games were in, wherever he plays now
+  const season = file.season != null && seasons?.includes(file.season) ? file.season : null
   const { data: statsFile, isPending } = useSeasonStats(career.id, season)
+  const usable = !!statsFile?.league
   const all = useMemo(() => {
-    if (!world || !statsFile || comp.databaseId == null) return null
-    // The league games he played in this league that season (stats imported with reader 47 or
-    // later say where each was played); older stats: league games of the league's players now
-    const byLeague = !!statsFile.league
-    const stats = byLeague
-      ? topLeagueStats(statsFile, [comp.databaseId])
-      : statsIndex(statsFile, 'league')
+    if (!world || !statsFile?.league || comp.databaseId == null) return null
+    const stats = topLeagueStats(statsFile, [comp.databaseId])
     const out: Leader[] = []
     for (const r of world.file.rows) {
-      if (!byLeague && r[28] !== comp.databaseId) continue
       const st = stats.get(r[0])
       if (!st) continue
       const apps = (st.starts ?? 0) + (st.substitute_appearances ?? 0)
@@ -472,7 +468,19 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
   }, [world, statsFile, comp.databaseId])
   if (comp.databaseId != null && (isPending || !world) && season !== null)
     return <Placeholder>Loading the season stats…</Placeholder>
-  if (!all) return <Players file={file} comp={comp} />
+  if (!all)
+    return (
+      <>
+        {comp.databaseId != null && file.season != null && !usable && (
+          <p className="mb-2 text-xs text-muted">
+            {seasonText(file.season)} player stats with leagues are not stored, so this list only
+            has the matches FM recorded player by player. Importing a save from the end of that
+            season adds them.
+          </p>
+        )}
+        <Players file={file} comp={comp} />
+      </>
+    )
   return <Players file={file} comp={comp} list={all} />
 }
 
