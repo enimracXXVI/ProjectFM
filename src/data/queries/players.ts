@@ -11,11 +11,15 @@ export async function listPlayers(careerId: string): Promise<PlayerRow[]> {
     await supabase.from('players').select('*').eq('career_id', careerId),
   ) as PlayerRow[]
   // Every list starts sorted by last name (or nickname)
-  return rows.sort(byLastName)
+  return rows.map(ownNumberOnly).sort(byLastName)
 }
 
+/** A player joining the club has no squad number here yet (the save gives his current club's). */
+const ownNumberOnly = (p: PlayerRow): PlayerRow =>
+  p.extra?.Joining && p.squad_number != null ? { ...p, squad_number: null } : p
+
 export async function getPlayer(id: string): Promise<PlayerRow> {
-  return check(await supabase.from('players').select('*').eq('id', id).single())
+  return ownNumberOnly(check(await supabase.from('players').select('*').eq('id', id).single()))
 }
 
 export async function listSnapshots(playerId: string): Promise<SnapshotRow[]> {

@@ -2,9 +2,19 @@ import { useMemo, useState } from 'react'
 import { BOOL, TEXT, useUrlState, useUrlText, oneOf } from '../../lib/urlState'
 import { seasonYear, useSquadSeason, useSquadSeasons } from '../../data/seasons'
 import { isGoalkeeper } from '../../data/attributeInfo'
-import { tableSections } from '../../data/config'
+import { isJoining, tableSections } from '../../data/config'
 import type { PlayerRow } from '../../data/db'
 import { TEAMS, teamOf, type Team } from '../../data/teams'
+
+// Team filter: the teams, plus players joining the club (an agreed move; their own group)
+type TeamFilter = 'all' | Team | 'joining'
+const TEAM_FILTERS: (readonly [TeamFilter, string])[] = [
+  ['all', 'All'],
+  ...TEAMS,
+  ['joining', 'Joining'],
+]
+const inTeam = (p: Parameters<typeof teamOf>[0], t: TeamFilter) =>
+  t === 'all' || (t === 'joining' ? isJoining(p) : !isJoining(p) && teamOf(p) === t)
 import { usePlayers } from '../../data/hooks'
 import { attrNumber } from '../../lib/attributes'
 import { useCurrentCareer } from '../../lib/career'
@@ -86,10 +96,10 @@ export function useSquad() {
     oneOf({ outfield: true, goalkeepers: true }),
   )
   const [filter, filterField] = useUrlText('q')
-  const [team, setTeam] = useUrlState<'all' | Team>(
+  const [team, setTeam] = useUrlState<TeamFilter>(
     'team',
     'all',
-    oneOf({ all: true, first: true, u21: true, u18: true, yc: true, loan: true }),
+    oneOf({ all: true, first: true, u21: true, u18: true, yc: true, loan: true, joining: true }),
   )
   // Click a header: sort by it; Shift+click or double tap: sort by it next (1, 2, 3…)
   const [sorts, setSorts] = useUrlState<SortKey[]>(
@@ -153,7 +163,7 @@ export function useSquad() {
     const q = filter.toLowerCase()
     const list = (data ?? []).filter(
       (p) =>
-        (team === 'all' || teamOf(p) === team) &&
+        inTeam(p, team) &&
         (view !== 'traits' || !trait || (traitsOf.get(p.id) ?? []).includes(trait)) &&
         (view !== 'attributes' || isGoalkeeper(p.positions) === (role === 'goalkeepers')) &&
         (!pos.length || pos.some((x) => canPlay(p, x as PositionCode, config.positionMin))) &&
@@ -314,12 +324,12 @@ export function useSquad() {
       id: 'team',
       label: 'Team',
       active: team !== 'all',
-      summary: TEAMS.find(([t]) => t === team)?.[1] ?? team,
+      summary: TEAM_FILTERS.find(([t]) => t === team)?.[1] ?? team,
       clear: () => setTeam('all'),
       editor: (
         <div className="flex flex-wrap gap-1">
-          {[['all', 'All'] as const, ...TEAMS].map(([t, l]) => (
-            <Chip key={t} on={team === t} onClick={() => setTeam(t as 'all' | Team)}>
+          {TEAM_FILTERS.map(([t, l]) => (
+            <Chip key={t} on={team === t} onClick={() => setTeam(t)}>
               {l}
             </Chip>
           ))}

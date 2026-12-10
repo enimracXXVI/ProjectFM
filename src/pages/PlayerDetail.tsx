@@ -21,7 +21,7 @@ import { statGroup } from '../data/columns'
 import { eur } from '../lib/money'
 import { mediaHandling } from '../lib/mediaHandling'
 import { isGoalkeeper } from '../data/attributeInfo'
-import { attributeLabel, isLoanedIn } from '../data/config'
+import { attributeLabel, isJoining, isLoanedIn } from '../data/config'
 import type { PlayerRow } from '../data/db'
 import { usePlayer, usePlayers, useSnapshots } from '../data/hooks'
 import { PlanEditor } from '../components/Plans'
@@ -206,6 +206,21 @@ export function PlayerDetail() {
   )
 }
 
+/**
+ * The stored agreed contract ("Club from d/m/yyyy to d/m/yyyy, €X p/a") split into its
+ * club, dates and wage, so each fits on a line.
+ */
+export function splitAgreed(text: string | undefined): {
+  club?: string
+  dates?: string
+  wage?: string
+} {
+  if (!text) return {}
+  const m = text.match(/^(.*) from (\d+\/\d+\/\d+)(?: to (\d+\/\d+\/\d+))?(?:, (.+))?$/)
+  if (!m) return { club: text }
+  return { club: m[1], dates: m[3] ? `${m[2]} – ${m[3]}` : `from ${m[2]}`, wage: m[4] }
+}
+
 /** Contract keys shown in this order at the top of the Contract box. */
 const CONTRACT_FIRST = ['Playing Time', 'Contract Status', 'Wage', 'Expires']
 
@@ -224,11 +239,29 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
       </span>
     </>
   )
+  // Joining: still his current club's player (the crest is that club's)
+  const joining = isJoining(p)
+  const currentClub = (
+    <>
+      <ClubCrest id={p.extra['Club ID']} />
+      <span className="truncate" title={p.extra['Contract club']}>
+        {p.extra['Contract club']}
+      </span>
+    </>
+  )
+  const agreed = splitAgreed(p.extra['Agreed contract'])
   // On loan here: the owning club holds the contract (as FM and sortitoutsi show it)
   const loanedIn = isLoanedIn(p)
   const loanedOut = p.extra.team === 'loan' && !!p.extra['On loan at']
   const contract: InfoRow[] = [
-    { label: 'Club', value: loanedIn ? p.extra['Loan from'] : ourClub },
+    {
+      label: 'Club',
+      value: loanedIn
+        ? p.extra['Loan from']
+        : joining && p.extra['Contract club']
+          ? currentClub
+          : ourClub,
+    },
     ...(loanedIn ? [{ label: 'On loan at', value: ourClub }] : []),
     ...(loanedOut ? [{ label: 'On loan at', value: p.extra['On loan at'] }] : []),
     { label: 'Squad number', value: p.squad_number },
@@ -247,9 +280,11 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
       : []),
     {
       label: 'Agreed contract',
-      value: p.extra['Agreed contract'],
+      value: agreed.club,
       hint: 'A contract in the save that starts later: a loan with an obligation to buy, or a transfer or renewal already agreed. Not yet checked against FM.',
     },
+    { label: 'Agreed dates', value: agreed.dates },
+    { label: 'Agreed wage', value: agreed.wage },
     { label: 'Value', value },
     ...contractCols
       .filter((c) => !CONTRACT_FIRST.includes(c.key) && c.key !== 'Transfer Value')
