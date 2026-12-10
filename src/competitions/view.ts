@@ -238,14 +238,18 @@ export interface Leader {
 export function leaders(file: CompetitionsFile, compId: number): Leader[] {
   const crests = crestIds(file)
   const by = new Map<string, Leader & { ratingSum: number; rated: number }>()
-  for (const m of file.playerMatches) {
-    if (m.comp !== compId) continue
-    const key = String(m.uniqueId ?? m.name)
+  const add = (
+    key: string,
+    name: string | null,
+    club: number | null,
+    clubName: string | null,
+    m: { goals: number | null; assists: number | null; rating: number | null },
+  ) => {
     const l = by.get(key) ?? {
       key,
-      name: m.name ?? '?',
-      club: m.clubName,
-      clubId: m.club != null ? (crests.get(m.club) ?? null) : null,
+      name: name ?? '?',
+      club: clubName,
+      clubId: club != null ? (crests.get(club) ?? null) : null,
       apps: 0,
       goals: 0,
       assists: 0,
@@ -261,6 +265,31 @@ export function leaders(file: CompetitionsFile, compId: number): Leader[] {
       l.rated++
     }
     by.set(key, l)
+  }
+  // FM's per-match records: every competition, but only some teams
+  const seen = new Set<string>()
+  for (const m of file.playerMatches) {
+    if (m.comp !== compId) continue
+    const key = String(m.uniqueId ?? m.name)
+    seen.add(`${key}|${m.date}`)
+    add(key, m.name, m.club, m.clubName, m)
+  }
+  // Match reports (both squads of your club's games) fill in the games those records miss
+  const fixtures = file.competitions.find((c) => c.id === compId)?.fixtures ?? []
+  for (const s of file.squads ?? []) {
+    const f = fixtures.find((x) => x.date === s.date && x.home === s.home && x.away === s.away)
+    if (!f) continue
+    for (const [players, club, clubName] of [
+      [s.homePlayers, s.home, f.homeShort ?? f.homeName],
+      [s.awayPlayers, s.away, f.awayShort ?? f.awayName],
+    ] as const)
+      for (const p of players ?? []) {
+        if (p.id === null || (!p.start && p.on === null)) continue
+        const key = String(p.id)
+        if (seen.has(`${key}|${s.date}`)) continue
+        seen.add(`${key}|${s.date}`)
+        add(key, p.name, club, clubName, p)
+      }
   }
   return [...by.values()].map(({ ratingSum, rated, ...l }) => ({
     ...l,

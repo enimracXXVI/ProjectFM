@@ -61,12 +61,14 @@ export function playerSeasons(file: CompetitionsFile, config: AppConfig): Player
     file.competitions.filter((c) => compInfo(config, c)?.kind !== 'friendlies').map((c) => c.id),
   )
   const by = new Map<number, PlayerSeason & { rated: number; total: number }>()
-  for (const m of file.playerMatches) {
-    if (m.uniqueId === null || m.club !== file.club || !counted.has(m.comp)) continue
-    if (!m.minutes) continue
-    const p = by.get(m.uniqueId) ?? {
-      uniqueId: m.uniqueId,
-      name: m.name ?? 'Unknown',
+  const add = (
+    uniqueId: number,
+    name: string | null,
+    m: { goals: number | null; assists: number | null; rating: number | null },
+  ) => {
+    const p = by.get(uniqueId) ?? {
+      uniqueId,
+      name: name ?? 'Unknown',
       apps: 0,
       goals: 0,
       assists: 0,
@@ -81,7 +83,31 @@ export function playerSeasons(file: CompetitionsFile, config: AppConfig): Player
       p.rated++
       p.total += m.rating
     }
-    by.set(m.uniqueId, p)
+    by.set(uniqueId, p)
+  }
+  const seen = new Set<string>()
+  for (const m of file.playerMatches) {
+    if (m.uniqueId === null || m.club !== file.club || !counted.has(m.comp)) continue
+    if (!m.minutes) continue
+    seen.add(`${m.uniqueId}|${m.date}`)
+    add(m.uniqueId, m.name, m)
+  }
+  // Match reports fill in games FM's per-match records miss
+  for (const c of file.competitions) {
+    if (!counted.has(c.id)) continue
+    for (const f of c.fixtures) {
+      if (f.home !== file.club && f.away !== file.club) continue
+      const r = file.squads?.find(
+        (s) => s.date === f.date && s.home === f.home && s.away === f.away,
+      )
+      const players = f.home === file.club ? r?.homePlayers : r?.awayPlayers
+      for (const pl of players ?? []) {
+        if (pl.id === null || (!pl.start && pl.on === null)) continue
+        if (seen.has(`${pl.id}|${f.date}`)) continue
+        seen.add(`${pl.id}|${f.date}`)
+        add(pl.id, pl.name, pl)
+      }
+    }
   }
   return [...by.values()].map(({ rated, total, ...p }) => ({
     ...p,

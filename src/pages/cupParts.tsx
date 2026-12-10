@@ -19,7 +19,7 @@ import {
   type TieSide,
 } from '../competitions/view'
 import { NUM, TEXT, useUrlState, oneOf } from '../lib/urlState'
-import { FixtureRow, ResultBadge, Tabs } from './competitionParts'
+import { FixtureRow, ResultBadge, SMALL_FLAG, Tabs } from './competitionParts'
 
 const fmtDate = (d: string | null) =>
   d
@@ -284,10 +284,10 @@ function ClubName({
       )}
     >
       <Emblem kind="club" id={side?.crest} fallback />
-      {flags && <Emblem kind="flag" id={side?.nation} fallback />}
       <span className="truncate">
         {side?.name ?? <span className="text-muted">To be decided</span>}
       </span>
+      {flags && <Emblem kind="flag" id={side?.nation} className={SMALL_FLAG} fallback />}
     </span>
   )
 }
@@ -563,8 +563,15 @@ function LeaguePhase({
                       <td className="px-2 py-1.5 text-left">
                         <span className="flex min-w-0 items-center gap-2">
                           <Emblem kind="club" id={info.get(r.club)?.crest} fallback />
-                          {flags && <Emblem kind="flag" id={info.get(r.club)?.nation} fallback />}
                           <span className="max-w-44 truncate">{r.short}</span>
+                          {flags && (
+                            <Emblem
+                              kind="flag"
+                              id={info.get(r.club)?.nation}
+                              className={SMALL_FLAG}
+                              fallback
+                            />
+                          )}
                         </span>
                       </td>
                       <td className="px-2 py-1.5">{r.played}</td>

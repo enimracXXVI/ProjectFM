@@ -4,6 +4,9 @@ import type { Fixture } from '../competitions/types'
 import { extraTime, fixtureKey, resultFor, scoreText } from '../competitions/view'
 import { Emblem } from '../components/Emblem'
 
+/** Country flag beside a club on competition screens: smaller than the crest, after the name. */
+export const SMALL_FLAG = 'h-2.5 w-[15px] shrink-0 rounded-[2px] object-cover'
+
 const RESULT_COLOR = {
   W: 'bg-emerald-500 text-black',
   D: 'bg-slate-400 text-black',
@@ -62,8 +65,9 @@ export function FixtureRow({
           f.home === club && 'font-semibold',
         )}
       >
+        {/* Mirrored on the home side: crest next to the score, flag on the outside */}
+        {flags && <Emblem kind="flag" id={f.homeNation} className={SMALL_FLAG} fallback />}
         <span className="truncate">{f.homeShort ?? f.homeName}</span>
-        {flags && <Emblem kind="flag" id={f.homeNation} fallback />}
         <Emblem kind="club" id={f.homeId} fallback />
       </span>
       <span
@@ -96,8 +100,8 @@ export function FixtureRow({
         )}
       >
         <Emblem kind="club" id={f.awayId} fallback />
-        {flags && <Emblem kind="flag" id={f.awayNation} fallback />}
         <span className="truncate">{f.awayShort ?? f.awayName}</span>
+        {flags && <Emblem kind="flag" id={f.awayNation} className={SMALL_FLAG} fallback />}
       </span>
       <span className="w-5 shrink-0">
         <ResultBadge r={mine ? resultFor(f, club) : null} />
