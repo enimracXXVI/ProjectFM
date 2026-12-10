@@ -25,8 +25,13 @@ async function gunzip(blob: Blob): Promise<CompetitionsFile> {
 export async function uploadCompetitions(careerId: string, file: CompetitionsFile): Promise<void> {
   if (file.season == null) return
   const path = `${await folder(careerId)}/${file.season}.json.gz`
-  const { data: old } = await supabase.storage.from(BUCKET).download(path, ...fresh())
-  const merged = old ? mergeCompetitions(await gunzip(old).catch(() => null), file) : file
+  const { data: old, error: readError } = await supabase.storage
+    .from(BUCKET)
+    .download(path, ...fresh())
+  // Never overwrite a stored season with a partial one: only a season never saved starts afresh
+  if (readError && !/not.?found|404|400/i.test(readError.message + JSON.stringify(readError)))
+    throw new Error(`Could not read the stored ${file.season} season: ${readError.message}`)
+  const merged = old ? mergeCompetitions(await gunzip(old), file) : file
   const { error } = await supabase.storage.from(BUCKET).upload(path, await gzip(merged), {
     upsert: true,
     contentType: 'application/gzip',
@@ -101,16 +106,18 @@ export function mergeCompetitions(
     const was = older.competitions.find((o) => o.id === c.id)
     if (!was) return c
     const oldFixtures = new Map(was.fixtures.map((f) => [fixtureKey(f), f]))
-    return {
-      ...c,
-      fixtures: c.fixtures.map((f) => {
-        const o = oldFixtures.get(fixtureKey(f))
-        // Goal times and penalties read earlier stay when the save no longer has them
-        return o && !f.events?.length && o.events?.length
-          ? { ...f, events: o.events, pens: f.pens ?? o.pens }
-          : f
-      }),
-    }
+    const fixtures = c.fixtures.map((f) => {
+      const o = oldFixtures.get(fixtureKey(f))
+      // Goal times and penalties read earlier stay when the save no longer has them
+      return o && !f.events?.length && o.events?.length
+        ? { ...f, events: o.events, pens: f.pens ?? o.pens }
+        : f
+    })
+    // Played games the save has dropped since (cup rounds, last season's games) stay; unplayed
+    // ones may have moved, so only the newer file's count
+    const now = new Set(fixtures.map(fixtureKey))
+    for (const o of was.fixtures) if (o.played && !now.has(fixtureKey(o))) fixtures.push(o)
+    return { ...c, fixtures }
   })
   for (const o of older.competitions)
     if (!competitions.some((c) => c.id === o.id)) competitions.push(o)

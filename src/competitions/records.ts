@@ -100,8 +100,9 @@ export function achievements(files: CompetitionsFile[], config: AppConfig): Achi
   const out: Achievement[] = []
   for (const file of files) {
     for (const c of file.competitions) {
-      const info = compInfo(config, c)
-      if (!info || info.kind === 'friendlies') continue
+      // Unknown competitions count as cups, as on the Competitions pages (never dropped)
+      const info = compInfo(config, c) ?? { name: compLabel(config, c), kind: 'cup' as const }
+      if (info.kind === 'friendlies') continue
       const base = { season: file.season, competition: info.name, compDbId: c.databaseId }
       if (info.kind === 'league') {
         const finished =
