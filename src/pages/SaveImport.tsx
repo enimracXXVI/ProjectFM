@@ -105,13 +105,15 @@ export function SaveImport({
         saving[name] = Math.round((now - last) / 100) / 10
         last = now
       }
-      // A save older than the last import: only the matches of the seasons before its own,
+      // A save older than the last import: only the matches of seasons before the last import's,
       // which FM drops from later saves; the squad and everything else stay as they are
       if (olderSave && target.id === career.id) {
-        const own = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
+        // Every season before the one of the last import (finished seasons; the save's own
+        // season too when it has ended since)
+        const current = saveSeasonOf(null, latest.data, seasonStartMonth)
         const parts = data.competitions
           ? splitBySeason({ version: 1, ...data.competitions }).filter(
-              (p) => p.season != null && own != null && p.season < own,
+              (p) => p.season != null && current != null && p.season < current,
             )
           : []
         for (const part of parts) await uploadCompetitions(target.id, part)
