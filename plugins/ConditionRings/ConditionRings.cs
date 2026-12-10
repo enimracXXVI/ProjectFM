@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.21.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.22.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -707,9 +707,107 @@ namespace ProjectFM.ConditionRings
             return true;
         }
 
+        // Fitness cards (news "resumes training", the player's fitness tiles): FM's icon stays and
+        // FM's own number goes next to it. The card binds its player as "Player"
+        // (Player.MatchLoadDescription...); Condition and Sharpness are the names FM's own
+        // bindings use elsewhere. The first path that gives a number is used and logged.
+        private const string CardValueName = "pfm-card-value";
+        private static readonly string[] CardCondition = { "Player.Condition" };
+        private static readonly string[] CardSharpness = { "Player.Sharpness", "Player.MatchSharpness" };
+        private static readonly string[] CardFatigue = { "Player.Fatigue", "Player.FatigueValue" };
+        private static readonly Dictionary<IntPtr, (int index, float since)> cardTries = new();
+        private static readonly HashSet<string> cardLogged2 = new();
+
+        private static bool HandleCard(VisualElement e)
+        {
+            var parent = e.parent;
+            if (parent == null) return false;
+            string kind;
+            VisualElement box;
+            string[] paths;
+            bool on;
+            if (e.name == "ImageIcon" && parent.name == "scaling-icons-sharpness-large")
+            { kind = "sharpness"; box = parent; paths = CardSharpness; on = S.Sharpness; }
+            else if (e.name == "IconImage" && parent.name != null && parent.name.StartsWith("icon-fatigue-") && parent.name.EndsWith("_large"))
+            { kind = "fatigue"; box = parent; paths = CardFatigue; on = S.FatigueNumber; }
+            else if (e.name == "ShowHealthCondition")
+            {
+                kind = "condition"; paths = CardCondition; on = S.Condition;
+                box = parent;
+                for (int d = 0; d < 3 && box.parent != null && box.name != "scaling-icons-condition-large"; d++) box = box.parent;
+                if (box.name != "scaling-icons-condition-large") box = parent;
+            }
+            else return false;
+
+            // FM's icon always shows here (earlier versions hid it)
+            e.style.display = DisplayStyle.Flex;
+            SIText text = null;
+            for (int i = 0; i < box.childCount; i++)
+                if (box[i].name == CardValueName) { text = box[i].TryCast<SIText>(); break; }
+            if (!on || !S.ShowNumber)
+            {
+                text?.RemoveFromHierarchy();
+                return true;
+            }
+            float now = Time.realtimeSinceStartup;
+            if (text == null)
+            {
+                text = CardText(box, paths[0]);
+                if (text != null) cardTries[text.Pointer] = (0, now);
+                return true;
+            }
+            Rebind(text);
+            if (!string.IsNullOrEmpty(text.text))
+            {
+                if (cardTries.TryGetValue(text.Pointer, out var ok) && cardLogged2.Add(kind))
+                    Plugin.L.LogInfo($"rings: fitness card {kind} read as {paths[ok.index]} (\"{text.text}\")");
+                return true;
+            }
+            // Nothing yet: after a moment the next path
+            if (cardTries.TryGetValue(text.Pointer, out var tr) && now - tr.since > 1.5f)
+            {
+                cardTries.Remove(text.Pointer);
+                text.RemoveFromHierarchy();
+                if (tr.index + 1 < paths.Length)
+                {
+                    var next = CardText(box, paths[tr.index + 1]);
+                    if (next != null) cardTries[next.Pointer] = (tr.index + 1, now);
+                }
+                else if (cardLogged2.Add(kind + "-none"))
+                    Plugin.L.LogInfo($"rings: fitness card {kind}: no number from {string.Join(", ", paths)}");
+            }
+            return true;
+        }
+
+        private static SIText CardText(VisualElement box, string path)
+        {
+            try
+            {
+                var text = new SIText { name = CardValueName };
+                var method = new BindingMethod<SIText>();
+                method.m_kind = BindingMethodKind.Direct;
+                var direct = new DirectBinding();
+                direct.Path = new BindingPath(path);
+                method.m_direct = direct;
+                text.TextBinding = method;
+                text.AddToClassList("body-md-strong");
+                text.AddToClassList("global-text-primary");
+                text.pickingMode = PickingMode.Ignore;
+                text.style.marginLeft = new StyleLength(8f);
+                text.style.alignSelf = new StyleEnum<Align>(Align.Center);
+                box.style.flexDirection = new StyleEnum<FlexDirection>(FlexDirection.Row);
+                box.style.alignItems = new StyleEnum<Align>(Align.Center);
+                box.Add(text);
+                try { text.BindToData(); } catch { }
+                return text;
+            }
+            catch { return null; }
+        }
+
         /// <summary>Puts a ring in place of a condition or sharpness icon; true when it did.</summary>
         private bool Handle(VisualElement e)
         {
+            if (HandleCard(e)) return true;
             if (HandleSkinned(e)) return true;
             if (HandleFatigue(e)) return true;
             if (HandleMorale(e)) return true;
