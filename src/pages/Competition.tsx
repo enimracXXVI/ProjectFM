@@ -453,11 +453,13 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
       if (!st) continue
       const apps = (st.starts ?? 0) + (st.substitute_appearances ?? 0)
       if (!apps) continue
+      // His club in this league that season (reader 50), else his club now
+      const then = statsFile.clubs?.[`${r[0]}:${comp.databaseId}`]
       out.push({
         key: String(r[0]),
         name: r[1],
-        club: r[5] ?? '',
-        clubId: r[23] ?? null,
+        club: then ? then[1] : (r[5] ?? ''),
+        clubId: then ? then[0] : (r[23] ?? null),
         apps,
         goals: st.goals ?? 0,
         assists: st.assists ?? 0,

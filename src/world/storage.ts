@@ -236,3 +236,36 @@ export async function saveTopLeagues(
   })
   if (error) throw new Error(error.message)
 }
+
+// --- The in-game date of the career's latest full import (tells an older save apart) ---
+
+const LAST_IMPORT_NAME = 'last-import.json'
+
+/** In-game date of the latest full import, from its own file; null when none stored. */
+export async function loadLastImport(careerId: string): Promise<string | null> {
+  const dir = await folder(careerId)
+  const { data, error } = await supabase.storage.from(BUCKET).list(dir)
+  if (error) throw new Error(error.message)
+  if (!data?.some((f) => f.name === LAST_IMPORT_NAME)) return null
+  const { data: blob, error: e2 } = await supabase.storage
+    .from(BUCKET)
+    .download(`${dir}/${LAST_IMPORT_NAME}`, ...fresh())
+  if (e2 || !blob) throw new Error(e2?.message ?? 'Download failed')
+  const parsed = JSON.parse(await blob.text()) as { gameDate?: string | null }
+  return parsed?.gameDate ?? null
+}
+
+/** Records a full import's in-game date (only ever moves forward). */
+export async function saveLastImport(careerId: string, gameDate: string): Promise<void> {
+  const before = await loadLastImport(careerId)
+  if (before && before >= gameDate) return
+  const path = `${await folder(careerId)}/${LAST_IMPORT_NAME}`
+  // The bucket takes only gzip and octet-stream (supabase/migrations/0005_world_data.sql)
+  const blob = new Blob([JSON.stringify({ gameDate })], { type: 'application/octet-stream' })
+  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+    upsert: true,
+    contentType: 'application/octet-stream',
+    cacheControl: '0',
+  })
+  if (error) throw new Error(error.message)
+}

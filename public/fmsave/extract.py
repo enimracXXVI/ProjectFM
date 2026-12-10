@@ -130,7 +130,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 49
+READER_VERSION = 50
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1613,6 +1613,9 @@ def _world_stats(save, rows):
     except Exception:
         line_league = {}
     by_league = {}
+    # The club of each player's games in each league: the one with most of his minutes there
+    # (a player who moved within a league keeps the club he played most for)
+    club_of_line = {}
     acc = {}
     for r in rows:
         kind = _plain(r.kind)
@@ -1627,6 +1630,10 @@ def _world_stats(save, rows):
         vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
         if kind == "league":
             lkey = (uid, line_league.get(id(r)) or 0)
+            cu = getattr(r, "club_uid", None)
+            if cu is not None:
+                mins = club_of_line.setdefault(lkey, {})
+                mins[cu] = mins.get(cu, 0) + (r.minutes or 0) + 1
             old = by_league.get(lkey)
             if old is None:
                 by_league[lkey] = list(vals)
@@ -1678,8 +1685,21 @@ def _world_stats(save, rows):
             if lid:
                 split.append([uid, lid, *[round(v, 2) if isinstance(v, float) else v
                                           for v in by_league[(uid, lid)]]])
+    # "unique id:league" -> [club Unique ID (crest), club name] for every league line
+    try:
+        info = {c.uid: (c.unique_id, c.name) for c in save.clubs()}
+    except Exception:
+        info = {}
+    clubs = {}
+    for (uid, lid), mins in club_of_line.items():
+        if not lid:
+            continue
+        cu = max(mins, key=mins.get)
+        uniq, name = info.get(cu, (None, None))
+        if name:
+            clubs[f"{uid}:{lid}"] = [uniq, name]
     return {"kinds": list(_WORLD_STAT_KINDS), "fields": names, "rows": out,
-            "league": league, "split": split}
+            "league": league, "split": split, "clubs": clubs, "reader": READER_VERSION}
 
 
 def _world_history(save, club_uid, last_season_rows=()):
@@ -1738,11 +1758,45 @@ def _loan_spell(c, today=None):
         return None
 
 
-def _loan_info(c, club_uid, loaned_out=False):
+def _owner_and_spell(c, today):
+    """(owner, spell) from a contract's chain: the owner is the record with terms that started
+    most recently (a player bought and loaned on keeps the seller's record too: Zé Lucas,
+    PSG's from 1 January and Fiorentina's from 8 January 2028, at Palermo); the spell is the
+    latest started record of another club without terms since then (where he plays on loan).
+    Records that start after today (agreed moves) do not count. Either can be None."""
+    try:
+        chain = list(c.chain or ())
+        started = lambda e: e.start is None or today is None or e.start <= today
+        key = lambda e: e.start or date.min
+        owned = [e for e in chain if e.has_terms and e.club_uid is not None and started(e)]
+        if not owned:
+            return None, None
+        owner = max(owned, key=key)
+        spells = [
+            e for e in chain
+            if not e.has_terms and e.club_uid is not None and e.club_uid != owner.club_uid
+            and started(e) and (owner.start is None or e.start is None or e.start >= owner.start)
+        ]
+        return owner, (max(spells, key=key) if spells else None)
+    except Exception:
+        return None, None
+
+
+def _loan_info(c, club_uid, loaned_out=False, today=None):
     """A loan to or from the club: who owns him, where he plays, the dates and the wage the
     borrowing club pays. fmsave flags most loans; a few (Pote at Fiorentina, owned by
     Sporting) only show as a chain record of the managed club without terms of its own."""
     try:
+        if loaned_out:
+            owner, at = _owner_and_spell(c, today)
+            if owner is not None and owner.club_uid == club_uid and at is not None:
+                return {
+                    "from": owner.club_name,
+                    "at": at.club_name,
+                    "start": at.start,
+                    "end": c.loan_end if c.on_loan else None,
+                    "wage": at.wage,
+                }
         spell = _loan_spell(c)
         loan_in = spell and c.club_uid != club_uid and spell.club_uid == club_uid
         if not c.on_loan and not loan_in and not (loaned_out and spell):
@@ -1805,16 +1859,20 @@ def extract(path, check=None, report=False, out_path=None):
         except Exception as e:  # never lose the squad import over one part of the save
             contracts, contracts_error = [], str(e)
         mine = {p.uid for p in players}
-        # Players the club owns who are out on loan. fmsave flags most of these loans; the
-        # rest are the club's contract with the player registered elsewhere and a spell at
-        # another club without terms of its own (the mirror of Pote's loan in)
+        # Players the club owns who are out on loan: fmsave's flag, or (registered elsewhere)
+        # the club's contract is the latest one in effect and he has a spell at another club
+        # since it started
         today = save.info.game_date
-        loaned_out = {
-            c.player_uid
-            for c in contracts
-            if c.club_uid == club_uid
-            and (c.on_loan or (c.player_uid not in mine and _loan_spell(c, today) is not None))
-        }
+
+        def ours_on_loan(c):
+            if c.club_uid == club_uid and c.on_loan:
+                return True
+            if c.player_uid in mine:
+                return False
+            owner, spell = _owner_and_spell(c, today)
+            return owner is not None and owner.club_uid == club_uid and spell is not None
+
+        loaned_out = {c.player_uid for c in contracts if ours_on_loan(c)}
         if loaned_out - mine:
             try:
                 players += [p for p in save.players() if p.uid in loaned_out and p.uid not in mine]
@@ -1864,7 +1922,7 @@ def extract(path, check=None, report=False, out_path=None):
                 "kind": c.kind,
                 "onLoan": c.on_loan,
                 "club": c.club_name,
-                "loan": _loan_info(c, club_uid, c.player_uid in loaned_out),
+                "loan": _loan_info(c, club_uid, c.player_uid in loaned_out, today),
                 "future": _future_moves(c, save.info.game_date),
                 "clauses": [
                     {"kind": cl.kind, "value": getattr(cl, "value", None)} for cl in (c.clauses or ())

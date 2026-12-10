@@ -8,6 +8,7 @@ import { fresh } from '../lib/fresh'
 import { supabase } from '../lib/supabase'
 import { gunzipText, gzipJson } from '../lib/gzip'
 import { careerFolder, WORLD_BUCKET } from '../lib/storage'
+import { loadLastImport } from './storage'
 
 export interface CaHistory {
   version: 1
@@ -144,8 +145,13 @@ export function latestSeason(history: CaHistory | undefined): number | null {
   return keys.length ? Math.max(...keys) : null
 }
 
-/** In-game date of the career's most recent save import (null when none recorded). */
+/**
+ * In-game date of the career's most recent full import: its own record (last-import.json),
+ * and the CA history's dates for imports made before that record existed; the later wins.
+ */
 export async function latestGameDate(careerId: string): Promise<string | null> {
+  const own = await loadLastImport(careerId)
   const dates = Object.values((await loadCaHistory(careerId)).at).filter((d): d is string => !!d)
+  if (own) dates.push(own)
   return dates.length ? dates.sort().at(-1)! : null
 }

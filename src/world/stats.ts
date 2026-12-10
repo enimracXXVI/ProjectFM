@@ -15,7 +15,21 @@ export interface SeasonStatsFile {
   league?: Record<string, number>
   /** League lines of players in several leagues: [Unique ID, league, ...values]. */
   split?: number[][]
+  /** Reader 50: "Unique ID:league" → [club Unique ID (crest), club name] he played for there. */
+  clubs?: Record<string, [number | null, string]>
+  /** The reader version that wrote the file (reader 50 on). */
+  reader?: number
 }
+
+/**
+ * The reader version that last added something to the season stats files (clubs, reader 50).
+ * A stored copy written by an older reader is replaced when a save gives a newer one.
+ */
+export const STATS_FORMAT = 50
+
+/** The stored copy has everything the current format holds. */
+export const isCurrentStats = (file: SeasonStatsFile | null | undefined) =>
+  !!file?.league && (file.reader ?? 0) >= STATS_FORMAT
 
 export type StatKind = 'overall' | 'league' | 'cup' | 'continental'
 export const STAT_KINDS: [StatKind, string][] = [

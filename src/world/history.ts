@@ -7,6 +7,7 @@
  */
 import type { Career } from '../data/db'
 import type { SaveHistory } from '../import/readSave'
+import { isCurrentStats } from './stats'
 import { deleteSeasonStats, listStatsFiles, loadSeasonStats, uploadSeasonStats } from './storage'
 
 export type HistoryYear = 'auto' | 'start' | 'end'
@@ -89,13 +90,13 @@ export async function storeHistory(
       continue
     }
     const size = have.get(start)
-    // A stored copy without league lines (imported before reader 47) is replaced: the
-    // history's copy says which league each player's games were in
+    // A stored copy in an older format (before STATS_FORMAT: no league lines or clubs) is
+    // replaced by the history's
     if (
       size !== undefined &&
       mode === 'auto' &&
       y.blob.size <= size &&
-      (await hasLeagueLines(career.id, start))
+      (await storedIsCurrent(career.id, start))
     ) {
       lines.push({ ...base, season: start, done: 'kept' })
       continue
@@ -113,9 +114,9 @@ export async function storeHistory(
   return { lines, note: null, mapping: offset === 0 ? 'start' : 'end', removed: stale }
 }
 
-async function hasLeagueLines(careerId: string, season: number): Promise<boolean> {
+async function storedIsCurrent(careerId: string, season: number): Promise<boolean> {
   try {
-    return !!(await loadSeasonStats(careerId, season))?.league
+    return isCurrentStats(await loadSeasonStats(careerId, season))
   } catch {
     return true
   }
@@ -123,8 +124,8 @@ async function hasLeagueLines(careerId: string, season: number): Promise<boolean
 
 /**
  * A finished season's stats from a save older than the last import (its own season's stats):
- * stored when the app has none for the season, or only a copy without league lines. A copy
- * with league lines stays.
+ * stored when the app has none for the season, or only a copy in an older format. A current
+ * copy stays.
  */
 export async function storeOlderSeasonStats(
   careerId: string,
@@ -132,7 +133,7 @@ export async function storeOlderSeasonStats(
   blob: Blob,
 ): Promise<'stored' | 'kept'> {
   if ((await listStatsFiles(careerId)).some((f) => f.season === season))
-    if (await hasLeagueLines(careerId, season)) return 'kept'
+    if (await storedIsCurrent(careerId, season)) return 'kept'
   await uploadSeasonStats(careerId, season, blob)
   return 'stored'
 }

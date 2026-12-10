@@ -26,7 +26,7 @@ import {
 type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
 /** Version of public/fmsave/extract.py this app expects. */
-export const READER_VERSION = 49
+export const READER_VERSION = 50
 
 export interface SaveData {
   /** Version of the save reader that produced this (absent before version 3). */

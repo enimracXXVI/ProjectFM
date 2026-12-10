@@ -28,6 +28,7 @@ import {
   saveTopLeagues,
   uploadSeasonStats,
   readWorldBlob,
+  saveLastImport,
   uploadWorld,
   uploadWorldStaff,
 } from '../world/storage'
@@ -227,6 +228,8 @@ export function SaveImport({
               : String(e)
         }
       }
+      // The import's in-game date: a later save older than this only adds past seasons
+      if (data.gameDate) await saveLastImport(target.id, data.gameDate)
       mark('competitions and tactics')
       const savingSeconds = Math.round((performance.now() - began) / 100) / 10
       return {
