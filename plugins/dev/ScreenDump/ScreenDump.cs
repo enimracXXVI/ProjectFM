@@ -16,7 +16,7 @@ namespace ProjectFM.ScreenDump
     /// classes and text) to a file next to this plugin. Reads only; changes nothing in the game.
     /// Used to build ProjectFM's plugins for a screen without guessing.
     /// </summary>
-    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.2.0")]
+    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -100,6 +100,105 @@ namespace ProjectFM.ScreenDump
             return count;
         }
 
+        private static readonly string[] BoundTypes =
+        {
+            "SIText", "SIImage", "SIVisible", "BindableSwitchElement", "SIStyleSetter", "BindingRemapper",
+            "BindingSetter", "BindingVariables", "SIStepper",
+        };
+
+        /// <summary>
+        /// The data paths an element is bound to: its stored fields only (never a getter that
+        /// runs game code), followed a few levels into FM's binding objects; paths inside a visual
+        /// function's arguments are the readable words in its argument bytes.
+        /// </summary>
+        private static string Bindings(VisualElement e, string type)
+        {
+            if (Array.IndexOf(BoundTypes, type) < 0) return "";
+            var t = Type.GetType("SI.Bindable." + type + ", SI.Bindable") ?? FindType(type);
+            if (t == null) return "";
+            var cast = typeof(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase).GetMethod("TryCast")!.MakeGenericMethod(t);
+            var obj = cast.Invoke(e, null);
+            if (obj == null) return "";
+            var found = new System.Collections.Generic.List<string>();
+            Collect(obj, 0, "", found);
+            return string.Join("; ", found);
+        }
+
+        private static Type FindType(string name)
+        {
+            foreach (var a in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (!a.GetName().Name.StartsWith("SI.")) continue;
+                foreach (var t in SafeTypes(a))
+                    if (t.Name == name && typeof(VisualElement).IsAssignableFrom(t)) return t;
+            }
+            return null;
+        }
+
+        private static Type[] SafeTypes(System.Reflection.Assembly a)
+        {
+            try { return a.GetTypes(); } catch { return Array.Empty<Type>(); }
+        }
+
+        private static void Collect(object obj, int depth, string at, System.Collections.Generic.List<string> found)
+        {
+            if (obj == null || depth > 4 || found.Count > 12) return;
+            var t = obj.GetType();
+            for (var tt = t; tt != null && tt.Namespace != null && (tt.Namespace.StartsWith("SI") || tt.Namespace.StartsWith("Il2CppSI")); tt = tt.BaseType)
+            {
+                foreach (var pr in tt.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
+                {
+                    // Stored fields only: Il2CppInterop gives each one a NativeFieldInfoPtr_ entry
+                    if (tt.GetField("NativeFieldInfoPtr_" + pr.Name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static) == null) continue;
+                    object v;
+                    try { v = pr.GetValue(obj); } catch { continue; }
+                    if (v == null) continue;
+                    var name = at.Length > 0 ? at + "." + pr.Name : pr.Name;
+                    if (v is string str)
+                    {
+                        if (str.Length > 0 && str.Length < 120 && (pr.Name.Contains("path", StringComparison.OrdinalIgnoreCase) || str.Contains('.')))
+                            found.Add(name + "=" + str);
+                    }
+                    else if (v is Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte> bytes)
+                    {
+                        var words = Words(bytes);
+                        if (words.Length > 0) found.Add(name + "=[" + words + "]");
+                    }
+                    else if (v.GetType().IsEnum || v is bool || v is int)
+                    {
+                        if (pr.Name == "m_kind") found.Add(name + "=" + v);
+                    }
+                    else if (v.GetType().Namespace != null && v.GetType().Namespace.StartsWith("SI") && Followed(v.GetType().Name))
+                        Collect(v, depth + 1, name, found);
+                }
+            }
+        }
+
+        // Binding objects only (not the game data a binder holds)
+        private static bool Followed(string type) =>
+            type.Contains("Binding") || type.Contains("Path") || type.Contains("Visual") || type.Contains("Args")
+            || type.Contains("Config") || type.Contains("Core") || type.Contains("Method");
+
+        private static string Words(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte> bytes)
+        {
+            var sb = new StringBuilder();
+            var cur = new StringBuilder();
+            int n = Math.Min(bytes.Length, 4000);
+            for (int i = 0; i <= n; i++)
+            {
+                char c = i < n ? (char)bytes[i] : '\0';
+                if (char.IsLetterOrDigit(c) || c == '.' || c == '_') { cur.Append(c); continue; }
+                var w = cur.ToString();
+                if (w.Length >= 4 && !w.StartsWith("SI.") && !w.StartsWith("System") && sb.Length < 400)
+                {
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append(w);
+                }
+                cur.Clear();
+            }
+            return sb.ToString();
+        }
+
         private static void Walk(VisualElement e, int depth, StringBuilder sb, ref int count)
         {
             if (depth > 150) return;
@@ -121,6 +220,13 @@ namespace ProjectFM.ScreenDump
                     var t = te.text.Replace('\n', ' ');
                     sb.Append(" \"").Append(t.Length > 80 ? t.Substring(0, 80) + "…" : t).Append('"');
                 }
+            }
+            catch { }
+            // What the element is bound to (FM's data paths), so a plugin reads the same data
+            try
+            {
+                var b = Bindings(e, type);
+                if (b.Length > 0) sb.Append(" {").Append(b).Append('}');
             }
             catch { }
             sb.Append('\n');
