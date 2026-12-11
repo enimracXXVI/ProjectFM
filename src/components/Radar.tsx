@@ -162,7 +162,7 @@ export function Radar({
                   className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: s.color }}
                 />
-                <span className="min-w-0 flex-1 truncate text-muted">{s.name}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-muted">{s.name}</span>
                 <span className="font-semibold tabular-nums">
                   {s.values[active] === null ? '–' : Math.round(s.values[active]! * 10) / 10}
                 </span>

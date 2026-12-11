@@ -83,7 +83,7 @@ export function ChartTip({ x, y, children }: { x: number; y: number; children: R
         top: `${y}%`,
         transform: `translate(${dx}, ${below ? '8px' : 'calc(-100% - 8px)'})`,
       }}
-      className="pointer-events-none absolute z-20 w-max max-w-[min(16rem,90%)] rounded-lg border border-border bg-surface-2/95 px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="pointer-events-none absolute z-20 w-max max-w-[min(24rem,95%)] rounded-lg border border-border bg-surface-2/95 px-3 py-2 text-xs shadow-lg backdrop-blur"
     >
       {children}
     </div>

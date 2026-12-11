@@ -300,7 +300,9 @@ export function PizzaChart({
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: s.color }}
                     />
-                    <span className="min-w-0 flex-1 truncate text-muted">{s.name}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-muted">
+                      {s.name}
+                    </span>
                     <span className="font-semibold">
                       {formatMetric(slices[shown].key, s.parts[shown]?.value ?? null)}
                     </span>
