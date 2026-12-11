@@ -50,6 +50,33 @@ const GAP = 0.025
 const PAD = 64
 const pctOf = (v: number) => ((v + PAD) / (SIZE + 2 * PAD)) * 100
 
+/** Percentile points within which players' arcs would sit on top of each other. */
+const CLOSE = 3
+const LANE_GAP = 0.03
+
+/**
+ * Player k's lane on slice i and how many lanes: players whose percentiles chain within CLOSE
+ * of each other split the slice's width (in series order); anyone else has it whole.
+ */
+function laneOf(series: PizzaSeries[], i: number, k: number): [number, number] {
+  const me = series[k].parts[i]?.pct
+  if (me == null) return [0, 1]
+  const known = series
+    .map((o, j) => [o.parts[i]?.pct, j] as const)
+    .filter((x): x is readonly [number, number] => x[0] != null)
+    .sort((a, b) => a[0] - b[0])
+  // The chain of close values around this player
+  let lo = known.findIndex(([, j]) => j === k)
+  let hi = lo
+  while (lo > 0 && known[lo][0] - known[lo - 1][0] <= CLOSE) lo--
+  while (hi < known.length - 1 && known[hi + 1][0] - known[hi][0] <= CLOSE) hi++
+  const members = known
+    .slice(lo, hi + 1)
+    .map(([, j]) => j)
+    .sort((a, b) => a - b)
+  return [members.indexOf(k), members.length]
+}
+
 const polar = (r: number, a: number) => [C + r * Math.cos(a), C + r * Math.sin(a)] as const
 const radius = (pct: number) => R0 + ((R - R0) * Math.max(0, Math.min(100, pct))) / 100
 
@@ -101,18 +128,22 @@ export function PizzaChart({
   const n = slices.length
   const many = series.length > 1
   const step = (Math.PI * 2) / Math.max(n, 1)
-  const angles = slices.map((_, i) => {
-    const a1 = -Math.PI / 2 + i * step + GAP
-    const a2 = -Math.PI / 2 + (i + 1) * step - GAP
-    return [a1, a2, (a1 + a2) / 2] as const
-  })
   const groups = [...new Set(slices.map((s) => s.group))]
+  // Slices of one stat box side by side (the profile's order within a box)
+  const order = groups.flatMap((g) => slices.flatMap((s, i) => (s.group === g ? [i] : [])))
+  const angles: (readonly [number, number, number])[] = []
+  order.forEach((i, at) => {
+    const a1 = -Math.PI / 2 + at * step + GAP
+    const a2 = -Math.PI / 2 + (at + 1) * step - GAP
+    angles[i] = [a1, a2, (a1 + a2) / 2] as const
+  })
   const shown = active ?? null
   const info = (
     <>
       {note && <span className="mb-1 block">{note}</span>}
-      Each player is an arc across every slice at his percentile (0–100); the number in the middle
-      is the average of them. Zones: grey below average, green average, gold elite
+      Each player is an arc across every slice at his percentile (0–100); players within {CLOSE} of
+      each other share the slice side by side. The number in the middle is the average of them. The
+      square by each label is its stat box. Zones: grey below average, green average, gold elite
       {bench
         ? ` (lines from ${bench.source}, Settings › Benchmarks`
         : ' (the 50th and 90th percentile'}
@@ -146,7 +177,8 @@ export function PizzaChart({
                   strokeDasharray={p === 100 ? undefined : '2 3'}
                 />
               ))}
-              {slices.map((s, i) => {
+              {order.map((i) => {
+                const s = slices[i]
                 const [a1, a2, mid] = angles[i]
                 const colour = colors[s.group] ?? '#94a3b8'
                 const first = series[0]?.parts[i]?.pct ?? null
@@ -190,13 +222,18 @@ export function PizzaChart({
                         />
                       ) : null,
                     )}
-                    {/* Stat box band on the rim */}
-                    <path d={sector(R + 3, R + 8, a1, a2)} fill={colour} />
                     {/* Every player: an arc at his percentile (dark edge so it reads on any zone) */}
-                    {series.map((o) => {
+                    {/* Players within CLOSE of each other share the slice's width, side by side */}
+                    {series.map((o, k) => {
                       const pct = o.parts[i]?.pct
                       if (pct == null) return null
-                      const d = arc(radius(pct), a1, a2)
+                      const [lane, lanes] = laneOf(series, i, k)
+                      const w = (a2 - a1) / lanes
+                      const d = arc(
+                        radius(pct),
+                        a1 + lane * w + (lanes > 1 && lane ? LANE_GAP / 2 : 0),
+                        a1 + (lane + 1) * w - (lanes > 1 && lane < lanes - 1 ? LANE_GAP / 2 : 0),
+                      )
                       return (
                         <g key={o.name}>
                           <path
@@ -249,6 +286,7 @@ export function PizzaChart({
                     >
                       {lines.map((l, k) => (
                         <tspan key={k} x={lx} dy={k ? 13 : 0}>
+                          {k === 0 && <tspan fill={colour}>■ </tspan>}
                           {l}
                         </tspan>
                       ))}
