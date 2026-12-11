@@ -142,8 +142,9 @@ export function PizzaChart({
     <>
       {note && <span className="mb-1 block">{note}</span>}
       Each player is an arc across every slice at his percentile (0–100); players within {CLOSE} of
-      each other share the slice side by side. The number in the middle is the average of them. The
-      square by each label is its stat box. Zones: grey below average, green average, gold elite
+      each other share the slice side by side. The number in the middle is the average of them, each
+      weighed by minutes (few minutes: pulled toward the regulars' average). The square by each
+      label is its stat box. Zones: grey below average, green average, gold elite
       {bench
         ? ` (lines from ${bench.source}, Settings › Benchmarks`
         : ' (the 50th and 90th percentile'}

@@ -35,4 +35,13 @@ describe('pizzaParts', () => {
     expect(parts.get(4)![0].pct).toBe(0)
     expect(pizzaScore(parts.get(4)!)).toBe(50)
   })
+  it('draws a player with few minutes at his own figure; only the score weighs minutes', () => {
+    const few = new Map([...stats, [5, { minutes: 300, goals: 1, possession_lost: 10 }]])
+    const pool = [...players, { id: 5, positions: 'ST (C)', league: 1 }]
+    const { parts } = pizzaParts(profile, [5], pool, few, regulars(few, 50))
+    // 0.3 goals/90 is above every regular: top of the slice, as the popover's value says
+    expect(parts.get(5)![0].pct).toBe(100)
+    expect(parts.get(5)![0].scorePct).toBeLessThan(100)
+    expect(pizzaScore(parts.get(5)!)).toBeLessThan(100)
+  })
 })

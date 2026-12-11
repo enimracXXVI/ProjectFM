@@ -52,7 +52,13 @@ export interface PizzaSlice {
 
 export interface PizzaPart {
   value: number | null
+  /** Percentile of his own figure: where the slice draws him (the same scale as the lines). */
   pct: number | null
+  /**
+   * Percentile of his figure as it counts for the score (blended with the regulars' average
+   * by minutes); pct when he played enough.
+   */
+  scorePct?: number | null
 }
 
 /** Name and box of each figure of the profile, in order. */
@@ -122,8 +128,12 @@ export function pizzaParts(
       profile.metrics.map((mt, i) => {
         const v = s?.minutes ? metricValue(s, mt.key) : null
         if (v === null || !sorted[i].length || !reg.scored(id)) return { value: v, pct: null }
-        const pct = pctOf(sorted[i], counted(v, trust, average[i]))
-        return { value: v, pct: Math.round(mt.low ? 100 - pct : pct) }
+        const side = (x: number) => Math.round(mt.low ? 100 - x : x)
+        return {
+          value: v,
+          pct: side(pctOf(sorted[i], v)),
+          scorePct: side(pctOf(sorted[i], counted(v, trust, average[i]))),
+        }
       }),
     )
   }
@@ -149,6 +159,6 @@ export { mostlyReserve }
 
 /** Average of the known percentiles (0–100), null when none. */
 export function pizzaScore(parts: PizzaPart[]): number | null {
-  const known = parts.filter((p) => p.pct !== null)
-  return known.length ? Math.round(known.reduce((s, p) => s + p.pct!, 0) / known.length) : null
+  const known = parts.map((p) => p.scorePct ?? p.pct).filter((x): x is number => x !== null)
+  return known.length ? Math.round(known.reduce((s, x) => s + x, 0) / known.length) : null
 }
