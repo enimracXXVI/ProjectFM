@@ -10,7 +10,7 @@ import re
 import struct
 from dataclasses import fields as _dc_fields, is_dataclass
 from functools import lru_cache
-from operator import attrgetter
+from operator import add, attrgetter
 from datetime import date, datetime, timedelta
 
 import fmsave
@@ -123,6 +123,11 @@ _MORALE_OFFSET = 97
 _FIELD_NAMES = {}
 
 
+_INT = frozenset((int,))
+_NUM_NONE = frozenset((int, float, type(None)))
+_PLAIN = frozenset((int, float, str, bool, type(None)))
+
+
 def asdict(obj):
     """dataclasses.asdict for JSON: the same keys and values, without its deep copies (it was
     a sixth of the reading time)."""
@@ -133,6 +138,9 @@ def asdict(obj):
     out = {}
     for n in names:
         v = getattr(obj, n)
+        if type(v) in _PLAIN:
+            out[n] = v
+            continue
         if is_dataclass(v) and not isinstance(v, type):
             v = asdict(v)
         elif isinstance(v, (list, tuple)):
@@ -205,13 +213,32 @@ def _knowledge(game_db, uid, nation_db_ids):
 _BOARD_JOBS = {4, 6, 8}
 
 
+def _staff_candidates(save):
+    """fmsave's staff candidates, read once per save; None when this fmsave has none."""
+    def read():
+        cands = getattr(save, "staff_candidates", None)
+        return None if cands is None else list(cands())
+
+    return _once("staff_candidates", read)
+
+
+def _club_staff(save, club_uid):
+    """(person, appointment) for each job held at the club, staff and board alike. From fmsave's
+    staff candidates, which World Staff reads anyway (the same rows, in the same order, as its
+    staff table on the 27.2 save: one read instead of two), else from the staff table."""
+    cands = _staff_candidates(save)
+    if cands is None:
+        return [(s, s) for s in save.staff() if s.club_uid == club_uid]
+    return [(c, a) for c in cands for a in c.appointments if a.club_uid == club_uid]
+
+
 def _all_staff(save, club_uid):
     """Every member of the club's staff, all teams (FM's Coaching / Recruitment / Medical)."""
     nation_db_ids = {n.nation_id: n.database_id for n in save.nations()}
     out = []
-    for s in save.staff():
-        job = getattr(s.job, "raw", None)
-        if s.club_uid != club_uid or job is None or job in _BOARD_JOBS:
+    for s, a in _club_staff(save, club_uid):
+        job = getattr(a.job, "raw", None)
+        if job is None or job in _BOARD_JOBS:
             continue
         out.append({
             "uniqueId": _pid(s),
@@ -221,11 +248,11 @@ def _all_staff(save, club_uid):
             "age": s.age,
             "nation": nation_db_ids.get(s.nation_id) if s.nation_id is not None else None,
             "job": job,
-            "team": s.team_slot or 0,
+            "team": a.team_slot or 0,
             "attributes": asdict(s.attributes) if is_dataclass(s.attributes) else None,
             "personality": asdict(s.personality) if is_dataclass(s.personality) else None,
-            "contractEnd": s.contract_end.isoformat() if getattr(s, "contract_end", None) else None,
-            "wage": getattr(s, "wage", None),
+            "contractEnd": a.contract_end.isoformat() if getattr(a, "contract_end", None) else None,
+            "wage": getattr(a, "wage", None),
         })
     return out
 
@@ -258,9 +285,9 @@ def _world_staff(save, club_uid):
 
     rows = []
     seen = set()
-    candidates = getattr(save, "staff_candidates", None)
+    candidates = _staff_candidates(save)
     if candidates is not None:
-        for c in candidates():
+        for c in candidates:
             if c.is_human_manager or not c.name or c.attributes is None:
                 continue
             pid = _pid(c)
@@ -314,17 +341,17 @@ def _world_staff(save, club_uid):
 def _scouts(save, club_uid):
     nation_db_ids = {n.nation_id: n.database_id for n in save.nations()}
     staff = [
-        s for s in save.staff()
-        if s.club_uid == club_uid and getattr(s.job, "raw", None) in (JOB_SCOUT, JOB_CHIEF_SCOUT)
+        (s, a) for s, a in _club_staff(save, club_uid)
+        if getattr(a.job, "raw", None) in (JOB_SCOUT, JOB_CHIEF_SCOUT)
     ]
     out = []
     with save._context.section("game_db") as game_db:
-        for s in staff:
+        for s, a in staff:
             out.append({
                 "uniqueId": _pid(s),
                 "name": s.name,
                 "age": s.age,
-                "chief": s.job.raw == JOB_CHIEF_SCOUT,
+                "chief": a.job.raw == JOB_CHIEF_SCOUT,
                 "attributes": asdict(s.attributes) if is_dataclass(s.attributes) else None,
                 "personality": asdict(s.personality) if is_dataclass(s.personality) else None,
                 "knowledge": _knowledge(game_db, s.uid, nation_db_ids),
@@ -1759,7 +1786,13 @@ def _world_stats(save, rows):
                 ex = e[1]
                 vals = [ex.get(n) if v is None else v for n, v in zip(read, vals)]
         vals.append(r.minutes if (getattr(r, "team_slot", 0) or 0) > 0 else 0)
-        vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
+        types = set(map(type, vals))
+        if types <= _INT:
+            pass
+        elif types <= _NUM_NONE:  # None (not read) and NaN count as 0
+            vals = [0 if v is None or v != v else v for v in vals]
+        else:
+            vals = [v if isinstance(v, (int, float)) and v == v else 0 for v in vals]
         if kind == "league":
             lkey = (uid, line_league.get(id(r)) or 0)
             cu = getattr(r, "club_uid", None)
@@ -1772,13 +1805,13 @@ def _world_stats(save, rows):
             else:
                 ra, rb = old[ri], vals[ri]
                 rating = (old[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
-                by_league[lkey] = [a + b for a, b in zip(old, vals)]
+                by_league[lkey] = list(map(add, old, vals))
                 by_league[lkey][ai] = rating
         if key in acc:
             old = acc[key]
             ra, rb = old[ri], vals[ri]
             rating = (old[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
-            acc[key] = [a + b for a, b in zip(old, vals)]
+            acc[key] = list(map(add, old, vals))
             acc[key][ai] = rating
         else:
             acc[key] = vals
@@ -1799,7 +1832,7 @@ def _world_stats(save, rows):
         acc[(uid, overall)][ai] = rating
     out = []
     for (uid, k), vals in acc.items():
-        out.append([uid, k, *[round(v, 2) if isinstance(v, float) else v for v in vals]])
+        out.append([uid, k, *[round(v, 2) if type(v) is float else v for v in vals]])
     # Each player's league: one league → {unique id: league}; several (a move, or lines whose
     # league is not known: 0) → his league lines split by league
     leagues_of = {}
@@ -1812,7 +1845,7 @@ def _world_stats(save, rows):
             continue
         for lid in lids:
             if lid:
-                split.append([uid, lid, *[round(v, 2) if isinstance(v, float) else v
+                split.append([uid, lid, *[round(v, 2) if type(v) is float else v
                                           for v in by_league[(uid, lid)]]])
     # "unique id:league" -> [club Unique ID (crest), club name] for every league line
     def club_info():
