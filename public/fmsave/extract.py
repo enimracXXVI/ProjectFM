@@ -176,7 +176,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 53
+READER_VERSION = 54
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1716,7 +1716,33 @@ def _line_leagues(save, rows):
     return out
 
 
-def _world_stats(save, rows):
+def _left_this_season(history):
+    """Lines FM archived this season when a player left a club mid-season (Hojlund, Napoli to
+    Real Madrid in January 2028: his 14 Serie A goals are a 2027 history line, not a line of
+    this season's stats). Per competition: the lines of years after its last full archive (the
+    latest year with at least half its biggest year's lines). Lines naming no competition are
+    left out (65535 names none)."""
+    def comp_of(r):
+        c = getattr(r, "competition_reference", None)
+        return None if c is None or c >= 0xFFFF else c  # 65535: none
+
+    counts = {}
+    for r in history:
+        comp = comp_of(r)
+        if comp is None or not r.season_year:
+            continue
+        by = counts.setdefault(comp, {})
+        by[r.season_year] = by.get(r.season_year, 0) + 1
+    last_full = {}
+    for comp, by in counts.items():
+        top = max(by.values())
+        last_full[comp] = max(y for y, n in by.items() if n * 2 >= top)
+    return [r for r in history
+            if r.season_year and comp_of(r) is not None
+            and r.season_year > last_full[comp_of(r)]]
+
+
+def _world_stats(save, rows, left=()):
     """Every player's season stats in a compact table: field names once, then one row per
     player and competition kind ([unique id, kind index, values in field order]). Rows of
     one player at several clubs (a transfer or loan this season) are added together; the
@@ -1738,7 +1764,8 @@ def _world_stats(save, rows):
     # (Garnacho at Aston Villa, 2026/27); the larger copy counts once. Different teams in one
     # season (a real move) still add up
     one = {}
-    for r in rows:
+    left_ids = {id(r) for r in left}
+    for r in [*rows, *left]:
         key = (r.player_uid, getattr(r, "team_id", None), _kind(r))
         old = one.get(key)
         if old is None or (r.minutes or 0, getattr(r, "starts", 0) or 0) > (
@@ -1765,6 +1792,8 @@ def _world_stats(save, rows):
     pad = [None] * (len(read) - len(own))  # numbers fmsave has no field for (read beside)
     if read[:len(own)] != own or not own:  # not fmsave's fields first: one by one
         getter = None
+    # Lines of clubs left this season, by player: they count in "all competitions" too
+    left_vals = {}
     for r in rows:
         kind = _kind(r)
         if kind not in _WORLD_STAT_KINDS:
@@ -1807,6 +1836,8 @@ def _world_stats(save, rows):
                 rating = (old[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
                 by_league[lkey] = list(map(add, old, vals))
                 by_league[lkey][ai] = rating
+        if left_ids and id(r) in left_ids and kind != "overall":
+            left_vals.setdefault(uid, []).append(vals)
         if key in acc:
             old = acc[key]
             ra, rb = old[ri], vals[ri]
@@ -1830,6 +1861,16 @@ def _world_stats(save, rows):
         rating = (cur[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
         acc[(uid, overall)] = [a + b for a, b in zip(cur, vals)]
         acc[(uid, overall)][ai] = rating
+    # A player with an "all competitions" line now: add the clubs he left this season
+    for uid, more in left_vals.items():
+        if uid not in has_overall:
+            continue
+        for vals in more:
+            cur = acc[(uid, overall)]
+            ra, rb = cur[ri], vals[ri]
+            rating = (cur[ai] * ra + vals[ai] * rb) / (ra + rb) if ra + rb else 0
+            acc[(uid, overall)] = [a + b for a, b in zip(cur, vals)]
+            acc[(uid, overall)][ai] = rating
     out = []
     for (uid, k), vals in acc.items():
         out.append([uid, k, *[round(v, 2) if type(v) is float else v for v in vals]])
@@ -2165,7 +2206,11 @@ def extract(path, check=None, report=False, out_path=None, skip_years=None):
             season_stats_world = season_stats
             out["statsSplitError"] = str(e)
         try:
-            out["worldStats"] = _world_stats(save, season_stats_world)
+            try:
+                left = _left_this_season(history)
+            except Exception:  # no history read: nothing to add
+                left = ()
+            out["worldStats"] = _world_stats(save, season_stats_world, left)
         except Exception as e:  # a bonus: never lose the import over it
             out["worldStats"] = None
             out["worldStatsError"] = str(e)
