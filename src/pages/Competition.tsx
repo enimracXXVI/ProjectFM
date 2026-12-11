@@ -29,6 +29,7 @@ import {
 import { useSeasonStats, useStatsSeasons, useWorld } from '../world/hooks'
 import { seasonText } from '../data/seasons'
 import { topLeagueStats } from '../world/benchmarks'
+import { hasLeagueLines } from '../world/stats'
 import { useMemo } from 'react'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
@@ -443,9 +444,11 @@ function LeaguePlayers({ file, comp }: { file: CompetitionsFile; comp: SaveCompe
   // league each player's games were in, wherever he plays now
   const season = file.season != null && seasons?.includes(file.season) ? file.season : null
   const { data: statsFile, isPending } = useSeasonStats(career.id, season)
-  const usable = !!statsFile?.league
+  // A file whose league lines are all missing (FM 27.2 saves read by fmsave 0.18.1) is not
+  // usable: the per-match records are shown instead
+  const usable = hasLeagueLines(statsFile)
   const all = useMemo(() => {
-    if (!world || !statsFile?.league || comp.databaseId == null) return null
+    if (!world || !statsFile || !hasLeagueLines(statsFile) || comp.databaseId == null) return null
     const stats = topLeagueStats(statsFile, [comp.databaseId])
     const out: Leader[] = []
     for (const r of world.file.rows) {

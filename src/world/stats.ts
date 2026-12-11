@@ -33,9 +33,11 @@ export const STATS_FORMAT = 50
  * replaces it.
  */
 export const isCurrentStats = (file: SeasonStatsFile | null | undefined) =>
-  !!file?.league &&
-  (Object.keys(file.league).length > 0 || (file.split?.length ?? 0) > 0) &&
-  (file.reader ?? 0) >= STATS_FORMAT
+  hasLeagueLines(file) && (file?.reader ?? 0) >= STATS_FORMAT
+
+/** The file says which league players' games were in (not an empty league list). */
+export const hasLeagueLines = (file: SeasonStatsFile | null | undefined) =>
+  !!file?.league && (Object.keys(file.league).length > 0 || (file.split?.length ?? 0) > 0)
 
 export type StatKind = 'overall' | 'league' | 'cup' | 'continental'
 export const STAT_KINDS: [StatKind, string][] = [
