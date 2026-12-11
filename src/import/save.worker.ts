@@ -28,6 +28,8 @@ interface PyodideLike {
       outPath?: string,
       /** History years the app already holds in the current format (JSON list). */
       skipYears?: string,
+      /** "all", or "main" / "side" for two readers at once. */
+      part?: string,
     ) => string | null
   }
 }
@@ -84,6 +86,8 @@ self.onmessage = async (
     /** Build the League report (every club's league and the evidence). */
     report?: boolean
     skipYears?: number[]
+    /** Two readers at once: "main" (all but competitions, staff, scouts) or "side" (those). */
+    part?: 'all' | 'main' | 'side'
   }>,
 ) => {
   try {
@@ -122,6 +126,7 @@ self.onmessage = async (
       !!e.data.report,
       '/tmp/out.json',
       JSON.stringify(e.data.skipYears ?? []),
+      e.data.part ?? 'all',
     )
     const raw = new TextDecoder().decode(py.FS.readFile('/tmp/out.json'))
     py.FS.unlink('/tmp/out.json')
@@ -138,14 +143,27 @@ self.onmessage = async (
       )
     }
     const read = performance.now()
-    // Every player, in the same shape as a Reader dump: squad import and world database
-    const dump = dumpFromSave(data)
-    delete data.dump
-    const summary = summarizeDump(dump, e.data.knownUids)
     const gzip = (value: unknown) =>
       new Response(
         new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream('gzip')),
       ).blob()
+    if (e.data.part === 'side') {
+      // The second reader: competitions, staff and scouts, World Staff as its file
+      const staffWorld = data.worldStaff ? await gzip(data.worldStaff) : null
+      const staffCount = data.worldStaff?.rows.length ?? 0
+      delete data.worldStaff
+      data.timings = {
+        'loading the 2nd reader': Math.round((booted - t0) / 100) / 10,
+        ...data.timings,
+        'building World Staff file': Math.round((performance.now() - read) / 100) / 10,
+      }
+      self.postMessage({ ok: true, data, staffWorld, staffCount })
+      return
+    }
+    // Every player, in the same shape as a Reader dump: squad import and world database
+    const dump = dumpFromSave(data)
+    delete data.dump
+    const summary = summarizeDump(dump, e.data.knownUids)
     const world = await gzip(buildWorld(dump))
     // Every player's season stats: stored as their own file, not kept in memory
     const stats = data.worldStats ? await gzip(data.worldStats) : null

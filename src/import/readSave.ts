@@ -46,6 +46,57 @@ function runReader(
   report?: boolean,
   skipYears?: number[],
 ): Promise<Omit<ReadSaveResult, 'reader'> & { readerVersion: string }> {
+  // Two readers at once where the device can take it: the second reads competitions, staff
+  // and scouts while the first reads the rest (the same result, in less time)
+  if (!check && !report && twoReaders())
+    return (
+      Promise.all([
+        runPart(file, knownUids, onStage, copy, skipYears, 'main'),
+        runPart(file, knownUids, () => {}, copy, skipYears, 'side'),
+      ])
+        .then(([main, side]) => {
+          const s = side.data
+          const data = { ...main.data }
+          for (const k of [
+            'competitions',
+            'competitionsError',
+            'staff',
+            'staffError',
+            'worldStaffError',
+            'scouts',
+            'scoutsError',
+          ] as const)
+            if (k in s)
+              (data as unknown as Record<string, unknown>)[k] = (
+                s as unknown as Record<string, unknown>
+              )[k]
+          data.timings = { ...main.data.timings, ...s.timings }
+          return { ...main, data, staffWorld: side.staffWorld, staffCount: side.staffCount }
+        })
+        // Not enough memory for two, or one failed: one reader, as before
+        .catch(() => runPart(file, knownUids, onStage, copy, skipYears, 'all'))
+    )
+  return runPart(file, knownUids, onStage, copy, skipYears, 'all', check, report)
+}
+
+/** A computer (not a phone or tablet) with cores to spare: two readers at once. */
+function twoReaders(): boolean {
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  if (/Mobi|Android|iPhone|iPad/i.test(nav.userAgent)) return false
+  if ((nav.hardwareConcurrency ?? 0) < 4) return false
+  return (nav.deviceMemory ?? 8) >= 8
+}
+
+function runPart(
+  file: File,
+  knownUids: number[],
+  onStage: (stage: string) => void,
+  copy: ReaderCopy,
+  skipYears: number[] | undefined,
+  part: 'all' | 'main' | 'side',
+  check?: string,
+  report?: boolean,
+): Promise<Omit<ReadSaveResult, 'reader'> & { readerVersion: string }> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./save.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (
@@ -86,6 +137,7 @@ function runReader(
       check,
       report,
       skipYears,
+      part,
       base: new URL(import.meta.env.BASE_URL, location.href).href,
     })
   })

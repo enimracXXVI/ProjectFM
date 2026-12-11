@@ -2053,8 +2053,11 @@ def _future_moves(c, today):
     return out
 
 
-def extract(path, check=None, report=False, out_path=None, skip_years=None):
-    """The save as JSON text; with out_path, written to that file instead (returns None)."""
+def extract(path, check=None, report=False, out_path=None, skip_years=None, part="all"):
+    """The save as JSON text; with out_path, written to that file instead (returns None).
+
+    part: "all"; or, for two readers at once, "main" (everything but competitions, staff and
+    scouts) and "side" (only those): together the same as "all"."""
     # Seconds each part of the reading took (shown in the import result)
     timings, clock = {}, [time.perf_counter()]
 
@@ -2067,6 +2070,14 @@ def extract(path, check=None, report=False, out_path=None, skip_years=None):
     if isinstance(skip_years, str):  # from the app: JSON text
         skip_years = json.loads(skip_years)
     with fmsave.open(path) as save:
+        if part == "side":
+            clubs = save.managed_clubs()
+            if not clubs:
+                raise ValueError("No managed club found in this save.")
+            out = {"reader": READER_VERSION}
+            _side(save, clubs[0].club_uid, clubs[0].club_name, out, mark)
+            out["timings"] = timings
+            return _write(out, out_path)
         # First, so the contract records are noted the one time fmsave reads them
         try:
             extras = _squad_numbers_and_morale(save)
@@ -2286,40 +2297,50 @@ def extract(path, check=None, report=False, out_path=None, skip_years=None):
             out["tactics"] = None
             out["tacticsError"] = str(e)
         mark("tactics")
-        try:
-            out["competitions"] = _competitions(save, club_uid, clubs[0].club_name)
-        except Exception as e:  # never lose the rest of the import over it
-            out["competitions"] = None
-            out["competitionsError"] = str(e)
-        mark("competitions")
-        try:
-            out["staff"] = _all_staff(save, club_uid)
-        except Exception as e:
-            out["staff"] = []
-            out["staffError"] = str(e)
-        try:
-            out["worldStaff"] = _world_staff(save, club_uid)
-        except Exception as e:  # a bonus: never lose the import over it
-            out["worldStaff"] = None
-            out["worldStaffError"] = str(e)
-        try:
-            out["scouts"] = _scouts(save, club_uid)
-        except Exception as e:  # scouts are a bonus: never lose the squad import over them
-            out["scouts"] = []
-            out["scoutsError"] = str(e)
-        mark("staff and scouts")
+        if part != "main":
+            _side(save, club_uid, clubs[0].club_name, out, mark)
         out["timings"] = timings
-        text = json.dumps(out, default=_plain)
-        if out_path is None:
-            return text
-        # In pieces: the browser gets the result as a file, never as one giant string
-        # (a 312-million-character string reached the browser as garbage)
-        del out
-        step = 16 * 1024 * 1024
-        with open(out_path, "wb") as f:
-            for i in range(0, len(text), step):
-                f.write(text[i : i + step].encode("utf-8"))
-        return None
+        return _write(out, out_path)
+
+
+def _write(out, out_path):
+    text = json.dumps(out, default=_plain)
+    if out_path is None:
+        return text
+    # In pieces: the browser gets the result as a file, never as one giant string
+    # (a 312-million-character string reached the browser as garbage)
+    del out
+    step = 16 * 1024 * 1024
+    with open(out_path, "wb") as f:
+        for i in range(0, len(text), step):
+            f.write(text[i : i + step].encode("utf-8"))
+    return None
+
+
+def _side(save, club_uid, club_name, out, mark):
+    """Competitions, staff and scouts (the second reader's part)."""
+    try:
+        out["competitions"] = _competitions(save, club_uid, club_name)
+    except Exception as e:  # never lose the rest of the import over it
+        out["competitions"] = None
+        out["competitionsError"] = str(e)
+    mark("competitions")
+    try:
+        out["staff"] = _all_staff(save, club_uid)
+    except Exception as e:
+        out["staff"] = []
+        out["staffError"] = str(e)
+    try:
+        out["worldStaff"] = _world_staff(save, club_uid)
+    except Exception as e:  # a bonus: never lose the import over it
+        out["worldStaff"] = None
+        out["worldStaffError"] = str(e)
+    try:
+        out["scouts"] = _scouts(save, club_uid)
+    except Exception as e:  # scouts are a bonus: never lose the squad import over them
+        out["scouts"] = []
+        out["scoutsError"] = str(e)
+    mark("staff and scouts")
 
 
 if __name__ == "__main__":
