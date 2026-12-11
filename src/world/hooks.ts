@@ -5,6 +5,7 @@ import {
   lineFor,
   myLeagueId,
   nearLevelIds,
+  topLeagueIds,
   profileLines,
   worldBenchmarks,
   type Line,
@@ -119,8 +120,8 @@ export interface Benchmarks {
   world: WorldBenchmarks | null
   loading: boolean
   /**
-   * Compared with your league's level: the leagues whose regulars set the scale (and the
-   * lines). Null when comparing with the top leagues.
+   * The leagues whose regulars players are ranked against: the top leagues, or the leagues
+   * at your league's level (they set the lines too). Null when not known (everyone).
    */
   within: ReadonlySet<number> | null
   /** Your league and the leagues compared with, by id (shown in the filter). */
@@ -148,12 +149,25 @@ export function useBenchmarks(careerId: string): Benchmarks {
     () => (atLevel && file ? nearLevelIds(file.leagues, myLeague, benchmarks.topLeagues) : []),
     [atLevel, file, myLeague, benchmarks.topLeagues],
   )
-  const within = useMemo(
-    () => (atLevel && levelLeagues.length ? new Set(levelLeagues) : null),
-    [atLevel, levelLeagues],
-  )
   const seasons = useStatsSeasons(careerId)
   const top = useTopLeagues(careerId)
+  // The top leagues players are ranked against: the latest stored season's (Settings ›
+  // Benchmarks), else today's strongest
+  const topNow = useMemo(() => {
+    const years = Object.keys(top.data ?? {})
+      .filter((y) => top.data?.[y]?.length)
+      .sort((a, b) => Number(b) - Number(a))
+    return years.length
+      ? top.data![years[0]]
+      : file
+        ? topLeagueIds(file.leagues, benchmarks.topLeagues)
+        : []
+  }, [top.data, file, benchmarks.topLeagues])
+  // The same leagues set the lines and rank the players
+  const within = useMemo(() => {
+    const ids = atLevel ? levelLeagues : topNow
+    return ids.length ? new Set(ids) : null
+  }, [atLevel, levelLeagues, topNow])
   const files = useQueries({
     queries: (isWorld ? (seasons.data ?? []) : []).map((season) => ({
       queryKey: ['seasonStats', careerId, season],
@@ -224,9 +238,12 @@ export function useProfileBench(
     () => ({
       lines: profile ? profileLines(profile, benchmarks.groups, line) : [],
       targets: profile ? profile.metrics.map((m) => m.target) : [],
-      source: within ? `${SOURCE_NAMES[source]} · your league's level` : SOURCE_NAMES[source],
+      source:
+        benchmarks.scope === 'level'
+          ? `${SOURCE_NAMES[source]} · your league's level`
+          : SOURCE_NAMES[source],
       within,
     }),
-    [profile, benchmarks.groups, line, source, within],
+    [profile, benchmarks.groups, benchmarks.scope, line, source, within],
   )
 }

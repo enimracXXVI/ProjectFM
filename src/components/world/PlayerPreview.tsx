@@ -72,12 +72,12 @@ export function PlayerPreview({
       pool,
       stats,
       reg,
-      config.pizza.pool === 'league' ? (row[28] ?? null) : null,
+      null,
       bench.lines,
     )
     const mine = parts.get(row[0]) ?? []
     return { parts: mine, poolSize, score: pizzaScore(mine), marks }
-  }, [profile, stats, reg, row, pool, config.pizza, bench.lines])
+  }, [profile, stats, reg, row, pool, bench.lines])
   const s = stats?.get(row[0])
   const slices = profile ? pizzaSlices(profile) : []
 

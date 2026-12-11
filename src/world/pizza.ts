@@ -12,15 +12,12 @@ import { DEFAULT_REGULAR_PCT, counted, mostlyReserve, type Regulars } from './re
 export interface PizzaSettings {
   /** Share of his league's minutes (0–100) that makes a player a regular: see regulars.ts. */
   regularPct: number
-  /** Who the pool holds: everyone in the world database, or the player's league only. */
-  pool: 'all' | 'league'
   /** Slice colour of each stat box (Shooting, Creating…). */
   colors: Record<string, string>
 }
 
 export const DEFAULT_PIZZA: PizzaSettings = {
   regularPct: DEFAULT_REGULAR_PCT,
-  pool: 'all',
   colors: {
     General: '#94a3b8',
     Shooting: '#ef4444',

@@ -352,19 +352,11 @@ export function PizzaSettingsPage() {
               className={input}
             />
           </label>
-          <label className="grid gap-1 text-sm">
-            <span className="text-muted">Pizza charts compare with</span>
-            <select
-              value={form.pool}
-              onChange={(e) => setForm({ ...form, pool: e.target.value as 'all' | 'league' })}
-              className="min-h-11 w-fit rounded-lg border border-border bg-surface-2 px-3 text-sm"
-            >
-              <option value="all">The regulars of every league who play the positions</option>
-              <option value="league">
-                Only the regulars of the player&apos;s league (Compare: the first player&apos;s)
-              </option>
-            </select>
-          </label>
+          <p className="text-sm text-muted">
+            Who players are ranked against, and where the average and elite lines come from, is one
+            setting for the whole app: World › Compare with (top leagues, or the leagues at your
+            league&apos;s level).
+          </p>
         </div>
       </SettingsSection>
       <SettingsSection id="pizza/colours" title="Pizza slice colours">

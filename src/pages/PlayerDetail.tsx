@@ -449,13 +449,11 @@ function SquadSeasonStats({ player }: { player: PlayerRow }) {
   if (player.fm_uid == null)
     return <p className="text-sm text-muted">No FM Unique ID yet: import your save first.</p>
   if (isPending) return <p className="text-sm text-muted">Opening the world database…</p>
-  const league = data?.file.rows.find((r) => r[0] === player.fm_uid)?.[28] ?? null
   return (
     <SeasonStatsPanel
       uid={player.fm_uid}
       positions={player.positions}
       pool={pool}
-      league={league}
       name={player.name}
     />
   )

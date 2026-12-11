@@ -44,7 +44,6 @@ export function SeasonStatsPanel({
   uid,
   positions,
   pool,
-  league = null,
   name = 'Player',
 }: {
   uid: number
@@ -52,8 +51,6 @@ export function SeasonStatsPanel({
   positions?: string | null
   /** Every player (id, positions, league) the profiles compare against. */
   pool?: PoolPlayer[]
-  /** His league (FM database id), for pizzas measured within his league. */
-  league?: number | null
   /** His name, beside his values. */
   name?: string
 }) {
@@ -106,12 +103,12 @@ export function SeasonStatsPanel({
       pool,
       statsIndex(file, kind),
       reg,
-      config.pizza.pool === 'league' ? league : null,
+      null,
       bench.lines,
     )
     const mine = parts.get(uid) ?? []
     return { parts: mine, poolSize, score: pizzaScore(mine), marks }
-  }, [file, pool, s, pizzaProfile, uid, kind, reg, config.pizza.pool, league, bench.lines])
+  }, [file, pool, s, pizzaProfile, uid, kind, reg, bench.lines])
   // Boxes of rows: totals (with per 90 where it means something), then shares
   const groups = useMemo(() => {
     if (!s) return []
@@ -259,7 +256,7 @@ export function SeasonStatsPanel({
                   series={[{ name, color: '#4aa3ff', parts: pizza.parts, score: pizza.score }]}
                   colors={config.pizza.colors}
                   bench={{ ...bench, marks: pizza.marks }}
-                  note={`Percentiles against ${pizza.poolSize} regulars who play ${pizzaProfile.name} positions${config.pizza.pool === 'league' && league ? ' in his league' : ''}. ${reg ? needText(reg, uid, s?.minutes) : ''} (Settings › Comparing players)`}
+                  note={`Percentiles against ${pizza.poolSize} regulars who play ${pizzaProfile.name} positions in ${config.benchmarks.scope === 'level' ? "the leagues at your league's level" : 'the top leagues'}. ${reg ? needText(reg, uid, s?.minutes) : ''} (World › Compare with)`}
                 />
               )
             }

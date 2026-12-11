@@ -243,13 +243,7 @@ export function WorldPlayer() {
       )}
 
       {tab === 'stats' && (
-        <SeasonStatsPanel
-          uid={p.id}
-          positions={p.positions}
-          pool={pool}
-          league={p.league}
-          name={p.name}
-        />
+        <SeasonStatsPanel uid={p.id} positions={p.positions} pool={pool} name={p.name} />
       )}
 
       {tab === 'notes' && <NotesPanel scope={{ kind: 'world', id: String(p.id), name: p.name }} />}

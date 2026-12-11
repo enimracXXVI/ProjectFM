@@ -128,7 +128,7 @@ export function worldFilterDefs(
           />
           <InfoTip
             label="About comparing"
-            text={`Who sets the scale for percentiles, profile scores and pizzas, and where the average and elite lines come from, for the whole app. Top leagues: the ${benchSet.topLeagues} strongest leagues (lines from ${SOURCE_NAMES.pdf} or worked out from your save). Your league's level: the ${benchSet.topLeagues} leagues closest in level to yours, lines worked out from your save, for lower-league saves (the number of leagues is in Settings › Benchmarks).`}
+            text={`Who sets the scale for percentiles, profile scores and pizzas, and where the average and elite lines come from, for the whole app. Top leagues: players ranked against the regulars of your top leagues (the latest season's list in Settings › Benchmarks), lines from ${SOURCE_NAMES.pdf} or worked out from your save. Your league's level: the ${benchSet.topLeagues} leagues closest in level to yours, lines worked out from your save, for lower-league saves (the number of leagues is in Settings › Benchmarks).`}
           />
         </span>
         {benchSet.scope === 'top' ? (
