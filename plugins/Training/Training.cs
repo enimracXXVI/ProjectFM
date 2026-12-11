@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.Training
 {
-    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.3.0")]
+    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.4.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -37,12 +37,13 @@ namespace ProjectFM.Training
     {
         public static float ListWidth = 45f;
         public static bool RowButtons = true, TopButtons = true;
-        public static Color PraiseColour = new Color(0.20f, 0.66f, 0.33f), CriticiseColour = new Color(0.80f, 0.26f, 0.21f);
+        public static Color ButtonColour = Color.white, IconColour = new Color(0.07f, 0.09f, 0.15f),
+            OffColour = new Color(0.42f, 0.45f, 0.50f);
         private static readonly string Path = System.IO.Path.Combine(Paths.ConfigPath, "projectFM.FM27.Training.cfg");
         private static ConfigFile cfg;
         private static ConfigEntry<float> width;
         private static ConfigEntry<bool> rows, tops;
-        private static ConfigEntry<string> praise, criticise;
+        private static ConfigEntry<string> button, icon, off;
         private static DateTime stamp;
 
         public static void Load()
@@ -55,8 +56,9 @@ namespace ProjectFM.Training
                 ListWidth = Math.Clamp(width.Value, 15f, 85f);
                 RowButtons = rows.Value;
                 TopButtons = tops.Value;
-                if (ColorUtility.TryParseHtmlString(praise.Value, out var p)) PraiseColour = p;
-                if (ColorUtility.TryParseHtmlString(criticise.Value, out var c)) CriticiseColour = c;
+                if (ColorUtility.TryParseHtmlString(button.Value, out var b)) ButtonColour = b;
+                if (ColorUtility.TryParseHtmlString(icon.Value, out var i)) IconColour = i;
+                if (ColorUtility.TryParseHtmlString(off.Value, out var o)) OffColour = o;
             }
             catch (Exception e) { Plugin.L.LogWarning("training: settings: " + e.Message); }
         }
@@ -67,10 +69,11 @@ namespace ProjectFM.Training
             const string S = "Individual training";
             width = cfg.Bind(S, "ListWidth", 45f, new ConfigDescription(
                 "Width of the player list, in % of the block (FM's own is 30)", new AcceptableValueRange<float>(15f, 85f)));
-            rows = cfg.Bind(S, "RowButtons", true, "FM's Praise / Criticise Training/Development buttons on each player's row");
+            rows = cfg.Bind(S, "RowButtons", true, "FM's Praise / Criticise Training/Development buttons at the end of each player's row");
             tops = cfg.Bind(S, "TopButtons", true, "The same buttons above each table, for FM's ticked players");
-            praise = cfg.Bind(S, "PraiseColour", "#33A854", "Praise button colour (#RRGGBB)");
-            criticise = cfg.Bind(S, "CriticiseColour", "#CC4236", "Criticise button colour (#RRGGBB)");
+            button = cfg.Bind(S, "ButtonColour", "#FFFFFF", "Button colour (#RRGGBB)");
+            icon = cfg.Bind(S, "IconColour", "#111827", "Icon colour on the button (#RRGGBB)");
+            off = cfg.Bind(S, "UnavailableColour", "#6B7280", "Icon colour when FM does not offer the action for that player (#RRGGBB)");
             CarryOver();
         }
 
@@ -93,8 +96,6 @@ namespace ProjectFM.Training
                     bool on = v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1" || v.Equals("yes", StringComparison.OrdinalIgnoreCase);
                     if (k == "rowbuttons") rows.Value = on;
                     if (k == "topbuttons") tops.Value = on;
-                    if (k == "praisecolour") praise.Value = v;
-                    if (k == "criticisecolour") criticise.Value = v;
                     if (k == "listwidth" && float.TryParse(v.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n))
                         width.Value = Math.Clamp(n, 15f, 85f);
                 }
@@ -166,24 +167,33 @@ namespace ProjectFM.Training
             foreach (var filter in FindAll(list, "Filter"))
                 Child(filter.parent, TopMark)?.RemoveFromHierarchy();
 
-            // On each row, after the player's name: FM's buttons for that row's player
+            // At the end of each row, two columns: FM's buttons for that row's player
             foreach (var row in Rows(list))
             {
                 var player = Find(row, "RightClickMenuBinding", 0);
                 var cell = player == null ? null : Up(player, "streamed-table__cell");
-                var holder = cell == null ? null : (cell.childCount > 0 ? cell[0] : null);
-                if (holder == null) continue;
-                var mine = Child(holder, RowMark);
+                // Before 2.4 they sat after the name
+                var old = cell != null && cell.childCount > 0 ? Child(cell[0], RowMark) : null;
+                old?.RemoveFromHierarchy();
+                if (cell == null) continue;
+                var mine = Child(row, RowMark);
                 if (!Settings.RowButtons) { mine?.RemoveFromHierarchy(); continue; }
                 if (mine == null)
                 {
                     mine = Pair(RowMark, "binding");
-                    holder.Add(mine);
+                    row.Add(mine);
                     Bind(mine);
+                    if (!toldRow)
+                    {
+                        toldRow = true;
+                        Plugin.L.LogInfo($"training: row {row.layout.width:0} wide, {row.childCount} children; buttons at its end");
+                    }
                 }
                 Compact(mine);
             }
         }
+
+        private static bool toldRow;
 
         /// <summary>FM's Praise and Criticise Training/Development buttons for the players at a path.</summary>
         [HideFromIl2Cpp]
@@ -194,17 +204,32 @@ namespace ProjectFM.Training
             box.style.alignSelf = Align.Center;
             box.style.alignItems = Align.Center;
             box.style.flexShrink = 0f;
-            box.style.marginLeft = 6;
-            box.style.marginRight = 6;
+            box.style.marginLeft = StyleKeyword.Auto;
+            box.style.marginRight = 8;
             foreach (var id in new[] { PraiseAction, CriticiseAction })
             {
+                // A fixed slot per action, so the columns line up whether FM offers it or not
+                var slot = new VisualElement { name = "pfm-train-slot" };
+                slot.style.width = SlotWidth;
+                slot.style.height = 30;
+                slot.style.marginLeft = 8;
+                slot.style.flexShrink = 0f;
+                slot.style.alignItems = Align.Center;
+                slot.style.justifyContent = Justify.Center;
                 var b = new FM.UI.FMActionButton();
                 b.ActionId = (FM.GamePlugin.ActionID)id;
                 b.RecordsBinding = new SI.Bindable.BindingPath(records);
                 b.ShowOnlyFirstButton = true;
-                b.style.marginLeft = 2;
-                b.style.marginRight = 2;
-                box.Add(b);
+                slot.Add(b);
+                // FM's icon, greyed, when it does not offer the action for this player
+                var offIcon = new VisualElement { name = "pfm-train-off" };
+                offIcon.style.width = 18;
+                offIcon.style.height = 18;
+                offIcon.style.position = Position.Absolute;
+                offIcon.style.display = DisplayStyle.None;
+                offIcon.pickingMode = PickingMode.Ignore;
+                slot.Add(offIcon);
+                box.Add(slot);
             }
             return box;
         }
@@ -213,7 +238,7 @@ namespace ProjectFM.Training
         {
             for (int i = 0; i < box.childCount; i++)
             {
-                var b = box[i].TryCast<FM.UI.FMActionButton>();
+                var b = box[i].childCount > 0 ? box[i][0].TryCast<FM.UI.FMActionButton>() : null;
                 try { b?.BindToData(); } catch (Exception e) { Plugin.L.LogWarning("training: button: " + e.Message); }
             }
             if (!toldButtons) { toldButtons = true; Plugin.L.LogInfo("training: FM's praise/criticise buttons added"); }
@@ -221,18 +246,65 @@ namespace ProjectFM.Training
 
         private static bool toldButtons;
 
+        private const float SlotWidth = 36;
+        // FM's icon of each action, taken from a button FM shows, for the greyed ones
+        private static readonly Background[] icons = new Background[2];
+
         /// <summary>
         /// FM draws each button with its icon and "Praise/Criticise Training/Development": only the
-        /// icon is kept, on green (praise) or red (criticise); FM's full text stays as the tooltip.
+        /// icon is kept, dark on a light square; FM's full text stays as the tooltip. Where FM
+        /// offers no button (the action is not available for that player) its icon shows greyed.
         /// </summary>
         private static void Compact(VisualElement box)
         {
-            for (int i = 0; i < box.childCount; i++)
+            for (int i = 0; i < box.childCount && i < 2; i++)
             {
-                var action = box[i];
-                var colour = i == 0 ? Settings.PraiseColour : Settings.CriticiseColour;
-                Style(action, colour, 0);
+                var slot = box[i];
+                if (slot.childCount < 2) continue;
+                var action = slot[0];
+                var offIcon = slot[1];
+                Style(action, Settings.ButtonColour, 0);
+                Tint(action, Settings.IconColour, 0);
+                bool shown = Shows(action, 0);
+                if (shown && icons[i] == null) icons[i] = IconOf(action, 0);
+                if (!shown && icons[i] != null)
+                {
+                    offIcon.style.backgroundImage = new StyleBackground(icons[i]);
+                    offIcon.style.unityBackgroundImageTintColor = Settings.OffColour;
+                    offIcon.style.display = DisplayStyle.Flex;
+                }
+                else offIcon.style.display = DisplayStyle.None;
             }
+        }
+
+        /// <summary>Whether FM draws a button here (something visible with a size).</summary>
+        private static bool Shows(VisualElement e, int depth)
+        {
+            if (depth > 30 || e.resolvedStyle.display == DisplayStyle.None) return false;
+            if (depth > 0 && e.layout.width > 1 && e.layout.height > 1) return true;
+            for (int i = 0; i < e.childCount; i++) if (Shows(e[i], depth + 1)) return true;
+            return false;
+        }
+
+        private static Background IconOf(VisualElement e, int depth)
+        {
+            if (depth > 30) return null;
+            var bg = e.resolvedStyle.backgroundImage;
+            if (bg.texture != null || bg.sprite != null || bg.vectorImage != null || bg.renderTexture != null) return bg;
+            for (int i = 0; i < e.childCount; i++) { var r = IconOf(e[i], depth + 1); if (r != null) return r; }
+            return null;
+        }
+
+        /// <summary>The icon (any image under the button) in the icon colour.</summary>
+        private static void Tint(VisualElement e, Color colour, int depth)
+        {
+            if (depth > 30) return;
+            var bg = e.resolvedStyle.backgroundImage;
+            if (bg.texture != null || bg.sprite != null || bg.vectorImage != null || bg.renderTexture != null)
+                e.style.unityBackgroundImageTintColor = colour;
+            var img = e.TryCast<Image>();
+            if (img != null) img.tintColor = colour;
+            for (int i = 0; i < e.childCount; i++) Tint(e[i], colour, depth + 1);
         }
 
         private static void Style(VisualElement e, Color colour, int depth)
@@ -261,7 +333,9 @@ namespace ProjectFM.Training
                 st.backgroundColor = colour;
                 var b = new StyleColor(colour);
                 st.borderTopColor = b; st.borderBottomColor = b; st.borderLeftColor = b; st.borderRightColor = b;
-                st.paddingLeft = 4; st.paddingRight = 4; st.paddingTop = 2; st.paddingBottom = 2;
+                st.paddingLeft = 6; st.paddingRight = 6; st.paddingTop = 4; st.paddingBottom = 4;
+                st.borderTopLeftRadius = 4; st.borderTopRightRadius = 4;
+                st.borderBottomLeftRadius = 4; st.borderBottomRightRadius = 4;
                 st.minWidth = 0; st.width = StyleKeyword.Auto;
                 st.flexGrow = 0; st.flexShrink = 0;
                 st.marginLeft = 1; st.marginRight = 1;
