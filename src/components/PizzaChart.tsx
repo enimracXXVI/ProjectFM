@@ -50,6 +50,25 @@ const GAP = 0.025
 const PAD = 64
 const pctOf = (v: number) => ((v + PAD) / (SIZE + 2 * PAD)) * 100
 
+/**
+ * A slice label on one line, or two as even as can be; a word of 1–2 characters ("%", "xG")
+ * stays with the word before it, never alone on a line.
+ */
+export function labelLines(label: string): string[] {
+  const words: string[] = []
+  for (const w of label.split(' '))
+    if (w.length <= 2 && words.length) words[words.length - 1] += ' ' + w
+    else words.push(w)
+  if (label.length <= 11 || words.length < 2) return [label]
+  let best = 1
+  for (let i = 1; i < words.length; i++) {
+    const worst = (k: number) =>
+      Math.max(words.slice(0, k).join(' ').length, words.slice(k).join(' ').length)
+    if (worst(i) < worst(best)) best = i
+  }
+  return [words.slice(0, best).join(' '), words.slice(best).join(' ')]
+}
+
 /** Percentile points within which players' arcs would sit on top of each other. */
 const CLOSE = 3
 const LANE_GAP = 0.03
@@ -183,14 +202,7 @@ export function PizzaChart({
                 const [lx, ly] = polar(R + 18, mid)
                 const cos = Math.cos(mid)
                 const anchor = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end'
-                const words = s.label.split(' ')
-                const lines =
-                  s.label.length > 11 && words.length > 1
-                    ? [
-                        words.slice(0, Math.ceil(words.length / 2)).join(' '),
-                        words.slice(Math.ceil(words.length / 2)).join(' '),
-                      ]
-                    : [s.label]
+                const lines = labelLines(s.label)
                 return (
                   <g
                     key={s.key}
