@@ -354,19 +354,33 @@ export function bracket(rounds: CupRound[]): BracketColumn[] | null {
   const ko = rounds.filter((r) => !r.league && r.phase === null && r.ties.length)
   if (!ko.length) return null
   const chain = [ko[ko.length - 1]]
+  // The last round can be drawn only in part (Champions League quarter-finals: a tie is in
+  // the save once both its clubs are through): its places are then half the round before's
+  let size = chain[0].ties.length
   for (let i = ko.length - 2; i >= 0; i--) {
     const r = ko[i]
     const next = chain[0]
-    if (r.ties.length > next.ties.length * 2) break
+    const partial =
+      chain.length === 1 && r.ties.length % 2 === 0 && next.ties.length < r.ties.length / 2
+    if (r.ties.length > next.ties.length * 2 && !partial) break
     const nextClubs = new Set(next.ties.flatMap((t) => [t.a.club, t.b.club]))
     const winners = r.ties.map(tieWinner).filter((w) => w !== null)
     if (!winners.length || winners.some((w) => !nextClubs.has(w))) break
+    if (partial) size = r.ties.length / 2
     chain.unshift(r)
   }
   // Last real round in its own order, then each earlier round placed under the ties it feeds
   const last = chain.length - 1
   const columns: BracketColumn[] = []
-  columns[last] = { name: chain[last].name, slots: chain[last].ties.map((tie) => ({ tie })) }
+  // Places not drawn yet: filled with the clubs going through, once the round before is laid out
+  const pending = new Set<BracketSlot>()
+  const lastSlots: BracketSlot[] = chain[last].ties.map((tie) => ({ tie }))
+  while (lastSlots.length < size) {
+    const slot: BracketSlot = { tie: null, a: null, b: null }
+    pending.add(slot)
+    lastSlots.push(slot)
+  }
+  columns[last] = { name: chain[last].name, slots: lastSlots }
   for (let k = last - 1; k >= 0; k--) {
     const pool = [...chain[k].ties]
     const take = (club: number | null | undefined) => {
@@ -386,6 +400,11 @@ export function bracket(rounds: CupRound[]): BracketColumn[] | null {
       if (i >= 0) slots[i] = { tie }
     }
     columns[k] = { name: chain[k].name, slots }
+    columns[k + 1].slots.forEach((s, i) => {
+      if (!pending.has(s)) return
+      s.a = sideOf(slots[2 * i]?.tie ?? null)
+      s.b = sideOf(slots[2 * i + 1]?.tie ?? null)
+    })
   }
   // Rounds still to come, down to the final
   while (columns.at(-1)!.slots.length > 1) {
