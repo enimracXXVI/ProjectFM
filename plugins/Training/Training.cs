@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.Training
 {
-    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.4.0")]
+    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.4.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -167,6 +167,8 @@ namespace ProjectFM.Training
             foreach (var filter in FindAll(list, "Filter"))
                 Child(filter.parent, TopMark)?.RemoveFromHierarchy();
 
+            // A table header with its own "Praise" column (Kojuro's skin)
+            bool skinColumns = HeaderSays(list, "Praise", 0);
             // At the end of each row, two columns: FM's buttons for that row's player
             foreach (var row in Rows(list))
             {
@@ -177,7 +179,13 @@ namespace ProjectFM.Training
                 old?.RemoveFromHierarchy();
                 if (cell == null) continue;
                 var mine = Child(row, RowMark);
-                if (!Settings.RowButtons) { mine?.RemoveFromHierarchy(); continue; }
+                // A skin that already has FM's own Praise / Criticise columns (Kojuro's): none of ours
+                if (!Settings.RowButtons || skinColumns || HasOwnButtons(row, 0))
+                {
+                    if (mine != null && !toldSkin) { toldSkin = true; Plugin.L.LogInfo("training: the skin has its own praise/criticise columns: ours left out"); }
+                    mine?.RemoveFromHierarchy();
+                    continue;
+                }
                 if (mine == null)
                 {
                     mine = Pair(RowMark, "binding");
@@ -193,7 +201,31 @@ namespace ProjectFM.Training
             }
         }
 
-        private static bool toldRow;
+        private static bool toldRow, toldSkin;
+
+        /// <summary>A text that is exactly `word`, outside the table's rows and our buttons.</summary>
+        private static bool HeaderSays(VisualElement e, string word, int depth)
+        {
+            if (depth > 40 || e.name == RowMark || e.ClassListContains("streamed-table__row")) return false;
+            var t = e.TryCast<TextElement>();
+            if (t != null && string.Equals(t.text?.Trim(), word, StringComparison.OrdinalIgnoreCase)) return true;
+            for (int i = 0; i < e.childCount; i++) if (HeaderSays(e[i], word, depth + 1)) return true;
+            return false;
+        }
+
+        /// <summary>FM's praise or criticise button in the row that is not ours.</summary>
+        private static bool HasOwnButtons(VisualElement e, int depth)
+        {
+            if (depth > 30 || e.name == RowMark) return false;
+            var b = e.TryCast<FM.UI.FMActionButton>();
+            if (b != null)
+            {
+                var id = (uint)b.ActionId;
+                if (id == PraiseAction || id == CriticiseAction) return true;
+            }
+            for (int i = 0; i < e.childCount; i++) if (HasOwnButtons(e[i], depth + 1)) return true;
+            return false;
+        }
 
         /// <summary>FM's Praise and Criticise Training/Development buttons for the players at a path.</summary>
         [HideFromIl2Cpp]
