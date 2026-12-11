@@ -16,7 +16,7 @@ interface PizzaBench {
 }
 
 /** The zones of every slice: below average, average (to elite), elite. */
-const TIER_COLORS = ['#94a3b8', '#34d399', '#fbbf24'] as const
+const TIER_COLORS = ['#64748b', '#10b981', '#f59e0b'] as const
 /** Where a slice without benchmark lines puts average and elite (percentiles). */
 const AVG_PCT = 50
 const ELITE_PCT = 90
@@ -165,18 +165,6 @@ export function PizzaChart({
               aria-label={`Pizza chart: ${series.map((s) => s.name).join(', ')}`}
               onPointerLeave={() => setActive(null)}
             >
-              {/* Recessive rings at 25, 50, 75, 100 */}
-              {[25, 50, 75, 100].map((p) => (
-                <circle
-                  key={p}
-                  cx={C}
-                  cy={C}
-                  r={radius(p)}
-                  fill="none"
-                  stroke="var(--color-border)"
-                  strokeDasharray={p === 100 ? undefined : '2 3'}
-                />
-              ))}
               {order.map((i) => {
                 const s = slices[i]
                 const [a1, a2, mid] = angles[i]
@@ -211,18 +199,28 @@ export function PizzaChart({
                   >
                     {/* Whole slice: hit area and faint background */}
                     <path d={sector(R0, R, a1, a2)} fill={colour} fillOpacity={0.08} />
-                    {/* The three zones, the whole slice */}
-                    {tiers.map(([from, to], k) =>
-                      to > from ? (
-                        <path
-                          key={k}
-                          d={sector(radius(from), radius(to), a1, a2)}
-                          fill={TIER_COLORS[k]}
-                          fillOpacity={lit ? 0.4 : 0.22}
-                        />
-                      ) : null,
-                    )}
-                    {/* Every player: an arc at his percentile (dark edge so it reads on any zone) */}
+                    {/* The three zones, the whole slice, solid; the slices not hovered darker */}
+                    <g style={lit ? undefined : { filter: 'brightness(0.55)' }}>
+                      {tiers.map(([from, to], k) =>
+                        to > from ? (
+                          <path
+                            key={k}
+                            d={sector(radius(from), radius(to), a1, a2)}
+                            fill={TIER_COLORS[k]}
+                          />
+                        ) : null,
+                      )}
+                    </g>
+                    {/* 25, 50, 75 over the zones */}
+                    {[25, 50, 75].map((p) => (
+                      <path
+                        key={p}
+                        d={arc(radius(p), a1, a2)}
+                        fill="none"
+                        stroke="rgba(15,23,42,0.45)"
+                        strokeDasharray="2 3"
+                      />
+                    ))}
                     {/* Players within CLOSE of each other share the slice's width, side by side */}
                     {series.map((o, k) => {
                       const pct = o.parts[i]?.pct
@@ -239,8 +237,8 @@ export function PizzaChart({
                           <path
                             d={d}
                             fill="none"
-                            stroke="rgba(0,0,0,0.55)"
-                            strokeWidth={6}
+                            stroke="rgba(2,6,23,0.85)"
+                            strokeWidth={7}
                             strokeLinecap="round"
                           />
                           <path
@@ -379,10 +377,7 @@ export function PizzaChart({
               ))}
               {TIER_COLORS.map((c, k) => (
                 <span key={c} className="inline-flex items-center gap-1">
-                  <span
-                    className="size-2.5 rounded-sm"
-                    style={{ backgroundColor: c, opacity: 0.6 }}
-                  />
+                  <span className="size-2.5 rounded-sm" style={{ backgroundColor: c }} />
                   {['Below average', 'Average', 'Elite'][k]}
                 </span>
               ))}
