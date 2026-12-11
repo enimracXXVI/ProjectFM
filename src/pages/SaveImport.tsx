@@ -130,107 +130,132 @@ export function SaveImport({
         target = await updateCareer(target.id, { club: data.club })
       const result = await importFmSave({ career: target, data, summary, fileName })
       mark('squad and staff')
-      await uploadWorld(target.id, world)
-      mark('uploading World')
-      if (staffWorld) {
-        await uploadWorldStaff(target.id, staffWorld)
-        await qc.invalidateQueries({ queryKey: ['worldStaff', target.id] })
+      // The rest does not depend on each other: all at once (each step's own seconds)
+      const timed = async <T,>(name: string, run: () => Promise<T>): Promise<T> => {
+        const t = performance.now()
+        try {
+          return await run()
+        } finally {
+          saving[name] = Math.round((performance.now() - t) / 100) / 10
+        }
       }
-      mark('uploading World Staff')
+      const season = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
+      const worldDone = timed('uploading World', () => uploadWorld(target.id, world))
+      const staffDone = timed('uploading World Staff', async () => {
+        if (staffWorld) {
+          await uploadWorldStaff(target.id, staffWorld)
+          await qc.invalidateQueries({ queryKey: ['worldStaff', target.id] })
+        }
+      })
       // This season's stats of every player, replacing the season's earlier copy. The season
       // follows the game date too: a save from the new season's first day must not replace
       // last season's stats with the new season's empty ones
-      const season = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
-      if (stats && season !== null) {
-        await uploadSeasonStats(target.id, season, stats)
-        await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
-        await qc.invalidateQueries({ queryKey: ['seasonStats', target.id, season] })
-      }
-      mark('uploading season stats')
-      // Every player's CA for this season (CA swings): a bonus, never loses the import
-      if (season !== null)
-        try {
-          const w = await readWorldBlob(world)
-          await saveCaSeason(target.id, season, caOfRows(w.rows), data.gameDate ?? null)
-          await qc.invalidateQueries({ queryKey: ['caHistory', target.id] })
-        } catch {
-          // Next import stores it
+      const statsDone = timed('uploading season stats', async () => {
+        if (stats && season !== null) {
+          await uploadSeasonStats(target.id, season, stats)
+          await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
+          await qc.invalidateQueries({ queryKey: ['seasonStats', target.id, season] })
         }
-      mark('CA history')
-      const past = await storeHistory(
-        target,
-        season,
-        history ?? null,
-        historyYear,
-        data.worldHistoryError,
-        seasonYear(target.start_season) ?? seasonYear(target.current_season),
-      )
-      if (past.lines.some((l) => l.done === 'stored')) {
-        await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
-        await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
-      }
-      // Each season stored gets its top leagues (by level today) the first time; they stay
-      // with it after (benchmarks from your world, Settings > Benchmarks)
-      try {
-        const stored = [
-          ...(stats && season !== null ? [season] : []),
-          ...past.lines.flatMap((l) => (l.season !== null ? [l.season] : [])),
-        ]
-        const tops = await loadTopLeagues(target.id)
-        const missing = stored.filter((y) => !tops[String(y)]?.length)
-        if (missing.length) {
-          const w = await loadWorld(target.id)
-          const levels = w && withLevels(mergeSameLeagues(w.file, leagueNames), leagueLevel)
-          const ids = topLeagueIds(levels?.leagues, benchmarks.topLeagues)
-          if (ids.length) {
-            for (const y of missing) tops[String(y)] = ids
-            await saveTopLeagues(target.id, tops)
+      })
+      // Every player's CA for this season (CA swings): a bonus, never loses the import
+      const caDone = timed('CA history', async () => {
+        if (season !== null)
+          try {
+            const w = await readWorldBlob(world)
+            await saveCaSeason(target.id, season, caOfRows(w.rows), data.gameDate ?? null)
+            await qc.invalidateQueries({ queryKey: ['caHistory', target.id] })
+          } catch {
+            // Next import stores it
+          }
+      })
+      const pastDone = timed('past seasons', async () => {
+        const past = await storeHistory(
+          target,
+          season,
+          history ?? null,
+          historyYear,
+          data.worldHistoryError,
+          seasonYear(target.start_season) ?? seasonYear(target.current_season),
+        )
+        if (past.lines.some((l) => l.done === 'stored')) {
+          await qc.invalidateQueries({ queryKey: ['statsSeasons', target.id] })
+          await qc.invalidateQueries({ queryKey: ['seasonStats', target.id] })
+        }
+        // Each season stored gets its top leagues (by level today) the first time; they stay
+        // with it after (benchmarks from your world, Settings > Benchmarks). Needs the World
+        // just uploaded
+        try {
+          await worldDone
+          const stored = [
+            ...(stats && season !== null ? [season] : []),
+            ...past.lines.flatMap((l) => (l.season !== null ? [l.season] : [])),
+          ]
+          const tops = await loadTopLeagues(target.id)
+          const missing = stored.filter((y) => !tops[String(y)]?.length)
+          if (missing.length) {
+            const w = await loadWorld(target.id)
+            const levels = w && withLevels(mergeSameLeagues(w.file, leagueNames), leagueLevel)
+            const ids = topLeagueIds(levels?.leagues, benchmarks.topLeagues)
+            if (ids.length) {
+              for (const y of missing) tops[String(y)] = ids
+              await saveTopLeagues(target.id, tops)
+            }
+          }
+        } catch {
+          // A bonus: never lose the import over it (Settings > Benchmarks can set them)
+        }
+        return past
+      })
+      const compsDone = timed('competitions and tactics', async () => {
+        // League names follow their leagues to their real FM IDs (reader 43)
+        const moves = Object.entries(data.leagueIdMoves ?? {})
+        if (moves.length) {
+          const comps = { ...leagueNames }
+          let moved = 0
+          for (const [from, to] of moves) {
+            const named = comps[from]
+            if (!named) continue
+            if (!comps[String(to)]?.name) comps[String(to)] = named
+            delete comps[from]
+            moved++
+          }
+          if (moved) {
+            await saveConfig('competitions', comps)
+            await qc.invalidateQueries({ queryKey: ['settings'] })
           }
         }
-      } catch {
-        // A bonus: never lose the import over it (Settings > Benchmarks can set them)
-      }
-      mark('past seasons')
-      // League names follow their leagues to their real FM IDs (reader 43)
-      const moves = Object.entries(data.leagueIdMoves ?? {})
-      if (moves.length) {
-        const comps = { ...leagueNames }
-        let moved = 0
-        for (const [from, to] of moves) {
-          const named = comps[from]
-          if (!named) continue
-          if (!comps[String(to)]?.name) comps[String(to)] = named
-          delete comps[from]
-          moved++
+        let competitions = 0
+        if (data.competitions) {
+          // Last season's fixtures and the new season's go to their own seasons
+          for (const part of splitBySeason({ version: 1, ...data.competitions }))
+            await uploadCompetitions(target.id, part)
+          competitions = data.competitions.competitions.length
         }
-        if (moved) {
-          await saveConfig('competitions', comps)
-          await qc.invalidateQueries({ queryKey: ['settings'] })
+        // Tactics need the 0006 tables; the rest of the import never depends on them
+        let tactics: number | string = 0
+        if (data.tactics) {
+          try {
+            tactics = await importSaveTactics(target.id, data.tactics)
+          } catch (e) {
+            tactics = isMissingTable(e)
+              ? 'needs the one-time database update (see Tactics)'
+              : e instanceof Error
+                ? e.message
+                : String(e)
+          }
         }
-      }
-      let competitions = 0
-      if (data.competitions) {
-        // Last season's fixtures and the new season's go to their own seasons
-        for (const part of splitBySeason({ version: 1, ...data.competitions }))
-          await uploadCompetitions(target.id, part)
-        competitions = data.competitions.competitions.length
-      }
-      // Tactics need the 0006 tables; the rest of the import never depends on them
-      let tactics: number | string = 0
-      if (data.tactics) {
-        try {
-          tactics = await importSaveTactics(target.id, data.tactics)
-        } catch (e) {
-          tactics = isMissingTable(e)
-            ? 'needs the one-time database update (see Tactics)'
-            : e instanceof Error
-              ? e.message
-              : String(e)
-        }
-      }
+        return { competitions, tactics }
+      })
+      const [, , , , past, { competitions, tactics }] = await Promise.all([
+        worldDone,
+        staffDone,
+        statsDone,
+        caDone,
+        pastDone,
+        compsDone,
+      ])
       // The import's in-game date: a later save older than this only adds past seasons
       if (data.gameDate) await saveLastImport(target.id, data.gameDate)
-      mark('competitions and tactics')
       const savingSeconds = Math.round((performance.now() - began) / 100) / 10
       return {
         olderOnly: false as const,
