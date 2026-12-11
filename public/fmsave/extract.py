@@ -168,7 +168,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 52
+READER_VERSION = 53
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -400,7 +400,12 @@ def _leagues(save, clubs):
     except Exception:
         comp_name, comp_db = {}, {}
     best = {}
-    for t in save.league_tables():
+    try:
+        tables = list(save.league_tables())
+    except Exception as e:  # FM 27.2 saves (fmsave 0.18): the other sources below still work
+        tables = []
+        _LEAGUE_DEBUG["tablesError"] = str(e)
+    for t in tables:
         uids = [r.club_uid for r in t.rows if r.club_uid is not None and not r.team_slot]
         if len(uids) < 4 or t.competition_id is None:
             continue
@@ -461,6 +466,14 @@ def _leagues(save, clubs):
         _LEAGUE_DEBUG["how"][u] = "table"
     for u in from_fixtures:
         _LEAGUE_DEBUG["how"][u] = "fixtures"
+    # Clubs still without a league (no table or fixtures read): the league they play in now,
+    # from the players' match records
+    try:
+        for u, (cid, members) in _leagues_from_matches(save, groups, nation).items():
+            groups[u] = (cid, members, None)
+            _LEAGUE_DEBUG["how"][u] = "matches"
+    except Exception as e:  # a bonus: the import never fails over it
+        _LEAGUE_DEBUG["matchesError"] = str(e)
     _LEAGUE_DEBUG["beforeHistory"] = set(groups)
     # Clubs still without a league: the league their players played in last season, from
     # the save's player history (each line names its competition). Clubs sharing it share a
@@ -763,6 +776,49 @@ _EMPTY_NUMBER = 65535
 _NO_LEAGUE_BASE = 2_000_000_000
 # League ids that changed (an old made-up id → the real one), for the user's league names
 _LEAGUE_MOVES = {}
+
+
+def _leagues_from_matches(save, groups, nation):
+    """{club uid: (league competition id, member clubs)} for clubs not in `groups`, from the
+    players' match records: the club as the opponent in a league match. League competitions
+    are the ones the player history files league lines under. A club's league is the one of
+    most of its matches in the 60 days up to its latest league match, so last season's league
+    no longer counts once the new one has started (a promoted club)."""
+    league_comps = {
+        r.competition_reference for r in save.player_season_history()
+        if _plain(r.kind) == "league" and r.competition_reference not in (None, _EMPTY_NUMBER)
+    }
+    if not league_comps:
+        return {}
+    seen = {}  # club -> [(date, competition id)]
+    for m in save.player_match_stats():
+        cid, club = m.competition_id, m.opponent_club_uid
+        if cid not in league_comps or club is None or club in groups or (m.opponent_team_slot or 0):
+            continue
+        seen.setdefault(club, []).append((m.date, cid))
+    comp_of = {}
+    for club, games in seen.items():
+        latest = max(d for d, _ in games)
+        votes = {}
+        for d, cid in games:
+            if (latest - d).days <= 60:
+                votes[cid] = votes.get(cid, 0) + 1
+        comp_of[club] = max(votes, key=votes.get)
+    clubs_of = {}
+    for u, cid in comp_of.items():
+        clubs_of.setdefault(cid, []).append(u)
+    out = {}
+    _LEAGUE_DEBUG["matches"] = {}
+    for cid, members in clubs_of.items():
+        nats = [nation.get(m) for m in members]
+        share = max(nats.count(n) for n in set(nats)) / len(members)
+        _LEAGUE_DEBUG["matches"][cid] = {"clubs": len(members), "nationShare": round(share, 2)}
+        # A domestic league: 4+ clubs, mostly (80%+) from one nation
+        if len(members) < 4 or share < 0.8:
+            continue
+        for u in members:
+            out[u] = (cid, members)
+    return out
 
 
 def _leagues_from_history(save, groups, nation):
