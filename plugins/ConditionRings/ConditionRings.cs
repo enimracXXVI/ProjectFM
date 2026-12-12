@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.22.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.23.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -47,6 +47,8 @@ namespace ProjectFM.ConditionRings
         public bool FatigueNumber = true;
         public bool MoraleText = true;
         public bool FatigueFmColours = true;
+        /// <summary>Numbers on fitness cards (news, the player's fitness tiles) in their icon's colour.</summary>
+        public bool CardColours = true;
         /// <summary>"ring" or "text": condition and sharpness as a coloured ring or as coloured text only.</summary>
         public bool TextOnly;
         /// <summary>Condition and sharpness in FM's own colours (else the percentage bands below).</summary>
@@ -166,6 +168,7 @@ namespace ProjectFM.ConditionRings
             new(Colours, "Amber", "Amber (#RRGGBB)", s => ToHex(s.Amber)),
             new(Colours, "Red", "Red (#RRGGBB)", s => ToHex(s.Red)),
             new(Colours, "Text", "Number colour (#RRGGBB)", s => ToHex(s.Text)),
+            new(Colours, "CardColours", "Numbers on fitness cards (news \"resumes training\", the player's fitness tiles) in the colour of their icon (true) or white (false)", s => s.CardColours),
 
             new(Fatigue, "FatigueNumber", "Fatigue as a number instead of FM's icon", s => s.FatigueNumber),
             new(Fatigue, "MoraleText", "Morale: FM's word next to its arrow", s => s.MoraleText),
@@ -272,6 +275,7 @@ namespace ProjectFM.ConditionRings
                 case "fatiguenumber": FatigueNumber = Yes(v); break;
                 case "moraletext": MoraleText = Yes(v); break;
                 case "fatiguefmcolours": FatigueFmColours = Yes(v); break;
+                case "cardcolours": CardColours = Yes(v); break;
                 case "style": TextOnly = v.Trim().Equals("text", StringComparison.OrdinalIgnoreCase); break;
                 case "fmcolours": FmColours = Yes(v); break;
                 case "level5": Level5 = Hex(v); break;
@@ -759,6 +763,7 @@ namespace ProjectFM.ConditionRings
             Rebind(text);
             if (!string.IsNullOrEmpty(text.text))
             {
+                CardColour(text, kind, box);
                 if (cardTries.TryGetValue(text.Pointer, out var ok) && cardLogged2.Add(kind))
                     Plugin.L.LogInfo($"rings: fitness card {kind} read as {paths[ok.index]} (\"{text.text}\")");
                 return true;
@@ -777,6 +782,24 @@ namespace ProjectFM.ConditionRings
                     Plugin.L.LogInfo($"rings: fitness card {kind}: no number from {string.Join(", ", paths)}");
             }
             return true;
+        }
+
+        /// <summary>
+        /// A card number in its icon's colour: condition by FM's heart level, sharpness by its
+        /// level (as for skins), fatigue by the level in the icon's name; white with CardColours off.
+        /// </summary>
+        private static void CardColour(SIText text, string kind, VisualElement box)
+        {
+            Color? c = null;
+            if (S.CardColours)
+            {
+                if (kind == "fatigue") c = S.FatigueColour(box.name ?? "");
+                else if (int.TryParse(text.text.Trim().TrimEnd('%'), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v))
+                    c = !S.FmColours ? S.ColourFor(v)
+                        : kind == "sharpness" ? S.LevelColour("sharpness-" + Math.Max(1, (int)Math.Ceiling(v / 100.0 * 7)), true)
+                        : S.LevelColour(LevelClassFor(v), false);
+            }
+            text.style.color = c.HasValue ? new StyleColor(c.Value) : new StyleColor(StyleKeyword.Null);
         }
 
         private static SIText CardText(VisualElement box, string path)
