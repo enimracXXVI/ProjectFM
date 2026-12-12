@@ -12,6 +12,7 @@ import {
   type TrainingRoleCodes,
 } from '../training/individual'
 import { DEFAULT_ROLE_COLORS } from '../lib/roleMarks'
+import { DEFAULT_POSITION_COLORS, type PositionColors } from '../components/positionTone'
 import {
   DEFAULT_MEDIA_THRESHOLDS,
   isMediaThresholds,
@@ -200,6 +201,8 @@ export interface AppConfig {
   briefingLowFit: number
   /** Colours marking a role's key and preferred attributes. */
   roleColors: { key: string; preferred: string }
+  /** Box and text colour of positions per line of the pitch (GK, D, WB, DM, M, AM, ST). */
+  positionColors: PositionColors
   /** How Squad marks players on loan at the club: their name, the whole row, or nothing. */
   loanColors: LoanColors
   /** How Squad marks players joining the club. */
@@ -321,6 +324,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   ],
   positionMin: 15,
   roleColors: DEFAULT_ROLE_COLORS,
+  positionColors: DEFAULT_POSITION_COLORS,
   loanColors: DEFAULT_LOAN_COLORS,
   joiningColors: DEFAULT_JOINING_COLORS,
   trainingRoleCodes: DEFAULT_TRAINING_ROLE_CODES,
@@ -456,6 +460,7 @@ export function mergeConfig(stored: Stored): AppConfig {
       : DEFAULT_CONFIG.playingTimeOrder,
     positionMin: stored.positionMin ?? DEFAULT_CONFIG.positionMin,
     roleColors: { ...DEFAULT_CONFIG.roleColors, ...stored.roleColors },
+    positionColors: { ...DEFAULT_CONFIG.positionColors, ...stored.positionColors },
     loanColors: { ...DEFAULT_CONFIG.loanColors, ...stored.loanColors },
     joiningColors: { ...DEFAULT_CONFIG.joiningColors, ...stored.joiningColors },
     trainingRoleCodes: isTrainingRoleCodes(stored.trainingRoleCodes)

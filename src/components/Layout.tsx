@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import { applyRoleColors } from '../lib/roleMarks'
+import { applyPositionColors } from './positionTone'
 import { ArrowUp } from 'lucide-react'
 import { useEffect, useRef, useState, type UIEvent } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -30,9 +31,10 @@ export function Layout() {
     } else setShowTop(false)
   }
   useEffect(() => () => window.clearTimeout(hideTimer.current), [])
-  const { mobileBar, roleColors } = useConfig()
+  const { mobileBar, roleColors, positionColors } = useConfig()
   // Role highlight colours (Settings > Colours)
   useEffect(() => applyRoleColors(roleColors), [roleColors])
+  useEffect(() => applyPositionColors(positionColors), [positionColors])
   const barItems = mobileBar
     .map((to) => sections.find((n) => n.to === to))
     .filter((n): n is (typeof sections)[number] => !!n)

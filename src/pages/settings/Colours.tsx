@@ -2,6 +2,7 @@ import { BackToSettings } from '../../components/SettingsShell'
 import { Check, Copy } from 'lucide-react'
 import { LoanColorsEditor } from './LoanColors'
 import { RoleColorsEditor } from './RoleColors'
+import { PositionColorsEditor } from './PositionColors'
 import { useState } from 'react'
 import { SettingsSection } from '../../components/SettingsSection'
 import { PageHeader } from '../../components/ui'
@@ -31,9 +32,10 @@ export function ColoursSettings() {
       <BackToSettings />
       <PageHeader
         title="Colours"
-        info="Every colour the app uses. Tap a HEX code to copy it. The role highlight colours can be changed."
+        info="Every colour the app uses. Tap a HEX code to copy it. The role highlight, position and loan colours can be changed."
       />
       <RoleColorsEditor />
+      <PositionColorsEditor />
       <LoanColorsEditor />
       <LoanColorsEditor kind="joiningColors" />
       <div className="grid gap-4">
