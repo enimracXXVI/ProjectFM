@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.25.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.25.1")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -91,29 +91,11 @@ namespace ProjectFM.ConditionRings
             return Text;
         }
 
-        // Pills: FM's rating pill (measured on FM's Training Rating column: 7.59 olive #577100,
-        // 9.39 green #007237, 6.59 grey #616161; a 1px border of the fill lightened 35%; text
-        // #F0F0F0). FM's colours for the lower levels are not seen yet: darker amber, orange, red.
-        public Color PillBest = Hex("#007237");
-        public Color PillGood = Hex("#577100");
-        public Color PillAverage = Hex("#8C6A00");
-        public Color PillPoor = Hex("#9A4A00");
-        public Color PillWorst = Hex("#9B1C1C");
+        // Pills: the shape of FM's rating pill (measured on its Training Rating column: fixed
+        // size, fully rounded, a 1px border of the fill lightened 35%, text #F0F0F0); the fill
+        // is the level colour, as FM's icons
         public Color PillText = Hex("#F0F0F0");
         public float PillWidth = 43f, PillHeight = 16f, PillFontSize = 0f;
-
-        /// <summary>A pill's fill for a level colour (the level colours above, in the same order).</summary>
-        public Color PillFor(Color level)
-        {
-            if (Same(level, Level5)) return PillBest;
-            if (Same(level, Level4)) return PillGood;
-            if (Same(level, Level3)) return PillAverage;
-            if (Same(level, Level2)) return PillPoor;
-            if (Same(level, Level1)) return PillWorst;
-            return level;
-        }
-        private static bool Same(Color a, Color b) =>
-            Math.Abs(a.r - b.r) < 0.004f && Math.Abs(a.g - b.g) < 0.004f && Math.Abs(a.b - b.b) < 0.004f;
         public float Size = 24f;
         public float Border = 2.5f;
         public float FontSize = 9f;
@@ -172,12 +154,7 @@ namespace ProjectFM.ConditionRings
             new(Colours, "Poor", "Level 2", s => ToHex(s.Level2)),
             new(Colours, "Worst", "FM's worst level (and injured)", s => ToHex(s.Level1)),
 
-            new(Pills, "Best", "Fill for the best level (FM's rating green)", s => ToHex(s.PillBest)),
-            new(Pills, "Good", "Fill for level 4 (FM's rating olive)", s => ToHex(s.PillGood)),
-            new(Pills, "Average", "Fill for level 3", s => ToHex(s.PillAverage)),
-            new(Pills, "Poor", "Fill for level 2", s => ToHex(s.PillPoor)),
-            new(Pills, "Worst", "Fill for the worst level", s => ToHex(s.PillWorst)),
-            new(Pills, "Text", "Number colour (FM's #F0F0F0)", s => ToHex(s.PillText)),
+            new(Pills, "Text", "Number colour (FM's #F0F0F0); the fill is the level colour of section 3", s => ToHex(s.PillText)),
             new(Pills, "Width", "Width in pixels, the same for every pill", s => s.PillWidth, new AcceptableValueRange<float>(20f, 80f)),
             new(Pills, "Height", "Height in pixels", s => s.PillHeight, new AcceptableValueRange<float>(10f, 40f)),
             new(Pills, "FontSize", "Number size in pixels; 0 = FM's table text (Apps, Goals...)", s => s.PillFontSize, new AcceptableValueRange<float>(0f, 30f)),
@@ -231,7 +208,16 @@ namespace ProjectFM.ConditionRings
                 };
                 if (old != null) entry.BoxedValue = d.Get(old);
             }
-            if (old != null) file.Save();
+            // Settings no longer used (older versions): out of the file
+            bool orphans = false;
+            try
+            {
+                var prop = typeof(ConfigFile).GetProperty("OrphanedEntries",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (prop?.GetValue(file) is System.Collections.IDictionary o && o.Count > 0) { o.Clear(); orphans = true; }
+            }
+            catch { }
+            if (old != null || orphans) file.Save();
             return file;
         }
 
@@ -307,11 +293,6 @@ namespace ProjectFM.ConditionRings
                 case "average": case "level3": Level3 = Hex(v); break;
                 case "poor": case "level2": Level2 = Hex(v); break;
                 case "worst": case "level1": Level1 = Hex(v); break;
-                case "pillbest": PillBest = Hex(v); break;
-                case "pillgood": PillGood = Hex(v); break;
-                case "pillaverage": PillAverage = Hex(v); break;
-                case "pillpoor": PillPoor = Hex(v); break;
-                case "pillworst": PillWorst = Hex(v); break;
                 case "pilltext": PillText = Hex(v); break;
                 case "pillwidth": PillWidth = Math.Clamp(Num(v), 20f, 80f); break;
                 case "pillheight": PillHeight = Math.Clamp(Num(v), 10f, 40f); break;
@@ -1436,7 +1417,7 @@ namespace ProjectFM.ConditionRings
         /// <summary>A pill's fill (for its level), border (the fill lightened, as FM's) and text.</summary>
         private static void PillColours(IStyle s, Color level, IStyle textStyle)
         {
-            var fill = S.PillFor(level);
+            var fill = level;
             s.backgroundColor = new StyleColor(fill);
             var b = new StyleColor(Color.Lerp(fill, Color.white, 0.35f));
             s.borderTopColor = b; s.borderBottomColor = b; s.borderLeftColor = b; s.borderRightColor = b;
