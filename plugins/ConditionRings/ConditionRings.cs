@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.26.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.27.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -96,6 +96,10 @@ namespace ProjectFM.ConditionRings
         // digits 11/12 of FM's table text); the fill
         // is the level colour, as FM's icons
         public Color PillText = Hex("#EFEFEF");
+        /// <summary>An edge around the pill's number so it reads on light fills: none, shadow or outline.</summary>
+        public string PillEdge = "shadow";
+        public Color PillEdgeColour = Hex("#000000");
+        public float PillEdgeStrength = 0.6f;
         public float PillWidth = 44f, PillHeight = 16f, PillFontSize = 0f;
         public float Size = 24f;
         public float Border = 2.5f;
@@ -156,6 +160,9 @@ namespace ProjectFM.ConditionRings
             new(Colours, "Worst", "FM's worst level (and injured)", s => ToHex(s.Level1)),
 
             new(Pills, "Text", "Number colour (FM's #EFEFEF); the fill is the level colour of section 3", s => ToHex(s.PillText)),
+            new(Pills, "Edge", "Around the number, so it reads on light (yellow) pills: shadow, outline or none", s => s.PillEdge, new AcceptableValueList<string>("shadow", "outline", "none")),
+            new(Pills, "EdgeColour", "Colour of the shadow or outline (#RRGGBB)", s => ToHex(s.PillEdgeColour)),
+            new(Pills, "EdgeStrength", "How strong the shadow or outline is, 0 to 1", s => s.PillEdgeStrength, new AcceptableValueRange<float>(0f, 1f)),
             new(Pills, "Width", "Width in pixels, the same for every pill", s => s.PillWidth, new AcceptableValueRange<float>(20f, 80f)),
             new(Pills, "Height", "Height in pixels", s => s.PillHeight, new AcceptableValueRange<float>(10f, 40f)),
             new(Pills, "FontSize", "Number size in pixels; 0 = as FM's rating pill (a little smaller than its table text)", s => s.PillFontSize, new AcceptableValueRange<float>(0f, 30f)),
@@ -304,6 +311,9 @@ namespace ProjectFM.ConditionRings
                 case "poor": case "level2": Level2 = Hex(v); break;
                 case "worst": case "level1": Level1 = Hex(v); break;
                 case "pilltext": PillText = Hex(v); break;
+                case "pilledge": PillEdge = v.Trim().ToLowerInvariant(); break;
+                case "pilledgecolour": PillEdgeColour = Hex(v); break;
+                case "pilledgestrength": PillEdgeStrength = Math.Clamp(Num(v), 0f, 1f); break;
                 case "pillwidth": PillWidth = Math.Clamp(Num(v), 20f, 80f); break;
                 case "pillheight": PillHeight = Math.Clamp(Num(v), 10f, 40f); break;
                 case "pillfontsize": PillFontSize = Math.Clamp(Num(v), 0f, 30f); break;
@@ -1431,6 +1441,28 @@ namespace ProjectFM.ConditionRings
             s.borderTopColor = b; s.borderBottomColor = b; s.borderLeftColor = b; s.borderRightColor = b;
             if (text == null) return;
             text.style.color = new StyleColor(S.PillText);
+            // A slight shadow or outline, so a white number reads on a yellow pill
+            var ec = S.PillEdgeColour;
+            if (S.PillEdge == "shadow")
+            {
+                var sh = new TextShadow();
+                sh.offset = new Vector2(0f, 1f);
+                sh.blurRadius = 2f;
+                sh.color = new Color(ec.r, ec.g, ec.b, S.PillEdgeStrength);
+                text.style.textShadow = new StyleTextShadow(sh);
+                text.style.unityTextOutlineWidth = new StyleFloat(StyleKeyword.Null);
+            }
+            else if (S.PillEdge == "outline")
+            {
+                text.style.unityTextOutlineColor = new StyleColor(new Color(ec.r, ec.g, ec.b, 1f));
+                text.style.unityTextOutlineWidth = new StyleFloat(0.25f * S.PillEdgeStrength);
+                text.style.textShadow = new StyleTextShadow(StyleKeyword.Null);
+            }
+            else
+            {
+                text.style.textShadow = new StyleTextShadow(StyleKeyword.Null);
+                text.style.unityTextOutlineWidth = new StyleFloat(StyleKeyword.Null);
+            }
             // The number's size: set, or FM's rating pill's (its digits 11/12 of the table text's)
             if (S.PillFontSize > 0f) text.style.fontSize = new StyleLength(S.PillFontSize);
             else if (!text.ClassListContains(PillSized) && text.resolvedStyle.fontSize > 1f)
