@@ -176,7 +176,7 @@ def _plain(v):
 
 
 # Raised whenever extract() returns new data, so the app can spot an outdated copy
-READER_VERSION = 54
+READER_VERSION = 55
 
 JOB_SCOUT, JOB_CHIEF_SCOUT = 14, 44
 _FF8 = b"\xff" * 8
@@ -1335,6 +1335,9 @@ def _matchday_squads(save, club_uid, fixtures):
     except Exception:
         named = {}
     seed = re.compile(b"(?=" + re.escape(layout.anchor_run) + b")")
+    # fmsave 0.18.3 takes the anchor run itself (bytes), earlier ones a compiled pattern
+    import inspect
+    takes_bytes = "seed_run" in inspect.signature(T._squads).parameters
     # 27.0 layout, then the 27.1 one (5 more bytes per player record)
     layouts = [(layout, 0), (_shifted_layout(layout, _REPORT_INSERT), _REPORT_INSERT)]
     out = []
@@ -1384,7 +1387,7 @@ def _matchday_squads(save, club_uid, fixtures):
                 continue
             squads = shift = None
             for lay, by in layouts:
-                squads = T._squads(report, lay, seed)
+                squads = T._squads(report, lay, lay.anchor_run if takes_bytes else seed)
                 if squads is not None:
                     shift = by
                     break
