@@ -182,11 +182,14 @@ function TieCard({
   club,
   compDbId,
   flags,
+  pens = true,
 }: {
   tie: Tie
   club: number
   compDbId: number | null
   flags: boolean
+  /** Keep a penalties column (so cards line up with ones that have a shoot-out). */
+  pens?: boolean
 }) {
   const navigate = useNavigate()
   const legs = [...tie.legs].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
@@ -194,6 +197,7 @@ function TieCard({
   const winner = tieWinner(tie)
   const mine = tie.a.club === club || tie.b.club === club
   const shootout = legs.find((l) => l.pens)
+  const penCol = pens || !!shootout
   // Decided in extra time: not when it went on to penalties
   const aet = !shootout && legs.some(extraTime)
   const latest = legs.filter((l) => l.played).at(-1)
@@ -201,8 +205,12 @@ function TieCard({
     'grid items-center gap-1 ' +
     // The penalties column is always there, so every card's scores line up
     (two
-      ? 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem_1.75rem]'
-      : 'grid-cols-[minmax(0,1fr)_2rem_1.75rem]')
+      ? penCol
+        ? 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem_1.75rem]'
+        : 'grid-cols-[minmax(0,1fr)_1.5rem_1.5rem_2rem]'
+      : penCol
+        ? 'grid-cols-[minmax(0,1fr)_2rem_1.75rem]'
+        : 'grid-cols-[minmax(0,1fr)_2rem]')
   const pensOf = (s: TieSide) =>
     shootout?.pens ? (shootout.home === s.club ? shootout.pens[0] : shootout.pens[1]) : null
   const side = (s: TieSide, i: 0 | 1) => {
@@ -220,11 +228,13 @@ function TieCard({
         <Score f={two ? null : legs[0]} compDbId={compDbId} strong>
           {tie.agg ? tie.agg[i] : ''}
         </Score>
-        <span
-          className={clsx('text-center text-xs tabular-nums', won ? 'text-text' : 'text-muted')}
-        >
-          {shootout ? `(${pensOf(s)})` : ''}
-        </span>
+        {penCol && (
+          <span
+            className={clsx('text-center text-xs tabular-nums', won ? 'text-text' : 'text-muted')}
+          >
+            {shootout ? `(${pensOf(s)})` : ''}
+          </span>
+        )}
       </div>
     )
   }
@@ -253,7 +263,7 @@ function TieCard({
             </span>
           ))}
         <span className="text-center">{two ? 'Agg' : ''}</span>
-        <span className="text-center">{shootout ? 'Pen' : ''}</span>
+        {penCol && <span className="text-center">{shootout ? 'Pen' : ''}</span>}
       </div>
       {side(tie.a, 0)}
       {side(tie.b, 1)}
@@ -284,7 +294,7 @@ function ClubName({
       )}
     >
       <Emblem kind="club" id={side?.crest} fallback />
-      <span className="truncate">
+      <span className="truncate" title={side?.name}>
         {side?.name ?? <span className="text-muted">To be decided</span>}
       </span>
       {flags && <Emblem kind="flag" id={side?.nation} className={SMALL_FLAG} fallback />}
@@ -338,7 +348,7 @@ function Bracket({
   flags: boolean
 }) {
   // Tall enough that no two cards in a column overlap
-  const CARD = 84
+  const CARD = 92
   const height = Math.max(
     ...columns.map((col) => {
       const real = col.slots.map((s, i) => (s.empty ? -1 : i)).filter((i) => i >= 0)
@@ -348,18 +358,23 @@ function Bracket({
     }),
   )
   const y = (i: number, n: number) => ((i + 0.5) / n) * 1000
+  // Room above the first card and below the last, so no card covers a round's name
+  const pad = CARD / 2
+  // A penalties column only when some tie went to penalties
+  const pens = columns.some((c) => c.slots.some((s) => s.tie?.legs.some((l) => l.pens)))
   return (
     <div className="overflow-x-auto pb-2">
       <div className="flex min-w-max">
         {columns.map((col, k) => (
-          <div key={col.name + k} className="flex">
+          <div key={col.name + k} className="flex min-w-72 flex-1">
             {k > 0 && (
               // Lines from the two places of the column before to this one
               <svg
                 viewBox="0 0 24 1000"
                 preserveAspectRatio="none"
-                className="mt-7 w-6 shrink-0 text-border"
-                style={{ height }}
+                className="w-6 shrink-0 text-border"
+                // Below the round's name (h-5 + mb-2), then the same room as the cards
+                style={{ height, marginTop: 28 + pad, marginBottom: pad }}
                 aria-hidden
               >
                 {col.slots.map((s, j) => {
@@ -385,11 +400,11 @@ function Bracket({
                 })}
               </svg>
             )}
-            <section className="w-64 shrink-0">
+            <section className="min-w-0 flex-1">
               <h3 className="mb-2 h-5 truncate text-center text-xs font-semibold tracking-wide text-muted uppercase">
                 {col.name}
               </h3>
-              <div className="relative" style={{ height }}>
+              <div className="relative" style={{ height, marginBlock: pad }}>
                 {col.slots.map((s, i) =>
                   s.empty ? null : (
                     <div
@@ -398,7 +413,13 @@ function Bracket({
                       style={{ top: `${(y(i, col.slots.length) / 1000) * 100}%` }}
                     >
                       {s.tie ? (
-                        <TieCard tie={s.tie} club={club} compDbId={compDbId} flags={flags} />
+                        <TieCard
+                          tie={s.tie}
+                          club={club}
+                          compDbId={compDbId}
+                          flags={flags}
+                          pens={pens}
+                        />
                       ) : (
                         <div className="grid gap-1 rounded-lg border border-dashed border-border bg-surface/50 px-2.5 py-2 text-sm">
                           <ClubName side={s.a} flags={flags} mine={s.a?.club === club} />
