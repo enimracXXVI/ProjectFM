@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.24.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.25.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -42,19 +42,17 @@ namespace ProjectFM.ConditionRings
     {
         public bool Condition = true;
         public bool Sharpness = true;
-        public bool ShowNumber = true;
+        public bool ShowNumber = true; // no longer a setting
         public bool Bold = true;
         public bool FatigueNumber = true;
         public bool MoraleText = true;
-        public bool FatigueFmColours = true;
+        public bool FatigueFmColours = true; // no longer a setting
         /// <summary>Numbers on fitness cards (news, the player's fitness tiles) in their icon's colour.</summary>
         public bool CardColours = true;
         /// <summary>"ring" or "text": condition and sharpness as a coloured ring or as coloured text only.</summary>
         public bool TextOnly;
         /// <summary>"pill": the number on a filled rounded box, like FM's rating pill.</summary>
         public bool Pill = true;
-        /// <summary>Number colour on a pill.</summary>
-        public Color PillText = Hex("#0B1220");
         /// <summary>Not a ring: the number sits at FM's table text size, as wide as it needs.</summary>
         public bool Flat => TextOnly || Pill;
         /// <summary>Condition and sharpness in FM's own colours (else the percentage bands below).</summary>
@@ -81,34 +79,45 @@ namespace ProjectFM.ConditionRings
             return null;
         }
 
-        public Color FatigueFresh = Hex("#33A854");
-        public Color FatigueLow = Hex("#8CC24A");
-        public Color FatigueMedium = Hex("#F5D423");
-        public Color FatigueHigh = Hex("#F5A623");
-        public Color FatigueVeryHigh = Hex("#EB4236");
-
-        /// <summary>Colour for FM's fatigue level (its icon class), used when FM's own colour is not there.</summary>
+        /// <summary>Colour for FM's fatigue level (its icon class): fresh is the best level, very high the worst.</summary>
         public Color FatigueColour(string cls)
         {
             var c = cls.ToLowerInvariant();
-            if (c.Contains("fresh")) return FatigueFresh;
-            if (c.Contains("very") || c.Contains("extreme") || c.Contains("exhaust") || c.Contains("severe")) return FatigueVeryHigh;
-            if (c.Contains("high")) return FatigueHigh;
-            if (c.Contains("medium") || c.Contains("moderate")) return FatigueMedium;
-            if (c.Contains("low")) return FatigueLow;
+            if (c.Contains("fresh")) return Level5;
+            if (c.Contains("very") || c.Contains("extreme") || c.Contains("exhaust") || c.Contains("severe")) return Level1;
+            if (c.Contains("high")) return Level2;
+            if (c.Contains("medium") || c.Contains("moderate")) return Level3;
+            if (c.Contains("low")) return Level4;
             return Text;
         }
+
+        // Pills: FM's rating pill (measured on FM's Training Rating column: 7.59 olive #577100,
+        // 9.39 green #007237, 6.59 grey #616161; a 1px border of the fill lightened 35%; text
+        // #F0F0F0). FM's colours for the lower levels are not seen yet: darker amber, orange, red.
+        public Color PillBest = Hex("#007237");
+        public Color PillGood = Hex("#577100");
+        public Color PillAverage = Hex("#8C6A00");
+        public Color PillPoor = Hex("#9A4A00");
+        public Color PillWorst = Hex("#9B1C1C");
+        public Color PillText = Hex("#F0F0F0");
+        public float PillWidth = 43f, PillHeight = 16f, PillFontSize = 0f;
+
+        /// <summary>A pill's fill for a level colour (the level colours above, in the same order).</summary>
+        public Color PillFor(Color level)
+        {
+            if (Same(level, Level5)) return PillBest;
+            if (Same(level, Level4)) return PillGood;
+            if (Same(level, Level3)) return PillAverage;
+            if (Same(level, Level2)) return PillPoor;
+            if (Same(level, Level1)) return PillWorst;
+            return level;
+        }
+        private static bool Same(Color a, Color b) =>
+            Math.Abs(a.r - b.r) < 0.004f && Math.Abs(a.g - b.g) < 0.004f && Math.Abs(a.b - b.b) < 0.004f;
         public float Size = 24f;
         public float Border = 2.5f;
         public float FontSize = 9f;
         public float Fill = 0.18f;
-        public int GreenFrom = 90;
-        public int LimeFrom = 75;
-        public int AmberFrom = 60;
-        public Color Green = Hex("#33A854");
-        public Color Lime = Hex("#8CC24A");
-        public Color Amber = Hex("#F5A623");
-        public Color Red = Hex("#EB4236");
         public Color Text = Hex("#FFFFFF");
 
         public static readonly string Path =
@@ -126,8 +135,9 @@ namespace ProjectFM.ConditionRings
             "#" + ((int)Math.Round(c.r * 255)).ToString("X2") + ((int)Math.Round(c.g * 255)).ToString("X2") +
             ((int)Math.Round(c.b * 255)).ToString("X2");
 
+        /// <summary>The level colour for a percentage, by FM's heart levels (HeartNFrom).</summary>
         public Color ColourFor(int pct) =>
-            pct >= GreenFrom ? Green : pct >= LimeFrom ? Lime : pct >= AmberFrom ? Amber : Red;
+            pct >= Heart5From ? Level5 : pct >= Heart4From ? Level4 : pct >= Heart3From ? Level3 : pct >= Heart2From ? Level2 : Level1;
 
         private static ConfigFile cfg;
 
@@ -141,50 +151,47 @@ namespace ProjectFM.ConditionRings
             { Section = section; Key = key; About = about; Get = get; Range = range; }
         }
 
-        private const string Rings = "Rings", Colours = "Colours", Fatigue = "Fatigue and morale";
+        private const string Show = "1. Show", Look = "2. Style", Colours = "3. Colours (text and ring)",
+            Pills = "4. Pill", Ring = "5. Ring", Advanced = "6. Advanced";
 
         private static readonly Def[] Defs =
         {
-            new(Rings, "Condition", "Show the condition ring (false puts FM's own icon back)", s => s.Condition),
-            new(Rings, "Sharpness", "Show the match sharpness ring (false puts FM's own icon back)", s => s.Sharpness),
-            new(Rings, "Style", "Condition, sharpness and fatigue as a pill like FM's rating (pill), coloured text only (text), or condition and sharpness as a coloured ring (ring)",
+            new(Show, "Condition", "Condition as a number (false: FM's own heart icon)", s => s.Condition),
+            new(Show, "Sharpness", "Match sharpness as a number (false: FM's own icon)", s => s.Sharpness),
+            new(Show, "Fatigue", "Fatigue as a number (false: FM's own icon)", s => s.FatigueNumber),
+            new(Show, "MoraleText", "Morale: FM's word next to its arrow", s => s.MoraleText),
+            new(Show, "NewsCardColours", "Numbers on fitness cards (news, the player's fitness tiles) in their icon's colour (false: white)", s => s.CardColours),
+
+            new(Look, "Style", "pill = like FM's rating pill; text = coloured number only; ring = coloured ring (condition and sharpness)",
                 s => s.Pill ? "pill" : s.TextOnly ? "text" : "ring", new AcceptableValueList<string>("pill", "text", "ring")),
-            new(Rings, "PillText", "Number colour on a pill (#RRGGBB)", s => ToHex(s.PillText)),
-            new(Rings, "ShowNumber", "Show the percentage inside the ring", s => s.ShowNumber),
-            new(Rings, "Bold", "The number in bold", s => s.Bold),
-            new(Rings, "Size", "Ring size (pixels)", s => s.Size, new AcceptableValueRange<float>(10f, 60f)),
-            new(Rings, "Border", "Ring thickness (pixels)", s => s.Border, new AcceptableValueRange<float>(0f, 10f)),
-            new(Rings, "FontSize", "Number size inside a ring (pixels); with Style = pill or text the number is the size of FM's table text (Apps, Goals...)", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
-            new(Rings, "Fill", "How strong the colour inside the ring is, 0 (none) to 1 (solid)", s => s.Fill, new AcceptableValueRange<float>(0f, 1f)),
+            new(Look, "Bold", "Bold number (text and ring)", s => s.Bold),
 
-            new(Colours, "FmColours", "Condition and sharpness coloured by FM's own level (its heart / sharpness icon) (true), or by the percentages GreenFrom / LimeFrom / AmberFrom (false)", s => s.FmColours),
-            new(Colours, "Level5", "Colour for FM's best level (#RRGGBB)", s => ToHex(s.Level5)),
-            new(Colours, "Level4", "Colour for FM's level 4 (#RRGGBB)", s => ToHex(s.Level4)),
-            new(Colours, "Level3", "Colour for FM's level 3 (#RRGGBB)", s => ToHex(s.Level3)),
-            new(Colours, "Level2", "Colour for FM's level 2 (#RRGGBB)", s => ToHex(s.Level2)),
-            new(Colours, "Level1", "Colour for FM's worst level (#RRGGBB)", s => ToHex(s.Level1)),
-            new(Colours, "Heart5From", "Live condition in match tables: FM's heart level 5 from this percentage", s => s.Heart5From),
-            new(Colours, "Heart4From", "Live condition in match tables: FM's heart level 4 from this percentage", s => s.Heart4From),
-            new(Colours, "Heart3From", "Live condition in match tables: FM's heart level 3 from this percentage (not yet checked in FM)", s => s.Heart3From),
-            new(Colours, "Heart2From", "Live condition in match tables: FM's heart level 2 from this percentage (not yet checked in FM)", s => s.Heart2From),
-            new(Colours, "GreenFrom", "With FmColours off: green from this percentage up", s => s.GreenFrom),
-            new(Colours, "LimeFrom", "With FmColours off: lime from this percentage up", s => s.LimeFrom),
-            new(Colours, "AmberFrom", "With FmColours off: amber from this percentage up (below is red)", s => s.AmberFrom),
-            new(Colours, "Green", "Green (#RRGGBB)", s => ToHex(s.Green)),
-            new(Colours, "Lime", "Lime (#RRGGBB)", s => ToHex(s.Lime)),
-            new(Colours, "Amber", "Amber (#RRGGBB)", s => ToHex(s.Amber)),
-            new(Colours, "Red", "Red (#RRGGBB)", s => ToHex(s.Red)),
-            new(Colours, "Text", "Number colour (#RRGGBB)", s => ToHex(s.Text)),
-            new(Colours, "CardColours", "Numbers on fitness cards (news \"resumes training\", the player's fitness tiles) in the colour of their icon (true) or white (false)", s => s.CardColours),
+            new(Colours, "Best", "FM's best level (heart 5, full sharpness, fresh)", s => ToHex(s.Level5)),
+            new(Colours, "Good", "Level 4", s => ToHex(s.Level4)),
+            new(Colours, "Average", "Level 3", s => ToHex(s.Level3)),
+            new(Colours, "Poor", "Level 2", s => ToHex(s.Level2)),
+            new(Colours, "Worst", "FM's worst level (and injured)", s => ToHex(s.Level1)),
 
-            new(Fatigue, "FatigueNumber", "Fatigue as a number instead of FM's icon", s => s.FatigueNumber),
-            new(Fatigue, "MoraleText", "Morale: FM's word next to its arrow", s => s.MoraleText),
-            new(Fatigue, "FatigueFmColours", "Fatigue number in FM's own colour for each level (true); false, or when FM's colour is not there, uses the colours below", s => s.FatigueFmColours),
-            new(Fatigue, "FatigueFresh", "Fresh (#RRGGBB)", s => ToHex(s.FatigueFresh)),
-            new(Fatigue, "FatigueLow", "Low (#RRGGBB)", s => ToHex(s.FatigueLow)),
-            new(Fatigue, "FatigueMedium", "Medium (#RRGGBB)", s => ToHex(s.FatigueMedium)),
-            new(Fatigue, "FatigueHigh", "High (#RRGGBB)", s => ToHex(s.FatigueHigh)),
-            new(Fatigue, "FatigueVeryHigh", "Very high (#RRGGBB)", s => ToHex(s.FatigueVeryHigh)),
+            new(Pills, "Best", "Fill for the best level (FM's rating green)", s => ToHex(s.PillBest)),
+            new(Pills, "Good", "Fill for level 4 (FM's rating olive)", s => ToHex(s.PillGood)),
+            new(Pills, "Average", "Fill for level 3", s => ToHex(s.PillAverage)),
+            new(Pills, "Poor", "Fill for level 2", s => ToHex(s.PillPoor)),
+            new(Pills, "Worst", "Fill for the worst level", s => ToHex(s.PillWorst)),
+            new(Pills, "Text", "Number colour (FM's #F0F0F0)", s => ToHex(s.PillText)),
+            new(Pills, "Width", "Width in pixels, the same for every pill", s => s.PillWidth, new AcceptableValueRange<float>(20f, 80f)),
+            new(Pills, "Height", "Height in pixels", s => s.PillHeight, new AcceptableValueRange<float>(10f, 40f)),
+            new(Pills, "FontSize", "Number size in pixels; 0 = FM's table text (Apps, Goals...)", s => s.PillFontSize, new AcceptableValueRange<float>(0f, 30f)),
+
+            new(Ring, "Size", "Ring size in pixels", s => s.Size, new AcceptableValueRange<float>(10f, 60f)),
+            new(Ring, "Thickness", "Ring thickness in pixels", s => s.Border, new AcceptableValueRange<float>(0f, 10f)),
+            new(Ring, "FontSize", "Number size in pixels", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
+            new(Ring, "Fill", "Colour inside the ring, 0 (none) to 1 (solid)", s => s.Fill, new AcceptableValueRange<float>(0f, 1f)),
+            new(Ring, "Text", "Number colour", s => ToHex(s.Text)),
+
+            new(Advanced, "Heart5From", "Live condition in match tables: heart level 5 from this %", s => s.Heart5From),
+            new(Advanced, "Heart4From", "Heart level 4 from this %", s => s.Heart4From),
+            new(Advanced, "Heart3From", "Heart level 3 from this % (not yet checked in FM)", s => s.Heart3From),
+            new(Advanced, "Heart2From", "Heart level 2 from this % (not yet checked in FM)", s => s.Heart2From),
         };
 
         /// <summary>Reads the settings file (opening it the first time, then reading it again).</summary>
@@ -198,7 +205,7 @@ namespace ProjectFM.ConditionRings
                 foreach (var d in Defs)
                 {
                     var entry = cfg[d.Section, d.Key];
-                    try { s.Set(d.Key.ToLowerInvariant(), entry.GetSerializedValue()); }
+                    try { s.Set(Id(d), entry.GetSerializedValue()); }
                     catch { log.LogWarning($"rings settings: can't read {d.Key}"); }
                 }
             }
@@ -243,7 +250,10 @@ namespace ProjectFM.ConditionRings
                 {
                     if (!File.Exists(path)) continue;
                     var lines = File.ReadAllLines(path);
-                    if (lines.Any(l => l.StartsWith("## Settings file was created", StringComparison.Ordinal))) continue;
+                    // BepInEx's own format: only the layout before 1.25 (sections Rings, Colours,
+                    // Fatigue and morale) is carried over, then the file is written again tidy
+                    bool bepin = lines.Any(l => l.StartsWith("## Settings file was created", StringComparison.Ordinal));
+                    if (bepin && !lines.Any(l => l.Trim() == "[Rings]")) continue;
                     var s = new Settings();
                     foreach (var raw in lines)
                     {
@@ -254,7 +264,10 @@ namespace ProjectFM.ConditionRings
                         var v = line.Substring(eq + 1).Trim();
                         int hash = v.IndexOf(" #", StringComparison.Ordinal);
                         if (hash >= 0) v = v.Substring(0, hash).Trim();
-                        try { s.Set(line.Substring(0, eq).Trim().ToLowerInvariant(), v); } catch { }
+                        var key = line.Substring(0, eq).Trim().ToLowerInvariant();
+                        // 1.24's pill number colour was wrong (dark): FM's own is the new default
+                        if (key == "pilltext") continue;
+                        try { s.Set(key, v); } catch { }
                     }
                     File.Delete(path);
                     log.LogInfo("rings: settings carried over from " + path);
@@ -271,50 +284,47 @@ namespace ProjectFM.ConditionRings
 
         private static float Num(string v) => float.Parse(v.Replace(',', '.'), CultureInfo.InvariantCulture);
 
+        /// <summary>A setting's id: its name, with "pill" / "ring" in front in those sections.</summary>
+        private static string Id(Def d) =>
+            (d.Section == Pills ? "pill" : d.Section == Ring ? "ring" : "") + d.Key.ToLowerInvariant();
+
         private void Set(string k, string v)
         {
             switch (k)
             {
                 case "condition": Condition = Yes(v); break;
                 case "sharpness": Sharpness = Yes(v); break;
-                case "shownumber": ShowNumber = Yes(v); break;
-                case "bold": Bold = Yes(v); break;
-                case "fatiguenumber": FatigueNumber = Yes(v); break;
+                case "fatigue": case "fatiguenumber": FatigueNumber = Yes(v); break;
                 case "moraletext": MoraleText = Yes(v); break;
-                case "fatiguefmcolours": FatigueFmColours = Yes(v); break;
-                case "cardcolours": CardColours = Yes(v); break;
+                case "newscardcolours": case "cardcolours": CardColours = Yes(v); break;
                 case "style":
                     TextOnly = v.Trim().Equals("text", StringComparison.OrdinalIgnoreCase);
                     Pill = v.Trim().Equals("pill", StringComparison.OrdinalIgnoreCase);
                     break;
+                case "bold": Bold = Yes(v); break;
+                case "best": case "level5": Level5 = Hex(v); break;
+                case "good": case "level4": Level4 = Hex(v); break;
+                case "average": case "level3": Level3 = Hex(v); break;
+                case "poor": case "level2": Level2 = Hex(v); break;
+                case "worst": case "level1": Level1 = Hex(v); break;
+                case "pillbest": PillBest = Hex(v); break;
+                case "pillgood": PillGood = Hex(v); break;
+                case "pillaverage": PillAverage = Hex(v); break;
+                case "pillpoor": PillPoor = Hex(v); break;
+                case "pillworst": PillWorst = Hex(v); break;
                 case "pilltext": PillText = Hex(v); break;
-                case "fmcolours": FmColours = Yes(v); break;
-                case "level5": Level5 = Hex(v); break;
+                case "pillwidth": PillWidth = Math.Clamp(Num(v), 20f, 80f); break;
+                case "pillheight": PillHeight = Math.Clamp(Num(v), 10f, 40f); break;
+                case "pillfontsize": PillFontSize = Math.Clamp(Num(v), 0f, 30f); break;
+                case "ringsize": case "size": Size = Math.Clamp(Num(v), 10f, 60f); break;
+                case "ringthickness": case "border": Border = Math.Clamp(Num(v), 0f, 10f); break;
+                case "ringfontsize": case "fontsize": FontSize = Math.Clamp(Num(v), 5f, 30f); break;
+                case "ringfill": case "fill": Fill = Math.Clamp(Num(v), 0f, 1f); break;
+                case "ringtext": case "text": Text = Hex(v); break;
                 case "heart5from": Heart5From = (int)Num(v); break;
                 case "heart4from": Heart4From = (int)Num(v); break;
                 case "heart3from": Heart3From = (int)Num(v); break;
                 case "heart2from": Heart2From = (int)Num(v); break;
-                case "level4": Level4 = Hex(v); break;
-                case "level3": Level3 = Hex(v); break;
-                case "level2": Level2 = Hex(v); break;
-                case "level1": Level1 = Hex(v); break;
-                case "fatiguefresh": FatigueFresh = Hex(v); break;
-                case "fatiguelow": FatigueLow = Hex(v); break;
-                case "fatiguemedium": FatigueMedium = Hex(v); break;
-                case "fatiguehigh": FatigueHigh = Hex(v); break;
-                case "fatigueveryhigh": FatigueVeryHigh = Hex(v); break;
-                case "size": Size = Math.Clamp(Num(v), 10f, 60f); break;
-                case "border": Border = Math.Clamp(Num(v), 0f, 10f); break;
-                case "fontsize": FontSize = Math.Clamp(Num(v), 5f, 30f); break;
-                case "fill": Fill = Math.Clamp(Num(v), 0f, 1f); break;
-                case "greenfrom": GreenFrom = (int)Num(v); break;
-                case "limefrom": LimeFrom = (int)Num(v); break;
-                case "amberfrom": AmberFrom = (int)Num(v); break;
-                case "green": Green = Hex(v); break;
-                case "lime": Lime = Hex(v); break;
-                case "amber": Amber = Hex(v); break;
-                case "red": Red = Hex(v); break;
-                case "text": Text = Hex(v); break;
             }
         }
 
@@ -917,7 +927,7 @@ namespace ProjectFM.ConditionRings
             }
 
             // FM's own colour when its style table gives one, else the colour of FM's icon level
-            var colour = injured ? S.Red : !S.FmColours ? S.ColourFor(value) : fm ?? S.LevelColour(cls, sharp) ?? S.ColourFor(value);
+            var colour = injured ? S.Level1 : !S.FmColours ? S.ColourFor(value) : fm ?? S.LevelColour(cls, sharp) ?? S.ColourFor(value);
             var text = injured ? "INJ" : (pct.HasValue && S.ShowNumber ? Math.Max(0, value).ToString(CultureInfo.InvariantCulture) : "");
             Paint(ring, colour, text);
             return true;
@@ -969,19 +979,13 @@ namespace ProjectFM.ConditionRings
                     // The size of FM's own table numbers (Apps, Goals...): its table text class
                     text.AddToClassList(inTable ? "text-regular" : "body-md");
                     st.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
+                    // A pill like FM's rating, the same as condition's and sharpness's
                     if (S.Pill)
                     {
-                        // A pill like FM's rating: the level's colour behind a dark number
-                        st.paddingLeft = new StyleLength(6f);
-                        st.paddingRight = new StyleLength(6f);
-                        st.paddingTop = new StyleLength(1f);
-                        st.paddingBottom = new StyleLength(1f);
-                        st.minWidth = new StyleLength(34f);
-                        var rad = new StyleLength(4f);
-                        st.borderTopLeftRadius = rad; st.borderTopRightRadius = rad;
-                        st.borderBottomLeftRadius = rad; st.borderBottomRightRadius = rad;
+                        PillBox(st);
+                        if (S.PillFontSize > 0f) st.fontSize = new StyleLength(S.PillFontSize);
                     }
-                    st.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold ? FontStyle.Bold : FontStyle.Normal);
+                    st.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold && !S.Pill ? FontStyle.Bold : FontStyle.Normal);
                     st.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
                     st.alignSelf = new StyleEnum<Align>(Align.Center);
                     text.pickingMode = PickingMode.Ignore;
@@ -1036,11 +1040,7 @@ namespace ProjectFM.ConditionRings
                         NoteColour("fatigue", string.Join(" ", names), text.resolvedStyle.color);
                     }
                 }
-                if (S.Pill)
-                {
-                    text.style.backgroundColor = new StyleColor(S.FatigueColour(fcls));
-                    text.style.color = new StyleColor(S.PillText);
-                }
+                if (S.Pill) PillColours(text.style, S.FatigueColour(fcls), text.style);
                 else if (fmColour) text.style.color = new StyleColor(StyleKeyword.Null);
                 else if (!fatigueSince.TryGetValue(text.Pointer, out var at) || Time.realtimeSinceStartup - at > 1.5f)
                     text.style.color = new StyleColor(S.FatigueColour(fcls));
@@ -1349,14 +1349,10 @@ namespace ProjectFM.ConditionRings
             float Size = S.Size;
             var ring = new VisualElement { name = RingName };
             var s = ring.style;
-            if (S.Flat)
+            if (S.Pill) PillBox(s);
+            else if (S.TextOnly)
             {
-                // As wide as the number (100 stays on one line), at the table's text height
-                s.paddingLeft = new StyleLength(S.Pill ? 6f : 0f);
-                s.paddingRight = new StyleLength(S.Pill ? 6f : 0f);
-                s.paddingTop = new StyleLength(S.Pill ? 1f : 0f);
-                s.paddingBottom = new StyleLength(S.Pill ? 1f : 0f);
-                if (S.Pill) s.minWidth = new StyleLength(34f);
+                // As wide as the number (100 stays on one line)
             }
             else
             {
@@ -1365,16 +1361,19 @@ namespace ProjectFM.ConditionRings
                 s.minWidth = new StyleLength(Size);
             }
             s.flexShrink = new StyleFloat(0f);
-            var r = new StyleLength(S.Flat ? 4f : Size / 2f);
-            s.borderTopLeftRadius = r;
-            s.borderTopRightRadius = r;
-            s.borderBottomLeftRadius = r;
-            s.borderBottomRightRadius = r;
-            var w = new StyleFloat(S.Flat ? 0f : S.Border);
-            s.borderTopWidth = w;
-            s.borderBottomWidth = w;
-            s.borderLeftWidth = w;
-            s.borderRightWidth = w;
+            if (!S.Pill)
+            {
+                var r = new StyleLength(Size / 2f);
+                s.borderTopLeftRadius = r;
+                s.borderTopRightRadius = r;
+                s.borderBottomLeftRadius = r;
+                s.borderBottomRightRadius = r;
+                var w = new StyleFloat(S.TextOnly ? 0f : S.Border);
+                s.borderTopWidth = w;
+                s.borderBottomWidth = w;
+                s.borderLeftWidth = w;
+                s.borderRightWidth = w;
+            }
             s.alignItems = new StyleEnum<Align>(Align.Center);
             s.justifyContent = new StyleEnum<Justify>(Justify.Center);
             s.alignSelf = new StyleEnum<Align>(Align.Center);
@@ -1387,7 +1386,9 @@ namespace ProjectFM.ConditionRings
             var ls = label.style;
             ls.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
             if (!S.Flat) ls.fontSize = new StyleLength(S.FontSize);
-            ls.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold ? FontStyle.Bold : FontStyle.Normal);
+            else if (S.Pill && S.PillFontSize > 0f) ls.fontSize = new StyleLength(S.PillFontSize);
+            // FM's rating pill: regular weight
+            ls.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold && !S.Pill ? FontStyle.Bold : FontStyle.Normal);
             ls.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
             ls.paddingLeft = new StyleLength(0f);
             ls.paddingRight = new StyleLength(0f);
@@ -1402,9 +1403,56 @@ namespace ProjectFM.ConditionRings
             return ring;
         }
 
+        /// <summary>
+        /// FM's rating pill: the same width and height for every number, fully rounded, a 1px
+        /// border; the colours are set by PillColours.
+        /// </summary>
+        private static void PillBox(IStyle s)
+        {
+            s.width = new StyleLength(S.PillWidth);
+            s.minWidth = new StyleLength(S.PillWidth);
+            s.maxWidth = new StyleLength(S.PillWidth);
+            s.height = new StyleLength(S.PillHeight);
+            s.minHeight = new StyleLength(S.PillHeight);
+            s.maxHeight = new StyleLength(S.PillHeight);
+            s.flexShrink = new StyleFloat(0f);
+            s.flexGrow = new StyleFloat(0f);
+            var zero = new StyleLength(0f);
+            s.paddingLeft = zero; s.paddingRight = zero; s.paddingTop = zero; s.paddingBottom = zero;
+            s.marginTop = zero; s.marginBottom = zero;
+            var r = new StyleLength(S.PillHeight / 2f);
+            s.borderTopLeftRadius = r; s.borderTopRightRadius = r;
+            s.borderBottomLeftRadius = r; s.borderBottomRightRadius = r;
+            var w = new StyleFloat(1f);
+            s.borderTopWidth = w; s.borderBottomWidth = w; s.borderLeftWidth = w; s.borderRightWidth = w;
+            s.alignItems = new StyleEnum<Align>(Align.Center);
+            s.justifyContent = new StyleEnum<Justify>(Justify.Center);
+            s.alignSelf = new StyleEnum<Align>(Align.Center);
+            s.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
+            s.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
+            s.overflow = new StyleEnum<Overflow>(Overflow.Visible);
+        }
+
+        /// <summary>A pill's fill (for its level), border (the fill lightened, as FM's) and text.</summary>
+        private static void PillColours(IStyle s, Color level, IStyle textStyle)
+        {
+            var fill = S.PillFor(level);
+            s.backgroundColor = new StyleColor(fill);
+            var b = new StyleColor(Color.Lerp(fill, Color.white, 0.35f));
+            s.borderTopColor = b; s.borderBottomColor = b; s.borderLeftColor = b; s.borderRightColor = b;
+            textStyle.color = new StyleColor(S.PillText);
+        }
+
         private static void Paint(VisualElement ring, Color colour, string text)
         {
             var s = ring.style;
+            if (S.Pill)
+            {
+                var lab = ring.childCount > 0 ? ring[0].TryCast<TextElement>() : null;
+                PillColours(s, colour, lab != null ? lab.style : s);
+                if (lab != null && lab.text != text) lab.text = text;
+                return;
+            }
             var c = new StyleColor(colour);
             s.borderTopColor = c;
             s.borderBottomColor = c;
