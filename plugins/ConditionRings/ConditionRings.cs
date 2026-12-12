@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.23.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.24.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -51,6 +51,12 @@ namespace ProjectFM.ConditionRings
         public bool CardColours = true;
         /// <summary>"ring" or "text": condition and sharpness as a coloured ring or as coloured text only.</summary>
         public bool TextOnly;
+        /// <summary>"pill": the number on a filled rounded box, like FM's rating pill.</summary>
+        public bool Pill = true;
+        /// <summary>Number colour on a pill.</summary>
+        public Color PillText = Hex("#0B1220");
+        /// <summary>Not a ring: the number sits at FM's table text size, as wide as it needs.</summary>
+        public bool Flat => TextOnly || Pill;
         /// <summary>Condition and sharpness in FM's own colours (else the percentage bands below).</summary>
         public bool FmColours = true;
         // Colour by FM's own icon level (heart 1-5, sharpness 1-7), as FM's icons show it
@@ -141,13 +147,14 @@ namespace ProjectFM.ConditionRings
         {
             new(Rings, "Condition", "Show the condition ring (false puts FM's own icon back)", s => s.Condition),
             new(Rings, "Sharpness", "Show the match sharpness ring (false puts FM's own icon back)", s => s.Sharpness),
-            new(Rings, "Style", "Condition and sharpness as a coloured ring (ring) or as coloured text only (text)",
-                s => s.TextOnly ? "text" : "ring", new AcceptableValueList<string>("ring", "text")),
+            new(Rings, "Style", "Condition, sharpness and fatigue as a pill like FM's rating (pill), coloured text only (text), or condition and sharpness as a coloured ring (ring)",
+                s => s.Pill ? "pill" : s.TextOnly ? "text" : "ring", new AcceptableValueList<string>("pill", "text", "ring")),
+            new(Rings, "PillText", "Number colour on a pill (#RRGGBB)", s => ToHex(s.PillText)),
             new(Rings, "ShowNumber", "Show the percentage inside the ring", s => s.ShowNumber),
             new(Rings, "Bold", "The number in bold", s => s.Bold),
             new(Rings, "Size", "Ring size (pixels)", s => s.Size, new AcceptableValueRange<float>(10f, 60f)),
             new(Rings, "Border", "Ring thickness (pixels)", s => s.Border, new AcceptableValueRange<float>(0f, 10f)),
-            new(Rings, "FontSize", "Number size inside a ring (pixels); with Style = text the number is the size of FM's table text", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
+            new(Rings, "FontSize", "Number size inside a ring (pixels); with Style = pill or text the number is the size of FM's table text (Apps, Goals...)", s => s.FontSize, new AcceptableValueRange<float>(5f, 30f)),
             new(Rings, "Fill", "How strong the colour inside the ring is, 0 (none) to 1 (solid)", s => s.Fill, new AcceptableValueRange<float>(0f, 1f)),
 
             new(Colours, "FmColours", "Condition and sharpness coloured by FM's own level (its heart / sharpness icon) (true), or by the percentages GreenFrom / LimeFrom / AmberFrom (false)", s => s.FmColours),
@@ -276,7 +283,11 @@ namespace ProjectFM.ConditionRings
                 case "moraletext": MoraleText = Yes(v); break;
                 case "fatiguefmcolours": FatigueFmColours = Yes(v); break;
                 case "cardcolours": CardColours = Yes(v); break;
-                case "style": TextOnly = v.Trim().Equals("text", StringComparison.OrdinalIgnoreCase); break;
+                case "style":
+                    TextOnly = v.Trim().Equals("text", StringComparison.OrdinalIgnoreCase);
+                    Pill = v.Trim().Equals("pill", StringComparison.OrdinalIgnoreCase);
+                    break;
+                case "pilltext": PillText = Hex(v); break;
                 case "fmcolours": FmColours = Yes(v); break;
                 case "level5": Level5 = Hex(v); break;
                 case "heart5from": Heart5From = (int)Num(v); break;
@@ -955,15 +966,29 @@ namespace ProjectFM.ConditionRings
                     method.m_direct = direct;
                     text.TextBinding = method;
                     var st = text.style;
-                    // The size of FM's own table numbers (goals, assists...): its body-md text class
-                    text.AddToClassList("body-md");
+                    // The size of FM's own table numbers (Apps, Goals...): its table text class
+                    text.AddToClassList(inTable ? "text-regular" : "body-md");
+                    st.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
+                    if (S.Pill)
+                    {
+                        // A pill like FM's rating: the level's colour behind a dark number
+                        st.paddingLeft = new StyleLength(6f);
+                        st.paddingRight = new StyleLength(6f);
+                        st.paddingTop = new StyleLength(1f);
+                        st.paddingBottom = new StyleLength(1f);
+                        st.minWidth = new StyleLength(34f);
+                        var rad = new StyleLength(4f);
+                        st.borderTopLeftRadius = rad; st.borderTopRightRadius = rad;
+                        st.borderBottomLeftRadius = rad; st.borderBottomRightRadius = rad;
+                    }
                     st.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold ? FontStyle.Bold : FontStyle.Normal);
                     st.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
                     st.alignSelf = new StyleEnum<Align>(Align.Center);
                     text.pickingMode = PickingMode.Ignore;
                     // FM's own colour for the value: a style setter running FM's fatigue style
                     // table on the value, as the MrTini23 skin's fatigue cell does
-                    var setter = S.FatigueFmColours ? FatigueColourSetter() : null;
+                    // (A pill takes the level's colour as its fill instead)
+                    var setter = S.FatigueFmColours && !S.Pill ? FatigueColourSetter() : null;
                     if (setter != null)
                     {
                         setter.Add(text);
@@ -1011,7 +1036,12 @@ namespace ProjectFM.ConditionRings
                         NoteColour("fatigue", string.Join(" ", names), text.resolvedStyle.color);
                     }
                 }
-                if (fmColour) text.style.color = new StyleColor(StyleKeyword.Null);
+                if (S.Pill)
+                {
+                    text.style.backgroundColor = new StyleColor(S.FatigueColour(fcls));
+                    text.style.color = new StyleColor(S.PillText);
+                }
+                else if (fmColour) text.style.color = new StyleColor(StyleKeyword.Null);
                 else if (!fatigueSince.TryGetValue(text.Pointer, out var at) || Time.realtimeSinceStartup - at > 1.5f)
                     text.style.color = new StyleColor(S.FatigueColour(fcls));
             }
@@ -1300,7 +1330,10 @@ namespace ProjectFM.ConditionRings
         }
 
         /// <summary>White or grey: FM's plain text colour, not a colour FM chose for the value.</summary>
-        private static bool IsWhite(Color c) => Math.Max(c.r, Math.Max(c.g, c.b)) - Math.Min(c.r, Math.Min(c.g, c.b)) < 0.12f;
+        // Also near-white tints (every channel light): a skin's plain text, not a level colour
+        private static bool IsWhite(Color c) =>
+            Math.Max(c.r, Math.Max(c.g, c.b)) - Math.Min(c.r, Math.Min(c.g, c.b)) < 0.12f ||
+            Math.Min(c.r, Math.Min(c.g, c.b)) > 0.7f;
 
         private static TextElement FirstTextElement(VisualElement e, int depth)
         {
@@ -1316,16 +1349,28 @@ namespace ProjectFM.ConditionRings
             float Size = S.Size;
             var ring = new VisualElement { name = RingName };
             var s = ring.style;
-            s.width = new StyleLength(Size);
-            s.height = new StyleLength(Size);
-            s.minWidth = new StyleLength(Size);
+            if (S.Flat)
+            {
+                // As wide as the number (100 stays on one line), at the table's text height
+                s.paddingLeft = new StyleLength(S.Pill ? 6f : 0f);
+                s.paddingRight = new StyleLength(S.Pill ? 6f : 0f);
+                s.paddingTop = new StyleLength(S.Pill ? 1f : 0f);
+                s.paddingBottom = new StyleLength(S.Pill ? 1f : 0f);
+                if (S.Pill) s.minWidth = new StyleLength(34f);
+            }
+            else
+            {
+                s.width = new StyleLength(Size);
+                s.height = new StyleLength(Size);
+                s.minWidth = new StyleLength(Size);
+            }
             s.flexShrink = new StyleFloat(0f);
-            var r = new StyleLength(Size / 2f);
+            var r = new StyleLength(S.Flat ? 4f : Size / 2f);
             s.borderTopLeftRadius = r;
             s.borderTopRightRadius = r;
             s.borderBottomLeftRadius = r;
             s.borderBottomRightRadius = r;
-            var w = new StyleFloat(S.TextOnly ? 0f : S.Border);
+            var w = new StyleFloat(S.Flat ? 0f : S.Border);
             s.borderTopWidth = w;
             s.borderBottomWidth = w;
             s.borderLeftWidth = w;
@@ -1336,10 +1381,12 @@ namespace ProjectFM.ConditionRings
             // FM's own text element in FM's table text style (body-md), as the fatigue number: the
             // skin's font. Text only: also the table's size; in a ring, the size set for rings
             var label = new SIText { name = "pfm-ring-label" };
-            label.AddToClassList("body-md");
+            // FM's table text (its morale cell's class, the size of Apps, Goals...)
+            label.AddToClassList(S.Flat ? "text-regular" : "body-md");
             label.pickingMode = PickingMode.Ignore;
             var ls = label.style;
-            if (!S.TextOnly) ls.fontSize = new StyleLength(S.FontSize);
+            ls.whiteSpace = new StyleEnum<WhiteSpace>(WhiteSpace.NoWrap);
+            if (!S.Flat) ls.fontSize = new StyleLength(S.FontSize);
             ls.unityFontStyleAndWeight = new StyleEnum<FontStyle>(S.Bold ? FontStyle.Bold : FontStyle.Normal);
             ls.unityTextAlign = new StyleEnum<TextAnchor>(TextAnchor.MiddleCenter);
             ls.paddingLeft = new StyleLength(0f);
@@ -1363,7 +1410,7 @@ namespace ProjectFM.ConditionRings
             s.borderBottomColor = c;
             s.borderLeftColor = c;
             s.borderRightColor = c;
-            s.backgroundColor = new StyleColor(S.TextOnly ? Color.clear : new Color(colour.r, colour.g, colour.b, S.Fill));
+            s.backgroundColor = new StyleColor(S.Pill ? colour : S.TextOnly ? Color.clear : new Color(colour.r, colour.g, colour.b, S.Fill));
             if (ring.childCount > 0)
             {
                 var label = ring[0].TryCast<TextElement>();
@@ -1371,7 +1418,7 @@ namespace ProjectFM.ConditionRings
                 {
                     if (label.text != text) label.text = text;
                     // Text only: the number itself in the colour (a dot when the number is off)
-                    label.style.color = new StyleColor(S.TextOnly ? colour : S.Text);
+                    label.style.color = new StyleColor(S.Pill ? S.PillText : S.TextOnly ? colour : S.Text);
                     if (S.TextOnly && text.Length == 0) label.text = "●";
                 }
             }
