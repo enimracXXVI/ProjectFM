@@ -12,6 +12,7 @@ import { attrColor, formatAttr } from '../../lib/attributes'
 import { PlanChips } from '../../components/Plans'
 import { planOf } from '../../lib/plans'
 import { STAR_KEYS } from './columns'
+import { CaChange } from '../../components/CaSwings'
 import { ScoreCell, SortHeader } from './parts'
 import { TRAINING_COLS } from './trainingCells'
 import { TrainingSelect, FocusCell } from './Training'
@@ -327,7 +328,16 @@ export function SquadTable({ s }: { s: SquadState }) {
                         ) : c.key === 'height_cm' && p.height_cm ? (
                           `${p.height_cm} cm`
                         ) : STAR_KEYS.has(c.key) ? (
-                          (p.extra[c.label] ?? '–')
+                          <>
+                            {p.extra[c.label] ?? '–'}
+                            {/* CA swing, as in World: small like the profile's +1 marks */}
+                            {c.key === 'ca' && !!s.caDiff(p) && (
+                              <CaChange
+                                diff={s.caDiff(p)!}
+                                className="ml-0.5 align-super text-[9px] font-normal"
+                              />
+                            )}
+                          </>
                         ) : (
                           (c.get(p) ?? '–')
                         )}

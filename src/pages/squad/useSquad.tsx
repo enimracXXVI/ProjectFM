@@ -18,6 +18,8 @@ const inTeam = (p: Parameters<typeof teamOf>[0], t: TeamFilter) =>
 import { usePlayers } from '../../data/hooks'
 import { attrNumber } from '../../lib/attributes'
 import { useCurrentCareer } from '../../lib/career'
+import { useCaHistory } from '../../world/hooks'
+import { caBase, latestSeason } from '../../world/caHistory'
 import { useConfig } from '../../lib/config'
 import { allRoleFits, roleScore, type RoleFit, overallScore } from '../../lib/roleFit'
 import { sortValue } from '../../lib/values'
@@ -381,9 +383,18 @@ export function useSquad() {
   ]
   const total = data.filter((p) => p.in_squad).length
   const currentYear = seasonYear(career.current_season)
+  // CA swing as in World (this season only): against the end of last season, else the start of this one
+  const { data: caHistory } = useCaHistory(career.id)
+  const caThen = useMemo(() => caBase(caHistory, latestSeason(caHistory), ''), [caHistory])
+  const caDiff = (p: PlayerRow): number | null => {
+    const then = p.fm_uid != null ? caThen?.ca.get(p.fm_uid) : undefined
+    const now = Number(p.extra.CA)
+    return !isPast && then != null && now > 0 ? now - then : null
+  }
   const seasonOptions = (pastSeasons ?? []).filter((y) => y !== currentYear)
   return {
     career,
+    caDiff,
     config,
     live,
     isPending,
