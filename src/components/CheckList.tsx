@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fold } from '../lib/search'
 import type { PickOption } from './PickList'
 
+/** The group heading of the chosen ones, listed first. */
+const SELECTED = 'Selected'
+
 /**
  * Several choices from a long list: like PickList, but each option has a tick box and the
  * panel stays open while you tick.
@@ -32,6 +35,9 @@ export function CheckList({
   inline?: boolean
 }) {
   const [open, setOpen] = useState(false)
+  // The ones chosen when the list opened, at the top (they stay put while you tick, so the
+  // list doesn't jump; unticked ones stay there to tick again until the list closes)
+  const [pinned, setPinned] = useState(value)
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
@@ -58,16 +64,20 @@ export function CheckList({
 
   const groups = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean)
-    const all = options.filter((o) => {
+    const top = new Set(pinned)
+    const matches = options.filter((o) => {
       const t = fold(`${o.label} ${o.group ?? ''} ${o.detail ?? ''}`)
       return words.every((w) => t.includes(w))
     })
+    const all = matches.filter((o) => !top.has(o.value))
     const hit =
       all.length > limit ? all.filter((o, i) => i < limit || value.includes(o.value)) : all
     const out = new Map<string, PickOption[]>()
+    const first = matches.filter((o) => top.has(o.value))
+    if (first.length) out.set(SELECTED, first)
     for (const o of hit) out.set(o.group ?? '', [...(out.get(o.group ?? '') ?? []), o])
     return { list: [...out], more: all.length - hit.length }
-  }, [options, q, limit, value])
+  }, [options, q, limit, value, pinned])
 
   const toggle = (v: string) =>
     onChange(chosen.has(v) ? value.filter((x) => x !== v) : [...value, v])
@@ -158,7 +168,10 @@ export function CheckList({
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (!open) setPinned(value)
+            setOpen(!open)
+          }}
           className={clsx(
             'flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 px-3 text-left text-base md:text-sm',
             !picked.length && 'text-muted',
