@@ -17,28 +17,35 @@ namespace ProjectFM.ClubFacilities
     /// (binding.TransferOfferTypeString); the club cell sees the offering club as "club" (FM's
     /// own remapper there reads club.name). Settings: BepInEx\config\projectFM.FM27.ClubFacilities.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.3.0")]
+    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.4.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
         internal static ConfigEntry<bool> Show;
         internal static ConfigEntry<string> Label;
-        internal static ConfigEntry<ShowAs> As;
+        internal static ConfigEntry<bool> Word;
+        internal static ConfigEntry<bool> Number;
 
         public override void Load()
         {
             L = Log;
             Show = Config.Bind("1. Show", "Training", true, "Training facilities next to each club in offer tables");
-            Label = Config.Bind("1. Show", "Label", "Training: ", "Text before FM's value");
-            As = Config.Bind("1. Show", "ShowAs", ShowAs.Word,
-                "Word = Superb, Description = Superb training facilities, Number = 19 (FM's 0-20 level), WordAndNumber = Superb (19)");
+            Word = Config.Bind("1. Show", "Word", true, "FM's word, e.g. Superb");
+            Number = Config.Bind("1. Show", "Number", true, "FM's 0-20 level, e.g. 19 (in brackets after the word)");
+            Label = Config.Bind("1. Show", "Label", "Training:", "Text before the facilities (empty for none)");
+            try
+            {
+                // settings from older versions (ShowAs) dropped from the file
+                var prop = typeof(ConfigFile).GetProperty("OrphanedEntries",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                if (prop?.GetValue(Config) is System.Collections.IDictionary o && o.Count > 0) { o.Clear(); Config.Save(); }
+            }
+            catch { }
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();
             AddComponent<Runner>();
             L.LogInfo("club facilities: loaded");
         }
     }
-
-    public enum ShowAs { Word, Description, Number, WordAndNumber }
 
     public class Runner : MonoBehaviour
     {
@@ -48,16 +55,27 @@ namespace ProjectFM.ClubFacilities
         private const string Mark = "pfm-facilities";
         // FM's own names (FM.UI.ClubReference.TrainingFacilityRating, a FacilityRatingReference)
         private const string Word = "club.TrainingFacilityRating.DescriptionShort";
-        private const string Long = "club.TrainingFacilityRating.Description";
         private const string Number = "club.TrainingFacilityRating.Rating";
 
-        private static string[] PathsFor(ShowAs a) => a switch
+        private static string[] Paths()
         {
-            ShowAs.Description => new[] { Long },
-            ShowAs.Number => new[] { Number },
-            ShowAs.WordAndNumber => new[] { Word, Number },
-            _ => new[] { Word },
-        };
+            var p = new List<string>();
+            if (Plugin.Word.Value) p.Add(Word);
+            if (Plugin.Number.Value) p.Add(Number);
+            return p.ToArray();
+        }
+
+        // what the row was built with: a settings change rebuilds it
+        private static string Key() => (Plugin.Word.Value ? "w" : "") + (Plugin.Number.Value ? "n" : "");
+
+        /// <summary>Label (with a space after it) before the first value, the number in brackets after the word.</summary>
+        private static string Decorate(string raw, bool first, bool bracket)
+        {
+            var label = Plugin.Label.Value?.Trim() ?? "";
+            var v = bracket ? "(" + raw + ")" : raw;
+            if (!first) return " " + v;
+            return " · " + (label.Length > 0 ? label + " " : "") + v;
+        }
 
         private float next;
         private int errors;
@@ -114,16 +132,15 @@ namespace ProjectFM.ClubFacilities
         {
             var holder = loan.parent;
             if (holder == null) return;
-            var mode = Plugin.As.Value;
-            var name = Mark + "-" + mode;
+            var name = Mark + "-" + Key();
             VisualElement row = null;
             for (int i = holder.childCount - 1; i >= 0; i--)
             {
                 var c = holder[i];
                 if (c.name == name) row = c;
-                else if (c.name != null && c.name.StartsWith(Mark)) c.RemoveFromHierarchy(); // ShowAs changed
+                else if (c.name != null && c.name.StartsWith(Mark)) c.RemoveFromHierarchy(); // settings changed
             }
-            if (!Plugin.Show.Value)
+            if (!Plugin.Show.Value || Key() == "")
             {
                 row?.RemoveFromHierarchy();
                 loan.style.display = DisplayStyle.Flex;
@@ -137,7 +154,7 @@ namespace ProjectFM.ClubFacilities
                 row.style.alignItems = Align.Center;
                 row.pickingMode = PickingMode.Ignore;
                 var texts = new List<SIText> { Bound(OfferType, "pfm-type") };
-                foreach (var p in PathsFor(mode)) texts.Add(Bound(p, "pfm-training"));
+                foreach (var p in Paths()) texts.Add(Bound(p, "pfm-training"));
                 var classes = loan.GetClasses().TryCast<Il2CppSystem.Collections.Generic.List<string>>();
                 foreach (var t in texts)
                 {
@@ -152,14 +169,13 @@ namespace ProjectFM.ClubFacilities
                 return;
             }
             // FM's values with the label in front, the number in brackets after a word
-            // (the binding sets the plain value again when it changes)
+            // (the binding sets the plain value again when it changes; decorated text starts with a space)
             for (int i = 1; i < row.childCount; i++)
             {
                 var t = row[i].TryCast<SIText>();
                 var raw = t?.text;
-                if (string.IsNullOrEmpty(raw)) continue;
-                if (i == 1 && !raw.StartsWith(" · ")) t.text = " · " + Plugin.Label.Value + raw;
-                else if (i == 2 && !raw.StartsWith(" (")) t.text = " (" + raw + ")";
+                if (string.IsNullOrEmpty(raw) || raw.StartsWith(" ")) continue;
+                t.text = Decorate(raw, i == 1, i == 2);
             }
         }
     }
