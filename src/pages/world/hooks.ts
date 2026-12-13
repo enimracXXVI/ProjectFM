@@ -83,6 +83,12 @@ export function useWorldUrlState() {
     oneOf({ '': true, '6': true, '12': true, '24': true }),
   )
   const [freeAgents, setFreeAgents] = useUrlState('free', true, BOOL)
+  // Stronger foot: left or right (both as strong counts for either)
+  const [foot, setFoot] = useUrlState<'' | 'left' | 'right'>(
+    'foot',
+    '',
+    oneOf({ '': true, left: true, right: true }),
+  )
   // Only players reaching every target of the profile ranked by (Settings › Stat profiles)
   const [targets, setTargets] = useUrlState('targets', false, BOOL)
   // Only players who did better than one (Unique ID) in the ranked stat profile: a higher
@@ -180,6 +186,8 @@ export function useWorldUrlState() {
     setExpiring,
     freeAgents,
     setFreeAgents,
+    foot,
+    setFoot,
     targets,
     setTargets,
     better,
@@ -254,6 +262,7 @@ export function useWorldResults(
     weigh,
     expiring,
     freeAgents,
+    foot,
     targets,
     better,
     betterBy,
@@ -296,6 +305,7 @@ export function useWorldResults(
     youth,
     expiring,
     freeAgents,
+    foot,
     targets,
     better,
     betterBy,
@@ -585,6 +595,11 @@ export function useWorldResults(
       if (f.leagues.length && !f.leagues.includes(String(r[28] ?? ''))) continue
       // Free agents have no club (and so no contract); players at a club need an end date
       if (expiryBy && !(r[5] ? !!r[13] && r[13] <= expiryBy : f.freeAgents)) continue
+      if (f.foot) {
+        const [left, right] = [r[21] ?? 0, r[22] ?? 0]
+        if (!left && !right) continue
+        if (f.foot === 'left' ? left < right : right < left) continue
+      }
       const level = levelOf(r, file.leagues, file.clubLevels)
       if (lvlMin !== null && (level?.level ?? 0) < lvlMin) continue
       const stat = metric && stats ? metricValue(stats.get(r[0]), metric.key) : null

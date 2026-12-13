@@ -62,6 +62,8 @@ export function worldFilterDefs(
     setExpiring,
     freeAgents,
     setFreeAgents,
+    foot,
+    setFoot,
     targets,
     setTargets,
     better,
@@ -385,6 +387,28 @@ export function worldFilterDefs(
           {data?.file.meta.gameDate
             ? `Counted from the in-game date, ${isoDate(data.file.meta.gameDate)}.`
             : 'The world file has no in-game date: import the save again.'}
+        </span>
+      ),
+    },
+    {
+      id: 'foot',
+      label: 'Foot',
+      active: !!foot,
+      summary: foot === 'left' ? 'Left-footed' : 'Right-footed',
+      clear: () => setFoot(''),
+      editor: (
+        <span className="grid gap-2 text-xs text-muted">
+          <Segmented
+            label="Stronger foot"
+            value={foot}
+            onChange={setFoot}
+            options={[
+              ['', 'Any'],
+              ['left', 'Left'],
+              ['right', 'Right'],
+            ]}
+          />
+          The stronger foot; a player as strong with both counts for either.
         </span>
       ),
     },
