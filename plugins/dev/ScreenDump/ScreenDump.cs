@@ -16,7 +16,7 @@ namespace ProjectFM.ScreenDump
     /// classes and text) to a file next to this plugin. Reads only; changes nothing in the game.
     /// Used to build ProjectFM's plugins for a screen without guessing.
     /// </summary>
-    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.3.0")]
+    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.4.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -120,8 +120,28 @@ namespace ProjectFM.ScreenDump
             var obj = cast.Invoke(e, null);
             if (obj == null) return "";
             var found = new System.Collections.Generic.List<string>();
+            // A remapper's mappings (what each name inside it reads): a list, so read here
+            if (type == "BindingRemapper") Remaps(e, found);
             Collect(obj, 0, "", found);
             return string.Join("; ", found);
+        }
+
+        private static void Remaps(VisualElement e, System.Collections.Generic.List<string> found)
+        {
+            try
+            {
+                var rm = e.TryCast<SI.Bindable.BindingRemapper>();
+                var maps = rm?.Mappings;
+                if (maps == null) return;
+                for (int i = 0; i < maps.Count && i < 12; i++)
+                {
+                    var m = maps[i];
+                    string to = null;
+                    try { to = m.to?.m_path; } catch { }
+                    found.Add("map " + m.from + "->" + (to ?? "?"));
+                }
+            }
+            catch (Exception ex) { found.Add("map error " + ex.GetType().Name); }
         }
 
         private static Type FindType(string name)
