@@ -17,7 +17,7 @@ namespace ProjectFM.ClubFacilities
     /// (binding.TransferOfferTypeString); the club cell sees the offering club as "club" (FM's
     /// own remapper there reads club.name). Settings: BepInEx\config\projectFM.FM27.ClubFacilities.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.0.0")]
+    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -41,27 +41,34 @@ namespace ProjectFM.ClubFacilities
 
         private const string OfferType = "binding.TransferOfferTypeString";
         private const string Mark = "pfm-facilities";
-        // FM's name for the club's training facilities is not seen yet: tried in turn, the
-        // first giving a text is kept (and logged)
+        private const string ProbeMark = "pfm-facilities-probe";
+        // "club.name" first: shows whether the row's club can be read at all (FM's own club name
+        // there reads it). Then FM's possible names for the training facilities: all are tried
+        // at once on the first row and every result is logged; the first one giving a value is used
         private static readonly string[] Paths =
         {
-            "club.TrainingFacilitiesString",
+            "club.name",
             "club.TrainingFacilities",
-            "club.TrainingFacilitiesDescription",
-            "club.TrainingFacilitiesLevelString",
+            "club.TrainingFacilitiesRating",
             "club.TrainingFacilitiesLevel",
-            "club.Facilities.TrainingFacilitiesString",
-            "club.Facilities.TrainingFacilities",
+            "club.TrainingFacilitiesString",
+            "club.TrainingFacilitiesDescription",
+            "club.TrainingGround",
+            "club.Training",
+            "club.Facilities",
+            "club.YouthFacilities",
+            "club.Club.TrainingFacilities",
         };
-        private static int path = 0;
-        private static bool found, gaveUp;
-        private static readonly Dictionary<IntPtr, float> since = new();
+        private static string path;
+        private static bool probed;
+        private static float probeAt;
+        private static VisualElement probeBox;
         private float next;
         private int errors;
 
         private void Update()
         {
-            if (Time.realtimeSinceStartup < next || gaveUp) return;
+            if (Time.realtimeSinceStartup < next) return;
             next = Time.realtimeSinceStartup + 0.3f;
             try
             {
@@ -107,14 +114,44 @@ namespace ProjectFM.ClubFacilities
             return t;
         }
 
+        /// <summary>Every possible name on one row, hidden; after a moment, each result logged.</summary>
+        private static void Probe(VisualElement loan)
+        {
+            var holder = loan.parent;
+            if (probeBox == null)
+            {
+                probeBox = new VisualElement { name = ProbeMark };
+                probeBox.style.display = DisplayStyle.None;
+                foreach (var p in Paths) probeBox.Add(Bound(p, "probe"));
+                holder.Add(probeBox);
+                for (int i = 0; i < probeBox.childCount; i++) { try { probeBox[i].TryCast<SIText>()?.BindToData(); } catch { } }
+                probeAt = Time.realtimeSinceStartup;
+                return;
+            }
+            if (Time.realtimeSinceStartup - probeAt < 2f) return;
+            probed = true;
+            var results = new List<string>();
+            for (int i = 0; i < probeBox.childCount && i < Paths.Length; i++)
+            {
+                var v = probeBox[i].TryCast<SIText>()?.text;
+                results.Add($"{Paths[i]} = \"{v}\"");
+                if (i > 0 && path == null && !string.IsNullOrEmpty(v) && Paths[i] != "club.YouthFacilities") path = Paths[i];
+            }
+            Plugin.L.LogInfo("club facilities: " + string.Join(", ", results));
+            Plugin.L.LogInfo(path != null ? "club facilities: training read as " + path : "club facilities: none of these names gives the training facilities");
+            probeBox.RemoveFromHierarchy();
+        }
+
         private static void Handle(VisualElement loan)
         {
             var holder = loan.parent;
             if (holder == null) return;
+            if (!probed && probeBox != null && probeBox.panel == null) probeBox = null; // screen closed mid-probe
+            if (!probed) { if (probeBox == null || probeBox.parent == holder) Probe(loan); return; }
             VisualElement row = null;
             for (int i = 0; i < holder.childCount; i++)
                 if (holder[i].name == Mark) { row = holder[i]; break; }
-            if (!Plugin.Show.Value)
+            if (!Plugin.Show.Value || path == null)
             {
                 row?.RemoveFromHierarchy();
                 loan.style.display = DisplayStyle.Flex;
@@ -128,7 +165,7 @@ namespace ProjectFM.ClubFacilities
                 row.style.alignItems = Align.Center;
                 row.pickingMode = PickingMode.Ignore;
                 var type = Bound(OfferType, "pfm-type");
-                var fac = Bound(Paths[path], "pfm-training");
+                var fac = Bound(path, "pfm-training");
                 var classes = loan.GetClasses().TryCast<Il2CppSystem.Collections.Generic.List<string>>();
                 if (classes != null)
                     for (int i = 0; i < classes.Count; i++) { type.AddToClassList(classes[i]); fac.AddToClassList(classes[i]); }
@@ -138,35 +175,13 @@ namespace ProjectFM.ClubFacilities
                 holder.Insert(holder.IndexOf(loan), row);
                 try { type.BindToData(); } catch { }
                 try { fac.BindToData(); } catch { }
-                since[fac.Pointer] = Time.realtimeSinceStartup;
                 loan.style.display = DisplayStyle.None;
                 return;
             }
             var facText = row.childCount > 1 ? row[1].TryCast<SIText>() : null;
-            if (facText == null) return;
-            var raw = facText.text;
-            var shown = !string.IsNullOrEmpty(raw) && !raw.StartsWith(" · ");
-            if (!string.IsNullOrEmpty(raw))
-            {
-                if (!found)
-                {
-                    found = true;
-                    Plugin.L.LogInfo($"club facilities: training read as {Paths[path]} (\"{raw}\")");
-                }
-                // FM's word with the label in front (the binding sets the plain word again on change)
-                if (shown) facText.text = " · " + Plugin.Label.Value + raw;
-                return;
-            }
-            // Nothing from this path: after a moment the next one, on every row
-            if (found || !since.TryGetValue(facText.Pointer, out var at) || Time.realtimeSinceStartup - at < 1.5f) return;
-            row.RemoveFromHierarchy();
-            loan.style.display = DisplayStyle.Flex;
-            if (path + 1 < Paths.Length) path++;
-            else
-            {
-                gaveUp = true;
-                Plugin.L.LogWarning("club facilities: no training facilities from " + string.Join(", ", Paths));
-            }
+            var raw = facText?.text;
+            // FM's value with the label in front (the binding sets the plain value again on change)
+            if (!string.IsNullOrEmpty(raw) && !raw.StartsWith(" · ")) facText.text = " · " + Plugin.Label.Value + raw;
         }
     }
 }
