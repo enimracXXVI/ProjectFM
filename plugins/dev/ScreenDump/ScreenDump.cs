@@ -16,7 +16,7 @@ namespace ProjectFM.ScreenDump
     /// classes and text) to a file next to this plugin. Reads only; changes nothing in the game.
     /// Used to build ProjectFM's plugins for a screen without guessing.
     /// </summary>
-    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.4.0")]
+    [BepInPlugin("projectfm.screendump", "ProjectFM Screen Dump", "1.5.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -122,8 +122,47 @@ namespace ProjectFM.ScreenDump
             var found = new System.Collections.Generic.List<string>();
             // A remapper's mappings (what each name inside it reads): a list, so read here
             if (type == "BindingRemapper") Remaps(e, found);
+            // A text worked out by a visual function: what goes into it (data paths, words)
+            if (type == "SIText") FunctionInputs(e, found);
             Collect(obj, 0, "", found);
             return string.Join("; ", found);
+        }
+
+        private static void FunctionInputs(VisualElement e, System.Collections.Generic.List<string> found)
+        {
+            try
+            {
+                var t = e.TryCast<SI.Bindable.SIText>();
+                if (t == null) return;
+                var b = t.m_textBinding;
+                if (b == null || b.m_kind != SI.Bindable.BindingMethodKind.VisualFunction) return;
+                var vf = b.m_visualFunction;
+                if (vf == null) return;
+                try { found.Add("fn " + vf.Target); } catch { }
+                var ins = vf.m_inputs;
+                if (ins == null) return;
+                int n = ins.Count;
+                for (int i = 0; i < n && i < 8; i++)
+                {
+                    string v = null;
+                    try
+                    {
+                        var arg = ins[i];
+                        var o = arg?.TryCast<Il2CppSystem.Object>();
+                        string kind = null;
+                        try { kind = o?.GetIl2CppType().Name; } catch { }
+                        string path = null;
+                        try { path = arg.TryCast<SI.VisualScripting.VisualArg<SI.Bindable.BindingPath>>()?.m_value?.m_path; } catch { }
+                        string str = null;
+                        try { str = arg.TryCast<SI.VisualScripting.VisualArg<string>>()?.m_value; } catch { }
+                        v = path ?? (str != null ? "'" + str + "'" : null) ?? o?.ToString();
+                        if (kind != null) v = kind + ":" + v;
+                    }
+                    catch (Exception ex) { v = "?" + ex.GetType().Name; }
+                    if (!string.IsNullOrEmpty(v)) found.Add("in" + i + "=" + (v.Length > 100 ? v.Substring(0, 100) : v));
+                }
+            }
+            catch (Exception ex) { found.Add("fn error " + ex.GetType().Name); }
         }
 
         private static void Remaps(VisualElement e, System.Collections.Generic.List<string> found)
