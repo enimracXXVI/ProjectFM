@@ -17,7 +17,7 @@ namespace ProjectFM.ClubFacilities
     /// (binding.TransferOfferTypeString); the club cell sees the offering club as "club" (FM's
     /// own remapper there reads club.name). Settings: BepInEx\config\projectFM.FM27.ClubFacilities.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.1.0")]
+    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.2.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -48,16 +48,9 @@ namespace ProjectFM.ClubFacilities
         private static readonly string[] Paths =
         {
             "club.name",
-            "club.TrainingFacilities",
-            "club.TrainingFacilitiesRating",
-            "club.TrainingFacilitiesLevel",
-            "club.TrainingFacilitiesString",
-            "club.TrainingFacilitiesDescription",
-            "club.TrainingGround",
-            "club.Training",
-            "club.Facilities",
-            "club.YouthFacilities",
-            "club.Club.TrainingFacilities",
+            "club.TrainingFacilityRating.DescriptionShort",
+            "club.TrainingFacilityRating.Description",
+            "club.TrainingFacilityRating.Rating",
         };
         private static string path;
         private static bool probed;
@@ -135,7 +128,7 @@ namespace ProjectFM.ClubFacilities
             {
                 var v = probeBox[i].TryCast<SIText>()?.text;
                 results.Add($"{Paths[i]} = \"{v}\"");
-                if (i > 0 && path == null && !string.IsNullOrEmpty(v) && Paths[i] != "club.YouthFacilities") path = Paths[i];
+                if (i > 0 && path == null && !string.IsNullOrEmpty(v) ) path = Paths[i];
             }
             Plugin.L.LogInfo("club facilities: " + string.Join(", ", results));
             Plugin.L.LogInfo(path != null ? "club facilities: training read as " + path : "club facilities: none of these names gives the training facilities");
