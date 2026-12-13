@@ -17,23 +17,28 @@ namespace ProjectFM.ClubFacilities
     /// (binding.TransferOfferTypeString); the club cell sees the offering club as "club" (FM's
     /// own remapper there reads club.name). Settings: BepInEx\config\projectFM.FM27.ClubFacilities.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.2.0")]
+    [BepInPlugin("projectFM.FM27.ClubFacilities", "ProjectFM Club Facilities", "1.3.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
         internal static ConfigEntry<bool> Show;
         internal static ConfigEntry<string> Label;
+        internal static ConfigEntry<ShowAs> As;
 
         public override void Load()
         {
             L = Log;
             Show = Config.Bind("1. Show", "Training", true, "Training facilities next to each club in offer tables");
-            Label = Config.Bind("1. Show", "Label", "Training: ", "Text before FM's word");
+            Label = Config.Bind("1. Show", "Label", "Training: ", "Text before FM's value");
+            As = Config.Bind("1. Show", "ShowAs", ShowAs.Word,
+                "Word = Superb, Description = Superb training facilities, Number = 19 (FM's 0-20 level), WordAndNumber = Superb (19)");
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();
             AddComponent<Runner>();
             L.LogInfo("club facilities: loaded");
         }
     }
+
+    public enum ShowAs { Word, Description, Number, WordAndNumber }
 
     public class Runner : MonoBehaviour
     {
@@ -41,21 +46,19 @@ namespace ProjectFM.ClubFacilities
 
         private const string OfferType = "binding.TransferOfferTypeString";
         private const string Mark = "pfm-facilities";
-        private const string ProbeMark = "pfm-facilities-probe";
-        // "club.name" first: shows whether the row's club can be read at all (FM's own club name
-        // there reads it). Then FM's possible names for the training facilities: all are tried
-        // at once on the first row and every result is logged; the first one giving a value is used
-        private static readonly string[] Paths =
+        // FM's own names (FM.UI.ClubReference.TrainingFacilityRating, a FacilityRatingReference)
+        private const string Word = "club.TrainingFacilityRating.DescriptionShort";
+        private const string Long = "club.TrainingFacilityRating.Description";
+        private const string Number = "club.TrainingFacilityRating.Rating";
+
+        private static string[] PathsFor(ShowAs a) => a switch
         {
-            "club.name",
-            "club.TrainingFacilityRating.DescriptionShort",
-            "club.TrainingFacilityRating.Description",
-            "club.TrainingFacilityRating.Rating",
+            ShowAs.Description => new[] { Long },
+            ShowAs.Number => new[] { Number },
+            ShowAs.WordAndNumber => new[] { Word, Number },
+            _ => new[] { Word },
         };
-        private static string path;
-        private static bool probed;
-        private static float probeAt;
-        private static VisualElement probeBox;
+
         private float next;
         private int errors;
 
@@ -107,44 +110,20 @@ namespace ProjectFM.ClubFacilities
             return t;
         }
 
-        /// <summary>Every possible name on one row, hidden; after a moment, each result logged.</summary>
-        private static void Probe(VisualElement loan)
-        {
-            var holder = loan.parent;
-            if (probeBox == null)
-            {
-                probeBox = new VisualElement { name = ProbeMark };
-                probeBox.style.display = DisplayStyle.None;
-                foreach (var p in Paths) probeBox.Add(Bound(p, "probe"));
-                holder.Add(probeBox);
-                for (int i = 0; i < probeBox.childCount; i++) { try { probeBox[i].TryCast<SIText>()?.BindToData(); } catch { } }
-                probeAt = Time.realtimeSinceStartup;
-                return;
-            }
-            if (Time.realtimeSinceStartup - probeAt < 2f) return;
-            probed = true;
-            var results = new List<string>();
-            for (int i = 0; i < probeBox.childCount && i < Paths.Length; i++)
-            {
-                var v = probeBox[i].TryCast<SIText>()?.text;
-                results.Add($"{Paths[i]} = \"{v}\"");
-                if (i > 0 && path == null && !string.IsNullOrEmpty(v) ) path = Paths[i];
-            }
-            Plugin.L.LogInfo("club facilities: " + string.Join(", ", results));
-            Plugin.L.LogInfo(path != null ? "club facilities: training read as " + path : "club facilities: none of these names gives the training facilities");
-            probeBox.RemoveFromHierarchy();
-        }
-
         private static void Handle(VisualElement loan)
         {
             var holder = loan.parent;
             if (holder == null) return;
-            if (!probed && probeBox != null && probeBox.panel == null) probeBox = null; // screen closed mid-probe
-            if (!probed) { if (probeBox == null || probeBox.parent == holder) Probe(loan); return; }
+            var mode = Plugin.As.Value;
+            var name = Mark + "-" + mode;
             VisualElement row = null;
-            for (int i = 0; i < holder.childCount; i++)
-                if (holder[i].name == Mark) { row = holder[i]; break; }
-            if (!Plugin.Show.Value || path == null)
+            for (int i = holder.childCount - 1; i >= 0; i--)
+            {
+                var c = holder[i];
+                if (c.name == name) row = c;
+                else if (c.name != null && c.name.StartsWith(Mark)) c.RemoveFromHierarchy(); // ShowAs changed
+            }
+            if (!Plugin.Show.Value)
             {
                 row?.RemoveFromHierarchy();
                 loan.style.display = DisplayStyle.Flex;
@@ -153,28 +132,35 @@ namespace ProjectFM.ClubFacilities
             if (row == null)
             {
                 // FM's "Loan" again, then the facilities, on one line in FM's own text style
-                row = new VisualElement { name = Mark };
+                row = new VisualElement { name = name };
                 row.style.flexDirection = FlexDirection.Row;
                 row.style.alignItems = Align.Center;
                 row.pickingMode = PickingMode.Ignore;
-                var type = Bound(OfferType, "pfm-type");
-                var fac = Bound(path, "pfm-training");
+                var texts = new List<SIText> { Bound(OfferType, "pfm-type") };
+                foreach (var p in PathsFor(mode)) texts.Add(Bound(p, "pfm-training"));
                 var classes = loan.GetClasses().TryCast<Il2CppSystem.Collections.Generic.List<string>>();
-                if (classes != null)
-                    for (int i = 0; i < classes.Count; i++) { type.AddToClassList(classes[i]); fac.AddToClassList(classes[i]); }
-                fac.style.marginLeft = 0;
-                row.Add(type);
-                row.Add(fac);
+                foreach (var t in texts)
+                {
+                    if (classes != null)
+                        for (int i = 0; i < classes.Count; i++) t.AddToClassList(classes[i]);
+                    t.style.marginLeft = 0;
+                    row.Add(t);
+                }
                 holder.Insert(holder.IndexOf(loan), row);
-                try { type.BindToData(); } catch { }
-                try { fac.BindToData(); } catch { }
+                foreach (var t in texts) { try { t.BindToData(); } catch { } }
                 loan.style.display = DisplayStyle.None;
                 return;
             }
-            var facText = row.childCount > 1 ? row[1].TryCast<SIText>() : null;
-            var raw = facText?.text;
-            // FM's value with the label in front (the binding sets the plain value again on change)
-            if (!string.IsNullOrEmpty(raw) && !raw.StartsWith(" · ")) facText.text = " · " + Plugin.Label.Value + raw;
+            // FM's values with the label in front, the number in brackets after a word
+            // (the binding sets the plain value again when it changes)
+            for (int i = 1; i < row.childCount; i++)
+            {
+                var t = row[i].TryCast<SIText>();
+                var raw = t?.text;
+                if (string.IsNullOrEmpty(raw)) continue;
+                if (i == 1 && !raw.StartsWith(" · ")) t.text = " · " + Plugin.Label.Value + raw;
+                else if (i == 2 && !raw.StartsWith(" (")) t.text = " (" + raw + ")";
+            }
         }
     }
 }
