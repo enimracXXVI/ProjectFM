@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { padDates } from '../../lib/format'
 
 export type InfoRow = { label: string; value: ReactNode; hint?: string }
 
@@ -21,10 +22,12 @@ export function InfoCard({ title, rows }: { title: ReactNode; rows: InfoRow[] })
             <dt className="shrink-0 text-muted">{r.label}</dt>
             <dd
               className="flex min-w-0 items-center justify-end gap-1.5 text-right font-medium"
-              title={typeof r.value === 'string' ? r.value : undefined}
+              title={typeof r.value === 'string' ? padDates(r.value) : undefined}
             >
               {typeof r.value === 'string' || typeof r.value === 'number' ? (
-                <span className="truncate">{r.value}</span>
+                <span className="truncate">
+                  {typeof r.value === 'string' ? padDates(r.value) : r.value}
+                </span>
               ) : (
                 r.value
               )}

@@ -13,6 +13,7 @@ import { useConfig } from '../lib/config'
 import { historySkipYears } from '../world/history'
 import { SaveImport } from './SaveImport'
 import { TextInput } from '../components/TextInput'
+import { formatDate } from '../lib/format'
 
 /** Import: your FM save (.fm). */
 export function Import() {
@@ -201,7 +202,7 @@ export function Import() {
 
       {latest && (
         <p className="mt-6 text-sm text-muted">
-          Last import: {new Date(latest.created_at).toLocaleString()}
+          Last import: {formatDate(latest.created_at)}
           {latest.season ? ` · season ${latest.season}` : ''} · {latest.row_count} players
         </p>
       )}

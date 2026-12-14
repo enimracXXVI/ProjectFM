@@ -26,6 +26,7 @@ import { useConfirm } from './confirm'
 import { DbUpdateNotice } from './DbUpdateNotice'
 import { Button, ErrorText } from './form'
 import { Card } from './ui'
+import { formatDate } from '../lib/format'
 
 const field = 'min-h-11 rounded-lg border border-border bg-surface-2 px-3 text-base md:text-sm'
 
@@ -313,7 +314,7 @@ export function NotesPanel({ limit, scope }: { limit?: number; scope?: NoteLink 
                             {cat.name}
                           </span>
                         )}
-                        <span>{new Date(n.created_at).toLocaleDateString()}</span>
+                        <span>{formatDate(n.created_at)}</span>
                         {!scope &&
                           (() => {
                             const link = linkOf(n)

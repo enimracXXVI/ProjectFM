@@ -16,6 +16,7 @@ import { CaChange } from '../../components/CaSwings'
 import { ScoreCell, SortHeader } from './parts'
 import { TRAINING_COLS } from './trainingCells'
 import { TrainingSelect, FocusCell } from './Training'
+import { padDates } from '../../lib/format'
 
 import type { SquadState } from './useSquad'
 
@@ -295,7 +296,7 @@ export function SquadTable({ s }: { s: SquadState }) {
               ) : extraView ? (
                 extraCols.map((c) => (
                   <td key={c.key} className="px-2 py-2.5 text-center whitespace-nowrap">
-                    <span>{p.extra[c.key] ?? '–'}</span>
+                    <span>{p.extra[c.key] ? padDates(p.extra[c.key]) : '–'}</span>
                   </td>
                 ))
               ) : view === 'profile' ? (

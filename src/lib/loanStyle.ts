@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { isJoining, isLoanedIn, type AppConfig, type LoanColors } from '../data/config'
+import { formatDate } from './format'
 
 /**
  * Inline styles for a player on loan at the club, by Settings > Colours: a tinted row (opaque,
@@ -13,11 +14,7 @@ export const loanRowStyle = (c: LoanColors): CSSProperties | undefined =>
 export const loanNameStyle = (c: LoanColors): CSSProperties | undefined =>
   c.mode === 'off' ? undefined : { color: c.color }
 
-/** yyyy-mm-dd as d/m/yyyy. */
-const dmy = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return `${d}/${m}/${y}`
-}
+const dmy = (iso: string) => formatDate(iso) ?? iso
 
 /**
  * How Squad marks a player: joining the club (agreed move) or on loan at the club, by

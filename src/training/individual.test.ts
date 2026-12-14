@@ -27,15 +27,16 @@ describe('individual training', () => {
     expect(f['Training role (OOP)']).toBeUndefined()
   })
 
-  it('reads focus, intensity and rest', () => {
+  it('only keeps the game date from the save (focus, intensity and rest are set in the app)', () => {
     const f = trainingFields(
       { ipRole: 0x1938, oopRole: -21, focus: 18, intensity: 'auto', restUntil: '2026-12-22' },
       '2026-12-19',
     )
-    expect(focusOf(f['Training focus'], DEFAULT_CONFIG.trainingFocuses)?.name).toBe('Containment')
+    expect(f).toEqual({ 'Training as of': '2026-12-19' })
+    expect(focusOf('18', DEFAULT_CONFIG.trainingFocuses)?.name).toBe('Containment')
     expect(focusOf('', DEFAULT_CONFIG.trainingFocuses)).toBeNull()
     // Two days without pitch or gym work set on 19 Dec: back on 22 Dec
-    expect(restDaysLeft(f['Training rest until'], f['Training as of'])).toBe(2)
+    expect(restDaysLeft('2026-12-22', '2026-12-19')).toBe(2)
     expect(restDaysLeft('', '2026-12-19')).toBeNull()
   })
 })

@@ -20,11 +20,9 @@ import {
 } from '../competitions/view'
 import { NUM, TEXT, useUrlState, oneOf } from '../lib/urlState'
 import { FixtureRow, ResultBadge, SMALL_FLAG, Tabs } from './competitionParts'
+import { formatDate } from '../lib/format'
 
-const fmtDate = (d: string | null) =>
-  d
-    ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-    : ''
+const fmtDate = (d: string | null) => formatDate(d) ?? ''
 
 const matchUrl = (compDbId: number | null, f: Fixture) =>
   `/competitions/${compDbId}/match/${fixtureKey(f)}?season=${f.season ?? ''}`

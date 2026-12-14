@@ -10,6 +10,7 @@ import {
   restDaysLeft,
 } from '../../training/individual'
 import { type TrainingFocus } from '../../training/focus'
+import { formatDate } from '../../lib/format'
 
 type TrainingCell = { text: string; sort: string | number | null; muted?: boolean; title?: string }
 export type TrainingCells = Record<'ip' | 'oop' | 'focus' | 'intensity', TrainingCell>
@@ -21,8 +22,7 @@ export const TRAINING_COLS: [keyof TrainingCells, string][] = [
   ['intensity', 'Intensity'],
 ]
 
-export const dayMonth = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+export const dayMonth = (iso: string) => formatDate(iso) ?? iso
 
 /** A player's individual training (from the save) as table cells. */
 export function trainingCells(p: PlayerRow, config: AppConfig): TrainingCells {

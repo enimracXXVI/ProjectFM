@@ -3,6 +3,7 @@ import { type AppConfig } from '../../data/config'
 import type { PlayerRow } from '../../data/db'
 import { footText } from '../../lib/profile'
 import { eur, eurWagePerYear } from '../../lib/money'
+import { formatDate } from '../../lib/format'
 
 /** A world database player in the squad's shape, for the comparison. */
 export function fromWorld(
@@ -20,10 +21,7 @@ export function fromWorld(
   if (w.clubId) extra['Club ID'] = String(w.clubId)
   // Contract and value as the squad import writes them, and FM's position ratings
   if (w.wage != null) extra.Wage = eurWagePerYear(w.wage)
-  if (w.expires) {
-    const [y, m, d] = w.expires.split('-').map(Number)
-    extra.Expires = d ? `${d}/${m}/${y}` : w.expires
-  }
+  if (w.expires) extra.Expires = formatDate(w.expires) ?? w.expires
   if (w.value != null) extra['Transfer Value'] = eur(w.value)
   const ratings = Object.entries(w.ratings)
   if (ratings.length) extra['Reader positions'] = ratings.map(([k, v]) => `${k}:${v}`).join(' ')

@@ -145,7 +145,9 @@ export function TrainingSelect({
       aria-label={`${label} for ${player.name}`}
       value={value}
       disabled={mutation.isPending}
-      onChange={(e) => e.target.value && mutation.mutate(patchFor(e.target.value))}
+      onChange={(e) =>
+        (e.target.value || field === 'focus') && mutation.mutate(patchFor(e.target.value))
+      }
       className={clsx(
         'min-h-9 max-w-56 rounded-lg border border-border bg-surface-2 px-2 text-sm',
         mutation.isError && 'border-red-500',

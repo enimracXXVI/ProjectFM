@@ -301,10 +301,9 @@ export async function importFmSave(opts: {
       ...SAVE_CONTRACT_KEYS,
       'Full name',
       ...SAVE_STATS_KEYS,
-      // Not the training roles: they are set in the app, an import keeps them
-      ...Object.values(TRAINING_KEYS).filter(
-        (k) => k !== TRAINING_KEYS.ip && k !== TRAINING_KEYS.oop,
-      ),
+      // Only the game date: training roles, focus, intensity and rest are set in the app, an
+      // import keeps them
+      TRAINING_KEYS.asOf,
     ].map((key) => ({
       header: key,
       target: { kind: 'extra' as const, key },

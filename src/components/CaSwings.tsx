@@ -6,8 +6,9 @@ import { TEXT, useUrlState } from '../lib/urlState'
 import { caBase, caBaseText, caChoices, latestSeason } from '../world/caHistory'
 import { useCaHistory } from '../world/hooks'
 import { Card, Placeholder, Stat } from './ui'
+import { formatDate } from '../lib/format'
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '?')
+const day = (iso: string | null) => formatDate(iso) ?? '?'
 
 /** Signed CA change, coloured: "+12", "−3", "0". */
 export function CaChange({ diff, className }: { diff: number; className?: string }) {

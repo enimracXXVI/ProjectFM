@@ -15,6 +15,7 @@ import {
 import { allRoleFits, roleScore } from '../../lib/roleFit'
 import { footLevel, footText } from '../../lib/profile'
 import { Pic } from './Pic'
+import { padDates } from '../../lib/format'
 
 type Cell = {
   text: string
@@ -227,7 +228,5 @@ const POSITION_ORDER = [
 /** Wage without "p/a" (the (i) says wages are per year) and dates as dd/mm/yy. */
 function shortMoneyOrDate(v: string | undefined): string | undefined {
   if (!v) return v
-  const date = v.match(/^(\d{1,2})\/(\d{1,2})\/\d{2}(\d{2})$/)
-  if (date) return `${date[1].padStart(2, '0')}/${date[2].padStart(2, '0')}/${date[3]}`
-  return v.replace(/\s*p\/a$/, '')
+  return padDates(v).replace(/\s*p\/a$/, '')
 }

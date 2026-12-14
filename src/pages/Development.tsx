@@ -11,6 +11,7 @@ import { useCareerSnapshots, usePlayers } from '../data/hooks'
 import { useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
 import { computeDevelopment, type Change } from '../lib/development'
+import { formatDate } from '../lib/format'
 
 const WINDOWS: [number | null, string][] = [
   [5, 'Last 5'],
@@ -19,7 +20,7 @@ const WINDOWS: [number | null, string][] = [
   [null, 'All'],
 ]
 
-const date = (iso: string) => new Date(iso).toLocaleDateString()
+const date = (iso: string) => formatDate(iso) ?? ''
 
 export function Development() {
   const career = useCurrentCareer()

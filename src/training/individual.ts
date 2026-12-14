@@ -31,11 +31,8 @@ export function trainingFields(
   gameDate: string | null,
 ): Record<string, string> {
   if (!t) return {}
-  const out: Record<string, string> = { [TRAINING_KEYS.asOf]: gameDate ?? '' }
-  if (t.focus !== undefined) out[TRAINING_KEYS.focus] = t.focus == null ? '' : String(t.focus)
-  if (t.intensity) out[TRAINING_KEYS.intensity] = t.intensity
-  if (t.restUntil !== undefined) out[TRAINING_KEYS.rest] = t.restUntil ?? ''
-  return out
+  // Only the game date (rest days count from it): everything else is set in the app
+  return { [TRAINING_KEYS.asOf]: gameDate ?? '' }
 }
 
 /**

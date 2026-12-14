@@ -18,7 +18,7 @@ describe('save import mapping', () => {
     const pote = byName('Pote').contract!
     expect(pote['Playing Time']).toBe('Important Player')
     expect(pote['Contract Status']).toBe('Full Time')
-    expect(pote.Expires).toBe('30/6/2030')
+    expect(pote.Expires).toBe('30/06/2030')
     // FM shows €80,000,000
     expect(pote['Minimum Fee Release Clause']).toBe('€80M')
     expect(byName('Luca Ranieri').contract!['Optional Contract Extension By Club']).toBe('Yes')
@@ -71,7 +71,7 @@ describe('contractFields: loans and agreed contracts (reader 27)', () => {
     })
     expect(out['Loan from']).toBe('Sporting Clube de Portugal')
     expect(out['On loan at']).toBe('A.C.F. Fiorentina')
-    expect(out.Signed).toBe('6/10/2025')
+    expect(out.Signed).toBe('06/10/2025')
     expect(out['Loan expires']).toBe('Not in the save')
     expect(out['Loan wage paid']).toMatch(/\(75%\)$/)
   })
@@ -80,7 +80,9 @@ describe('contractFields: loans and agreed contracts (reader 27)', () => {
       ...base,
       future: [{ club: 'A.C.F. Fiorentina', start: '2027-06-30', end: '2031-06-30', wage: 56720 }],
     })
-    expect(out['Agreed contract']).toMatch(/^A\.C\.F\. Fiorentina from 30\/6\/2027 to 30\/6\/2031/)
+    expect(out['Agreed contract']).toMatch(
+      /^A\.C\.F\. Fiorentina from 30\/06\/2027 to 30\/06\/2031/,
+    )
   })
   it('takes the latest agreed contract, leaving out talks that failed', () => {
     // Dodo: Flamengo is the agreed move (in game); a Juventus record is also in the save
@@ -91,7 +93,7 @@ describe('contractFields: loans and agreed contracts (reader 27)', () => {
         { club: 'Flamengo', start: '2027-07-20', end: '2030-12-31', wage: 40509 },
       ],
     })
-    expect(out['Agreed contract']).toMatch(/^Flamengo from 20\/7\/2027/)
+    expect(out['Agreed contract']).toMatch(/^Flamengo from 20\/07\/2027/)
     expect(out['Agreed contract']).not.toContain('Juventus')
   })
 })

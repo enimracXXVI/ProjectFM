@@ -22,6 +22,7 @@ import {
   type DumpPerson,
   type LeagueInfo,
 } from './dump'
+import { formatDate } from '../lib/format'
 
 type StatsKind = 'overall' | 'league' | 'cup' | 'non_competitive'
 
@@ -164,10 +165,7 @@ const CONTRACT_KIND: Record<string, string> = {
 }
 
 /** FM date (yyyy-mm-dd) as the exports show it: d/m/yyyy. */
-const fmDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return `${d}/${m}/${y}`
-}
+const fmDate = (iso: string) => formatDate(iso) ?? iso
 
 /** Contract columns, keyed like FM's contract view export. */
 export function contractFields(c: SaveData['contracts'][number]): Record<string, string> {

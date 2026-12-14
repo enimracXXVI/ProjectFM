@@ -8,9 +8,9 @@ import type { SnapshotRow } from '../../data/db'
 import { attrNumber } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import { computeDevelopment } from '../../lib/development'
+import { formatDate } from '../../lib/format'
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })
+const date = (iso: string) => formatDate(iso) ?? ''
 
 /**
  * A player's development: one dot per stored copy of his attributes (every import that

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Fixture } from '../competitions/types'
 import { extraTime, fixtureKey, resultFor, scoreText } from '../competitions/view'
 import { Emblem } from '../components/Emblem'
+import { formatDate } from '../lib/format'
 
 /** Country flag beside a club on competition screens: smaller than the crest, after the name. */
 export const SMALL_FLAG = 'h-2.5 w-[15px] shrink-0 rounded-[2px] object-cover'
@@ -27,10 +28,7 @@ export function ResultBadge({ r }: { r: 'W' | 'D' | 'L' | null }) {
   )
 }
 
-const fmtDate = (d: string | null) =>
-  d
-    ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-    : ''
+const fmtDate = (d: string | null) => formatDate(d) ?? ''
 
 /** One fixture as a row: date, home, score, away. The club's own games link to the match page. */
 export function FixtureRow({
