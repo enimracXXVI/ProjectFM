@@ -31,7 +31,7 @@ export function SquadControls({ s }: { s: SquadState }) {
   } = s
   return (
     <section className="mb-3 grid gap-2">
-      {/* One slim bar: search, columns, season; filters as chips under it */}
+      {/* One slim bar: search, view, season; filters as chips under it */}
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           placeholder="Name or position, then Enter"
@@ -64,10 +64,10 @@ export function SquadControls({ s }: { s: SquadState }) {
           </div>
           <div className={clsx(layout === 'table' ? 'block' : 'hidden md:block')}>
             <Popover
-              title="Columns"
+              title="View"
               button={(open, toggle) => (
                 <BarButton active={open} onClick={toggle}>
-                  Columns: {VIEW_LABELS[view]}
+                  View: {VIEW_LABELS[view]}
                   {view === 'roles' && selectedRole ? ` · ${selectedRole.name}` : ''}
                   {view === 'attributes' ? ` · ${role === 'goalkeepers' ? 'GK' : 'Outfield'}` : ''}
                 </BarButton>

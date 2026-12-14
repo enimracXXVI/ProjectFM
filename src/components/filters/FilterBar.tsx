@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type TouchEvent,
 } from 'react'
+import { createPortal } from 'react-dom'
 
 const isPhone = () => !!window.matchMedia?.('(max-width: 767.98px)').matches
 
@@ -137,6 +138,7 @@ export function Popover({
   wide = false,
   title,
   className,
+  portal = false,
 }: {
   button: (open: boolean, toggle: () => void) => ReactNode
   /** Phones: the sheet's title */
@@ -147,6 +149,9 @@ export function Popover({
   align?: 'left' | 'right'
   wide?: boolean
   className?: string
+  /** Wider screens: the panel floats over the page under the button (for buttons inside a
+   * scrolling table, which would cut the panel off). */
+  portal?: boolean
 }) {
   const [own, setOwn] = useState(false)
   const open = openProp ?? own
@@ -155,14 +160,20 @@ export function Popover({
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) set(false)
+      const t = e.target as Node
+      if (!box.current?.contains(t) && !sheet.current?.contains(t)) set(false)
     }
     const key = (e: KeyboardEvent) => e.key === 'Escape' && set(false)
+    // A floating panel would drift away from its button when the page scrolls: close it
+    const scroll = (e: Event) =>
+      portal && !isPhone() && !sheet.current?.contains(e.target as Node) && set(false)
     document.addEventListener('pointerdown', down)
     document.addEventListener('keydown', key)
+    window.addEventListener('scroll', scroll, true)
     return () => {
       document.removeEventListener('pointerdown', down)
       document.removeEventListener('keydown', key)
+      window.removeEventListener('scroll', scroll, true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -173,6 +184,15 @@ export function Popover({
   useLayoutEffect(() => {
     const el = sheet.current
     if (!open || !el || isPhone()) return
+    if (portal && box.current) {
+      const b = box.current.getBoundingClientRect()
+      el.style.position = 'fixed'
+      el.style.top = `${b.bottom + 6}px`
+      el.style.left = `${align === 'right' ? b.right - el.offsetWidth : b.left}px`
+      el.style.maxHeight = `${Math.max(200, window.innerHeight - b.bottom - 16)}px`
+      el.style.overflowY = 'auto'
+      el.style.marginTop = '0'
+    }
     el.style.marginLeft = ''
     const r = el.getBoundingClientRect()
     const gap = 8
@@ -183,35 +203,36 @@ export function Popover({
           ? gap - r.left
           : 0
     if (shift) el.style.marginLeft = `${shift}px`
-  }, [open, sheet])
+  }, [open, sheet, portal, align])
+  const panel = (
+    <>
+      <div className="fixed inset-0 z-30 bg-black/50 md:hidden" aria-hidden onClick={close} />
+      <div
+        ref={sheet}
+        role="dialog"
+        className={clsx(
+          'z-40 border border-border bg-surface p-3 shadow-2xl shadow-black/50',
+          // Phones: a sheet from the bottom; wider: a panel under the button
+          'fixed inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl',
+          'md:absolute md:inset-x-auto md:top-full md:bottom-auto md:mt-1.5 md:max-h-none md:overflow-visible md:rounded-xl',
+          align === 'right' ? 'md:right-0' : 'md:left-0',
+          wide ? 'md:w-[30rem]' : 'md:w-80',
+        )}
+      >
+        <SheetTop
+          title={title}
+          onClose={close}
+          handlers={handlers}
+          className="sticky -top-3 z-10 -mx-3 -mt-3 mb-1 px-3 md:hidden"
+        />
+        {typeof children === 'function' ? children(close) : children}
+      </div>
+    </>
+  )
   return (
     <div ref={box} className={clsx('relative', className)}>
       {button(open, () => set(!open))}
-      {open && (
-        <>
-          <div className="fixed inset-0 z-30 bg-black/50 md:hidden" aria-hidden onClick={close} />
-          <div
-            ref={sheet}
-            role="dialog"
-            className={clsx(
-              'z-40 border border-border bg-surface p-3 shadow-2xl shadow-black/50',
-              // Phones: a sheet from the bottom; wider: a panel under the button
-              'fixed inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl',
-              'md:absolute md:inset-x-auto md:top-full md:bottom-auto md:mt-1.5 md:max-h-none md:overflow-visible md:rounded-xl',
-              align === 'right' ? 'md:right-0' : 'md:left-0',
-              wide ? 'md:w-[30rem]' : 'md:w-80',
-            )}
-          >
-            <SheetTop
-              title={title}
-              onClose={close}
-              handlers={handlers}
-              className="sticky -top-3 z-10 -mx-3 -mt-3 mb-1 px-3 md:hidden"
-            />
-            {typeof children === 'function' ? children(close) : children}
-          </div>
-        </>
-      )}
+      {open && (portal ? createPortal(panel, document.body) : panel)}
     </div>
   )
 }

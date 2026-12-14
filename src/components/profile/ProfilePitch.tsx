@@ -1,13 +1,12 @@
 import { clsx } from 'clsx'
 import { useMemo, useState } from 'react'
-import { scoreTextColor } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import { PITCH_SPOTS, pitchSpots, SPOT_POSITION } from '../../lib/profile'
-import { allRoleFits, scoreColor } from '../../lib/roleFit'
+import { allRoleFits } from '../../lib/roleFit'
 
 import { usePopover, useOverall } from './pitchHooks'
-import { RoleAbout } from '../RoleAbout'
-import { RoleAttributes } from '../RoleAttributes'
+import { RoleRows } from '../RoleRows'
+import { roleRowsHint } from '../../lib/hover'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { type ProfileData } from './shared'
 
@@ -64,33 +63,6 @@ export function Pitch({
 }
 
 const SHORT = 8
-const canHover = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches
-
-/** Everything about one role for this player: fit, FM's description and tags, his key and preferred attributes. */
-export function RoleDetails({ data, role }: { data: ProfileData; role: RoleFitLike }) {
-  return (
-    <div className="grid gap-2 text-xs">
-      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-        <span className="font-semibold">{role.role.name}</span>
-        <span className="text-xs text-muted">
-          {role.role.phase === 'ip' ? 'in possession' : 'out of possession'}
-        </span>
-        <span
-          className={clsx(
-            'ml-auto font-semibold tabular-nums',
-            role.score !== null && scoreTextColor(role.score),
-          )}
-        >
-          Fit {role.score ?? '–'}
-        </span>
-      </p>
-      {(role.role.about || !!role.role.tags?.length) && <RoleAbout role={role.role} full />}
-      <RoleAttributes role={role.role} attributes={data.attributes} />
-    </div>
-  )
-}
-type RoleFitLike = ReturnType<typeof allRoleFits>[number]
 
 /**
  * The roles for one position (or all his positions), in or out of possession, best first.
@@ -116,17 +88,12 @@ export function BestRoles({
   )
   const picked = fits.find((f) => f.role.id === roleId)
   const [phase, setPhase] = useState<'ip' | 'oop'>(picked?.role.phase ?? 'ip')
-  const [all, setAll] = useState(false)
   const position = spot ? SPOT_POSITION[spot] : null
   const list = fits.filter(
     (f) => f.role.phase === phase && (position ? f.role.positions.includes(position) : f.natural),
   )
-  const [previewId, setPreview] = useState<string | null>(null)
-  const preview = list.find((f) => f.role.id === previewId) ?? null
-  const shown = all ? list : list.slice(0, SHORT)
   const rating = spot ? data.ratings?.[spot] : undefined
   const natural = spot ? new Set(pitchSpots(data.positions)).has(spot) : true
-  const hover = canHover()
   return (
     <div className="grid gap-2 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -140,9 +107,7 @@ export function BestRoles({
             </span>
           )}
         </p>
-        <p className="text-xs text-muted">
-          {hover ? 'hover for details, click to pick' : 'tap for details, tap again to pick'}
-        </p>
+        <p className="text-xs text-muted">{roleRowsHint()}</p>
       </div>
       <div
         className="grid grid-cols-2 rounded-md border border-border p-0.5 text-xs"
@@ -176,66 +141,14 @@ export function BestRoles({
             : 'No roles for his positions in this phase.'}
         </p>
       ) : (
-        <ul className="grid gap-0.5" onPointerLeave={() => hover && setPreview(null)}>
-          {shown.map((f) => {
-            const on = f.role.id === roleId
-            const seen = f.role.id === previewId
-            return (
-              <li key={f.role.id}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onPointerEnter={(e) => e.pointerType === 'mouse' && setPreview(f.role.id)}
-                  onClick={() => (hover || seen ? onPick(f.role.id) : setPreview(f.role.id))}
-                  className={clsx(
-                    'grid min-h-9 w-full grid-cols-[minmax(0,1fr)_4rem_1.75rem] items-center gap-2 rounded-md px-2 text-left',
-                    on && 'text-accent ring-1 ring-accent/50',
-                    seen ? 'bg-surface-2' : on ? 'bg-accent/15' : 'hover:bg-surface-2',
-                  )}
-                >
-                  <span className="truncate">{f.role.name}</span>
-                  <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                    <span
-                      className={clsx('block h-full rounded-full', scoreColor(f.score))}
-                      style={{ width: `${f.score}%` }}
-                    />
-                  </span>
-                  <span
-                    className={clsx(
-                      'text-right font-semibold tabular-nums',
-                      scoreTextColor(f.score),
-                    )}
-                  >
-                    {f.score}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      {list.length > SHORT && (
-        <button
-          type="button"
-          onClick={() => setAll(!all)}
-          className="justify-self-start text-xs text-accent"
-        >
-          {all ? 'Fewer' : `All ${list.length} roles`}
-        </button>
-      )}
-      {preview && (
-        <div className="grid gap-2 border-t border-border pt-2">
-          <RoleDetails data={data} role={preview} />
-          {!hover && (
-            <button
-              type="button"
-              onClick={() => onPick(preview.role.id)}
-              className="min-h-10 rounded-lg bg-accent/15 font-semibold text-accent"
-            >
-              Highlight {preview.role.name}
-            </button>
-          )}
-        </div>
+        <RoleRows
+          key={phase}
+          groups={[['', list]]}
+          attributes={data.attributes}
+          value={roleId}
+          onPick={onPick}
+          limit={SHORT}
+        />
       )}
     </div>
   )
