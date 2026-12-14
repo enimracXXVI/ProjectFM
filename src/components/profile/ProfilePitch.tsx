@@ -1,12 +1,10 @@
 import { clsx } from 'clsx'
-import { useMemo, useState } from 'react'
-import { useConfig } from '../../lib/config'
-import { PITCH_SPOTS, pitchSpots, SPOT_POSITION } from '../../lib/profile'
-import { allRoleFits } from '../../lib/roleFit'
+import { useState } from 'react'
+import { PITCH_SPOTS, pitchSpots } from '../../lib/profile'
 
 import { usePopover, useOverall } from './pitchHooks'
-import { RoleRows } from '../RoleRows'
-import { roleRowsHint } from '../../lib/hover'
+import { RoleExplorer } from '../RoleExplorer'
+import { SpotsPitch } from '../SpotsPitch'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { type ProfileData } from './shared'
 
@@ -62,156 +60,6 @@ export function Pitch({
   )
 }
 
-const SHORT = 8
-
-/**
- * The roles for one position (or all his positions), in or out of possession, best first.
- * Hovering a role (a first tap on touch screens) shows everything about it underneath;
- * a click (a second tap) picks it: its attributes light up and the pop-up closes.
- */
-export function BestRoles({
-  data,
-  spot,
-  roleId,
-  onPick,
-}: {
-  data: ProfileData
-  /** A pitch spot, or none for all the positions he plays. */
-  spot?: string
-  roleId: string
-  onPick: (id: string) => void
-}) {
-  const { roles, roleWeights } = useConfig()
-  const fits = useMemo(
-    () => allRoleFits(data.attributes, data.positions, roles, roleWeights),
-    [data.attributes, data.positions, roles, roleWeights],
-  )
-  const picked = fits.find((f) => f.role.id === roleId)
-  const [phase, setPhase] = useState<'ip' | 'oop'>(picked?.role.phase ?? 'ip')
-  const position = spot ? SPOT_POSITION[spot] : null
-  const list = fits.filter(
-    (f) => f.role.phase === phase && (position ? f.role.positions.includes(position) : f.natural),
-  )
-  const rating = spot ? data.ratings?.[spot] : undefined
-  const natural = spot ? new Set(pitchSpots(data.positions)).has(spot) : true
-  return (
-    <div className="grid gap-2 text-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <p className="font-semibold">
-          {position ?? 'His positions'}
-          {rating !== undefined && (
-            <span
-              className={clsx('ml-1.5 tabular-nums', natural ? 'text-emerald-400' : 'text-muted')}
-            >
-              {rating}/20
-            </span>
-          )}
-        </p>
-        <p className="text-xs text-muted">{roleRowsHint()}</p>
-      </div>
-      <div
-        className="grid grid-cols-2 rounded-md border border-border p-0.5 text-xs"
-        role="group"
-        aria-label="Phase"
-      >
-        {(
-          [
-            ['ip', 'In possession'],
-            ['oop', 'Out of possession'],
-          ] as const
-        ).map(([p, label]) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={phase === p}
-            onClick={() => setPhase(p)}
-            className={clsx(
-              'min-h-8 rounded px-1.5',
-              phase === p ? 'bg-surface-2 text-text' : 'text-muted hover:text-text',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {list.length === 0 ? (
-        <p className="text-xs text-muted">
-          {position
-            ? 'FM27 has no roles for this position in this phase.'
-            : 'No roles for his positions in this phase.'}
-        </p>
-      ) : (
-        <RoleRows
-          key={phase}
-          groups={[['', list]]}
-          attributes={data.attributes}
-          value={roleId}
-          onPick={onPick}
-          limit={SHORT}
-        />
-      )}
-    </div>
-  )
-}
-
-/** Colour of a position spot: green where he plays, then by his rating there. */
-function spotClass(natural: boolean, r: number | undefined) {
-  if (natural) return 'bg-emerald-400 text-emerald-950'
-  if (r === undefined) return 'bg-emerald-900/70 text-emerald-200/70'
-  if (r >= 15) return 'bg-lime-300 text-lime-950'
-  if (r >= 10) return 'bg-amber-400 text-amber-950'
-  return 'bg-emerald-900/70 text-emerald-200/70'
-}
-
-/** The pitch with every position and his rating there (1–20, when the import has them). */
-function SpotsPitch({
-  data,
-  spot,
-  onSpot,
-}: {
-  data: ProfileData
-  spot: string | null
-  onSpot: (s: string) => void
-}) {
-  const listed = new Set(pitchSpots(data.positions))
-  return (
-    <div className="relative mx-auto aspect-[3/4] w-48 rounded-lg border border-emerald-800/70 bg-emerald-950/60">
-      <span className="absolute inset-x-0 top-1/2 h-px bg-emerald-800/50" />
-      <span className="absolute top-1/2 left-1/2 size-10 -translate-1/2 rounded-full border border-emerald-800/50" />
-      <span className="absolute top-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-b border-emerald-800/50" />
-      <span className="absolute bottom-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-t border-emerald-800/50" />
-      {Object.entries(PITCH_SPOTS)
-        // FM27 has no sweeper role: the spot only shows for a listed sweeper
-        .filter(([s]) => s !== 'SW' || listed.has('SW'))
-        .map(([s, [x, y]]) => {
-          const r = data.ratings?.[s]
-          return (
-            <button
-              key={s}
-              type="button"
-              aria-label={`Roles at ${SPOT_POSITION[s]}${r !== undefined ? `, rating ${r}` : ''}`}
-              aria-pressed={spot === s}
-              onClick={() => onSpot(s)}
-              className="absolute flex -translate-1/2 flex-col items-center p-1"
-              style={{ left: `${x}%`, top: `${y}%` }}
-            >
-              <span className="text-[8px] leading-none font-semibold text-emerald-200/80">{s}</span>
-              <span
-                className={clsx(
-                  'mt-0.5 grid size-5 place-items-center rounded-full text-[10px] font-bold tabular-nums transition-transform hover:scale-125',
-                  spotClass(listed.has(s), r),
-                  spot === s && 'scale-125 ring-2 ring-white',
-                )}
-              >
-                {r ?? ''}
-              </span>
-            </button>
-          )
-        })}
-    </div>
-  )
-}
-
 /**
  * The pitch; a tap on a position opens the roles there in a pop-up (the link below, the roles
  * for all his positions). Picking a role there lights up its attributes and closes the pop-up.
@@ -246,14 +94,15 @@ export function PositionsPitch({ data }: { data: ProfileData }) {
       </button>
       {open && (
         <div
-          className={clsx(popoverBox, 'top-full left-0 mt-1 w-[23rem] max-w-[calc(100vw-2rem)]')}
+          className={clsx(popoverBox, 'top-full left-0 mt-1 w-[46rem] max-w-[calc(100vw-2rem)]')}
         >
-          <BestRoles
+          <RoleExplorer
             key={spot ?? 'all'}
-            data={data}
-            spot={spot ?? undefined}
-            roleId={roleId}
+            player={data}
+            spot={spot}
+            value={roleId}
             onPick={pick}
+            pickLabel="Highlight"
           />
         </div>
       )}
@@ -261,23 +110,19 @@ export function PositionsPitch({ data }: { data: ProfileData }) {
   )
 }
 
-/** Mobile pop-up: the pitch to choose a position, then its roles. */
+/** Mobile pop-up: the pitch to choose a position, its roles, and the role tapped. */
 export function RolesPopover({ data, onDone }: { data: ProfileData; onDone: () => void }) {
   const [roleId, setRoleId] = useUrlState('highlight', '', TEXT)
-  const [spot, setSpot] = useState<string | null>(null)
   return (
-    <div className="grid gap-3">
-      <SpotsPitch data={data} spot={spot} onSpot={(s) => setSpot(spot === s ? null : s)} />
-      <BestRoles
-        key={spot ?? 'all'}
-        data={data}
-        spot={spot ?? undefined}
-        roleId={roleId}
-        onPick={(id) => {
-          setRoleId(id)
-          onDone()
-        }}
-      />
-    </div>
+    <RoleExplorer
+      pitch
+      player={data}
+      value={roleId}
+      onPick={(id) => {
+        setRoleId(id)
+        onDone()
+      }}
+      pickLabel="Highlight"
+    />
   )
 }

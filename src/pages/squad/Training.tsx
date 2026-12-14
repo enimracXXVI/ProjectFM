@@ -3,9 +3,8 @@ import { ConesIcon } from '../../components/ConesIcon'
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Popover } from '../../components/filters/FilterBar'
-import { PlainRow, RoleRows } from '../../components/RoleRows'
-import { roleRowsHint } from '../../lib/hover'
-import { scoreTextColor } from '../../lib/attributes'
+import { RoleExplorer } from '../../components/RoleExplorer'
+import { parsePositionRatings, scoreTextColor } from '../../lib/attributes'
 import type { PlayerRow } from '../../data/db'
 import { useConfig } from '../../lib/config'
 import {
@@ -248,6 +247,14 @@ function TrainingRolePick({
     [player.attributes, player.positions, roles, roleWeights, phase],
   )
   const roleId = value.startsWith('role:') ? value.slice(5) : ''
+  const explorer = useMemo(
+    () => ({
+      positions: player.positions,
+      attributes: player.attributes,
+      ratings: parsePositionRatings(player.extra['Reader positions']),
+    }),
+    [player],
+  )
   const current = fits.find((f) => f.role.id === roleId)
   const text =
     current?.role.name ??
@@ -257,7 +264,7 @@ function TrainingRolePick({
   return (
     <Popover
       portal
-      wide
+      panelClassName="md:w-[60rem]"
       title={`${label} · ${player.name}`}
       button={(open, toggle) => (
         <button
@@ -290,28 +297,18 @@ function TrainingRolePick({
         }
         return (
           <div className="grid gap-2">
-            <p className="hidden text-xs text-muted md:block">
-              {label} · {player.name} · {roleRowsHint()}
+            <p className="text-xs font-semibold text-muted">
+              {label} · {player.name}
             </p>
-            <p className="text-xs text-muted md:hidden">{roleRowsHint()}</p>
-            <div className="grid gap-0.5">
-              {first
-                .filter((o) => o.value !== '')
-                .map((o) => (
-                  <PlainRow key={o.value} on={o.value === value} onClick={() => pick(o.value)}>
-                    {o.label}
-                  </PlainRow>
-                ))}
-            </div>
-            <RoleRows
-              groups={[
-                ['His positions', fits.filter((f) => f.natural)],
-                ['Other roles', fits.filter((f) => !f.natural)],
-              ]}
-              attributes={player.attributes}
+            <RoleExplorer
+              pitch
+              phase={phase}
+              player={explorer}
               value={roleId}
               onPick={(id) => pick(`role:${id}`)}
-              limit={8}
+              top={first
+                .filter((o) => o.value !== '')
+                .map((o) => ({ label: o.label, on: o.value === value, pick: () => pick(o.value) }))}
               pickLabel="Train as"
             />
           </div>

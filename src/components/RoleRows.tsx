@@ -1,11 +1,11 @@
 import { clsx } from 'clsx'
-import { useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import type { AttributeValue } from '../import/types'
 import { scoreTextColor } from '../lib/attributes'
 import { scoreColor, type RoleFit } from '../lib/roleFit'
 import { RoleAbout } from './RoleAbout'
-import { canHover } from '../lib/hover'
 import { RoleAttributes } from './RoleAttributes'
+import { canHover } from '../lib/hover'
 
 /** Everything about one role for a player: fit, FM's description and tags, his key and preferred attributes. */
 export function RoleDetails({
@@ -16,7 +16,7 @@ export function RoleDetails({
   fit: RoleFit
 }) {
   return (
-    <div className="grid gap-2 text-xs">
+    <div className="grid content-start gap-2 text-xs">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-semibold">{fit.role.name}</span>
         <span className="text-xs text-muted">
@@ -32,91 +32,8 @@ export function RoleDetails({
   )
 }
 
-/**
- * Roles with the player's fit (bar and number), in groups. Hovering a role (a first tap on
- * touch screens) shows everything about it under the list; a click (a second tap, or the
- * button under the details) picks it.
- */
-export function RoleRows({
-  groups,
-  attributes,
-  value,
-  onPick,
-  limit,
-  pickLabel = 'Highlight',
-}: {
-  groups: [string, RoleFit[]][]
-  attributes: Record<string, AttributeValue>
-  /** The role picked now (marked). */
-  value: string
-  onPick: (id: string) => void
-  /** Rows shown per group before "All n roles". */
-  limit?: number
-  pickLabel?: string
-}) {
-  const [previewId, setPreview] = useState<string | null>(null)
-  const [all, setAll] = useState<Record<string, boolean>>({})
-  const hover = canHover()
-  const preview = groups.flatMap(([, l]) => l).find((f) => f.role.id === previewId) ?? null
-  const shownGroups = groups.filter(([, l]) => l.length)
-  return (
-    <div className="grid gap-2 text-sm">
-      <div className="grid gap-2" onPointerLeave={() => hover && setPreview(null)}>
-        {shownGroups.map(([title, list]) => {
-          const shown = limit && !all[title] ? list.slice(0, limit) : list
-          return (
-            <div key={title} className="grid gap-0.5">
-              {title && (
-                <p className="px-2 pt-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                  {title}
-                </p>
-              )}
-              <ul className="grid gap-0.5">
-                {shown.map((f) => (
-                  <Row
-                    key={f.role.id}
-                    fit={f}
-                    on={f.role.id === value}
-                    seen={f.role.id === previewId}
-                    onEnter={() => setPreview(f.role.id)}
-                    onClick={() =>
-                      hover || f.role.id === previewId ? onPick(f.role.id) : setPreview(f.role.id)
-                    }
-                  />
-                ))}
-              </ul>
-              {limit !== undefined && list.length > limit && (
-                <button
-                  type="button"
-                  onClick={() => setAll({ ...all, [title]: !all[title] })}
-                  className="justify-self-start px-2 text-xs text-accent"
-                >
-                  {all[title] ? 'Fewer' : `All ${list.length} roles`}
-                </button>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      {preview && (
-        <div className="grid gap-2 border-t border-border pt-2">
-          <RoleDetails attributes={attributes} fit={preview} />
-          {!hover && (
-            <button
-              type="button"
-              onClick={() => onPick(preview.role.id)}
-              className="min-h-10 rounded-lg bg-accent/15 font-semibold text-accent"
-            >
-              {pickLabel} {preview.role.name}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Row({
+/** One role with the player's fit (bar and number). */
+export function RoleRow({
   fit,
   on,
   seen,
@@ -124,7 +41,9 @@ function Row({
   onClick,
 }: {
   fit: RoleFit
+  /** The role picked now. */
   on: boolean
+  /** The role whose details show. */
   seen: boolean
   onEnter: () => void
   onClick: () => void
@@ -135,9 +54,12 @@ function Row({
         type="button"
         aria-pressed={on}
         onPointerEnter={(e) => e.pointerType === 'mouse' && onEnter()}
+        // Keyboard on a desktop: details on focus (on touch screens a tap focuses too, and the
+        // first tap must only show the details)
+        onFocus={() => canHover() && onEnter()}
         onClick={onClick}
         className={clsx(
-          'grid min-h-9 w-full grid-cols-[minmax(0,1fr)_4rem_1.75rem] items-center gap-2 rounded-md px-2 text-left',
+          'grid min-h-9 w-full grid-cols-[minmax(0,1fr)_4rem_1.75rem] items-center gap-2 rounded-md px-2 text-left text-sm',
           on && 'text-accent ring-1 ring-accent/50',
           seen ? 'bg-surface-2' : on ? 'bg-accent/15' : 'hover:bg-surface-2',
         )}

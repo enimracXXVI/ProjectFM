@@ -139,6 +139,7 @@ export function Popover({
   title,
   className,
   portal = false,
+  panelClassName,
 }: {
   button: (open: boolean, toggle: () => void) => ReactNode
   /** Phones: the sheet's title */
@@ -152,6 +153,8 @@ export function Popover({
   /** Wider screens: the panel floats over the page under the button (for buttons inside a
    * scrolling table, which would cut the panel off). */
   portal?: boolean
+  /** Wider screens: the panel's width (instead of `wide`). */
+  panelClassName?: string
 }) {
   const [own, setOwn] = useState(false)
   const open = openProp ?? own
@@ -187,9 +190,15 @@ export function Popover({
     if (portal && box.current) {
       const b = box.current.getBoundingClientRect()
       el.style.position = 'fixed'
-      el.style.top = `${b.bottom + 6}px`
+      const below = window.innerHeight - b.bottom - 16
+      const above = b.top - 16
+      // Under the button, or over it when there is more room there and it would not fit under
+      const up = el.scrollHeight > below && above > below
+      el.style.maxHeight = `${Math.max(200, up ? above : below)}px`
+      el.style.top = up
+        ? `${Math.max(8, b.top - 6 - Math.min(el.scrollHeight, above))}px`
+        : `${b.bottom + 6}px`
       el.style.left = `${align === 'right' ? b.right - el.offsetWidth : b.left}px`
-      el.style.maxHeight = `${Math.max(200, window.innerHeight - b.bottom - 16)}px`
       el.style.overflowY = 'auto'
       el.style.marginTop = '0'
     }
@@ -216,7 +225,7 @@ export function Popover({
           'fixed inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl',
           'md:absolute md:inset-x-auto md:top-full md:bottom-auto md:mt-1.5 md:max-h-none md:overflow-visible md:rounded-xl',
           align === 'right' ? 'md:right-0' : 'md:left-0',
-          wide ? 'md:w-[30rem]' : 'md:w-80',
+          panelClassName ?? (wide ? 'md:w-[30rem]' : 'md:w-80'),
         )}
       >
         <SheetTop
