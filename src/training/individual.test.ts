@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG } from '../data/config'
 import {
-  DEFAULT_TRAINING_ROLE_CODES as codes,
   focusOf,
   ipTrainingRole,
   oopTrainingRole,
@@ -11,31 +10,21 @@ import {
 import { focusesForRoles } from './focus'
 
 const roles = DEFAULT_CONFIG.roles
-const ip = (raw: number) => ipTrainingRole(String(raw), codes, roles)?.role?.name
-const oop = (raw: number) => oopTrainingRole(String(raw), codes, roles)
 
-// Values read from the user's FM27 saves, with what FM's training screen showed
-describe('individual training from the save', () => {
-  it('names the in-possession role trained', () => {
-    expect(ip(0x18b5)).toBe('Centre-Back') // Ranieri, Pongračić
-    expect(ip(0x1d75)).toBe('Ball-Playing Centre-Back') // Viery, changed in game
-    expect(ip(0x1c89)).toBe('Target Forward') // Pellegrino, Beto
-    expect(ip(0x1938)).toBe('Wing-Back') // Dodô
-    expect(ip(0x04bf)).toBe('Channel Midfielder') // Atta
-    expect(ip(0x1bfa)).toBe('Deep-Lying Playmaker') // Fagioli
-    expect(ipTrainingRole(String(0x1c49), codes, roles)).toMatchObject({ role: null, code: 113 })
+describe('individual training', () => {
+  it('takes the roles set in the app, and ignores role numbers from older imports', () => {
+    expect(ipTrainingRole('role:tf', roles)?.role?.name).toBe('Target Forward')
+    expect(ipTrainingRole('playing', roles)).toMatchObject({ role: null, playing: true })
+    expect(ipTrainingRole(String(0x1c89), roles)).toBeNull()
+    expect(oopTrainingRole('none', roles)?.none).toBe(true)
+    expect(oopTrainingRole('role:ccb', roles)?.role?.name).toBe('Covering Centre-Back')
+    expect(oopTrainingRole('-26', roles)).toBeNull()
   })
 
-  it('names the out-of-possession role trained, in FM’s own role order', () => {
-    expect(oop(-28)?.role?.name).toBe('Centre-Back')
-    expect(oop(-26)?.role?.name).toBe('Covering Centre-Back') // Pongračić, changed in game
-    expect(oop(-22)?.role?.name).toBe('Full-Back')
-    expect(oop(-21)?.role?.name).toBe('Pressing Full-Back')
-    expect(oop(-16)?.role?.name).toBe('Defensive Midfielder')
-    expect(oop(-10)?.role?.name).toBe('Pressing Central Midfielder')
-    expect(oop(4)?.role?.name).toBe('Centre Forward')
-    expect(oop(-31)?.role?.name).toBe('Goalkeeper')
-    expect(oop(50)?.none).toBe(true) // Atta, set to None in game
+  it('does not take the roles from the save', () => {
+    const f = trainingFields({ ipRole: 0x1938, oopRole: -21, focus: 18 }, '2026-12-19')
+    expect(f['Training role (IP)']).toBeUndefined()
+    expect(f['Training role (OOP)']).toBeUndefined()
   })
 
   it('reads focus, intensity and rest', () => {

@@ -50,7 +50,6 @@ export function TrainingSelect({
     },
   })
   const x = player.extra
-  const codes = config.trainingRoleCodes
   const mine = new Set(parsePositions(player.positions))
   const byFit = (phase: 'ip' | 'oop') => {
     const list = config.roles.filter((r) => r.phase === phase)
@@ -67,9 +66,7 @@ export function TrainingSelect({
   if (field === 'ip' || field === 'oop') {
     const key = field === 'ip' ? TRAINING_KEYS.ip : TRAINING_KEYS.oop
     const cur =
-      field === 'ip'
-        ? ipTrainingRole(x[key], codes, config.roles)
-        : oopTrainingRole(x[key], codes, config.roles)
+      field === 'ip' ? ipTrainingRole(x[key], config.roles) : oopTrainingRole(x[key], config.roles)
     const empty = field === 'ip' ? PLAYING : NONE
     value = !cur
       ? ''
@@ -79,10 +76,8 @@ export function TrainingSelect({
           ? NONE
           : cur.role
             ? `role:${cur.role.id}`
-            : `raw:${x[key]}`
+            : ''
     first = [{ value: empty, label: field === 'ip' ? 'Playing position' : 'None' }]
-    if (value.startsWith('raw:'))
-      first.push({ value, label: `Role ${cur?.code ?? '?'} (not named yet)` })
     const { natural, other } = byFit(field)
     const opt = (r: RoleDef): Option => ({ value: `role:${r.id}`, label: r.name })
     groups = [

@@ -6,11 +6,7 @@ import { DEFAULT_PIZZA, type PizzaSettings } from '../world/pizza'
 import { DEFAULT_BENCHMARKS, type BenchmarkSettings } from '../world/benchmarks'
 import { DEFAULT_POSITION_ORDER } from '../lib/positionOrder'
 import { supabase } from '../lib/supabase'
-import {
-  DEFAULT_TRAINING_ROLE_CODES,
-  isTrainingRoleCodes,
-  type TrainingRoleCodes,
-} from '../training/individual'
+import {} from '../training/individual'
 import { DEFAULT_ROLE_COLORS } from '../lib/roleMarks'
 import { DEFAULT_POSITION_COLORS, type PositionColors } from '../components/positionTone'
 import {
@@ -208,7 +204,6 @@ export interface AppConfig {
   /** How Squad marks players joining the club. */
   joiningColors: LoanColors
   /** How the save numbers the roles players train (Squad > Training). */
-  trainingRoleCodes: TrainingRoleCodes
   /** Picking a player for a tactic slot: FM position rating (1–20) that counts as able to play there. */
   positionMin: number
   /** FM's role-combination warnings the briefing checks (text, on/off, limits). */
@@ -327,7 +322,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   positionColors: DEFAULT_POSITION_COLORS,
   loanColors: DEFAULT_LOAN_COLORS,
   joiningColors: DEFAULT_JOINING_COLORS,
-  trainingRoleCodes: DEFAULT_TRAINING_ROLE_CODES,
   roleWarnings: DEFAULT_ROLE_WARNINGS,
   trainingSessions: DEFAULT_TRAINING_SESSIONS,
   tacticalStyles: DEFAULT_TACTICAL_STYLES,
@@ -463,9 +457,6 @@ export function mergeConfig(stored: Stored): AppConfig {
     positionColors: { ...DEFAULT_CONFIG.positionColors, ...stored.positionColors },
     loanColors: { ...DEFAULT_CONFIG.loanColors, ...stored.loanColors },
     joiningColors: { ...DEFAULT_CONFIG.joiningColors, ...stored.joiningColors },
-    trainingRoleCodes: isTrainingRoleCodes(stored.trainingRoleCodes)
-      ? stored.trainingRoleCodes
-      : DEFAULT_TRAINING_ROLE_CODES,
     trainingSessions: stored.trainingSessions ?? DEFAULT_CONFIG.trainingSessions,
     tacticalStyles: stored.tacticalStyles ?? DEFAULT_CONFIG.tacticalStyles,
     matchData: stored.matchData ?? DEFAULT_CONFIG.matchData,

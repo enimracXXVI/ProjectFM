@@ -15,7 +15,8 @@ export const TRAINING_KEYS = {
   asOf: 'Training as of',
 } as const
 
-/** The save's individual training of one player, as the reader gives it. */
+/** The save's individual training of one player, as the reader gives it (the roles it also
+ * reads are not used: they are set in the app). */
 export interface SaveTraining {
   ipRole?: number
   oopRole?: number
@@ -31,139 +32,37 @@ export function trainingFields(
 ): Record<string, string> {
   if (!t) return {}
   const out: Record<string, string> = { [TRAINING_KEYS.asOf]: gameDate ?? '' }
-  if (t.ipRole != null) out[TRAINING_KEYS.ip] = String(t.ipRole)
-  if (t.oopRole != null) out[TRAINING_KEYS.oop] = String(t.oopRole)
   if (t.focus !== undefined) out[TRAINING_KEYS.focus] = t.focus == null ? '' : String(t.focus)
   if (t.intensity) out[TRAINING_KEYS.intensity] = t.intensity
   if (t.restUntil !== undefined) out[TRAINING_KEYS.rest] = t.restUntil ?? ''
   return out
 }
 
-/** How the save numbers the roles players train. */
-export interface TrainingRoleCodes {
-  /**
-   * In-possession role number (the save's value divided by 64; the rest is the position) →
-   * role id. Only the ones seen in the user's saves; others show as unknown.
-   */
-  ip: Record<string, string>
-  /**
-   * Out-of-possession roles in FM's own order (FM27's code): the save stores the place in this
-   * list minus 32. The first is no role.
-   */
-  oop: (string | null)[]
-  /** The save's out-of-possession value for None (outfield players). */
-  oopNone: number
-}
-
-export const DEFAULT_TRAINING_ROLE_CODES: TrainingRoleCodes = {
-  // Checked against the user's training screen and tactics (Nov 2026)
-  ip: {
-    '18': 'chm',
-    '98': 'cb-ip',
-    '99': 'fb-ip',
-    '100': 'wb-ip',
-    '102': 'cm-ip',
-    '108': 'bgk',
-    '111': 'dlp',
-    '114': 'tf',
-    '117': 'bcb',
-    '118': 'if',
-  },
-  // FM27's out-of-possession role list; checked on CB, Covering CB, FB, Pressing FB, DM,
-  // Pressing CM, Centre Forward, Goalkeeper and None
-  oop: [
-    null,
-    'gk-oop',
-    'sk',
-    'lhk',
-    'cb-oop',
-    'scb',
-    'ccb',
-    'wcb-oop',
-    'swd',
-    'cwd',
-    'fb-oop',
-    'pfb',
-    'hfb',
-    'wb-oop',
-    'pwb-oop',
-    'hwb',
-    'dm-oop',
-    'ddm',
-    'pdm',
-    'sdm',
-    'wdm',
-    'cm-oop',
-    'pcm',
-    'scm',
-    'wcm-oop',
-    'am-oop',
-    'tam',
-    'oam',
-    'sam',
-    'wmf',
-    'twm',
-    'owm',
-    'w-oop',
-    'tw',
-    'iow',
-    'wow',
-    'cfd-oop',
-    'tcf',
-    'ocf',
-    'scf',
-  ],
-  oopNone: 50,
-}
-
-export function isTrainingRoleCodes(v: unknown): v is TrainingRoleCodes {
-  return (
-    !!v &&
-    typeof v === 'object' &&
-    'ip' in v &&
-    'oop' in v &&
-    Array.isArray((v as TrainingRoleCodes).oop)
-  )
-}
-
 /**
- * The in-possession role a player trains: the role, "playing position", or the number when it
- * is not known. Read from the save (a number) or set in the app ("role:<id>", "playing").
+ * The in-possession role a player trains, as set in the app ("role:<id>", "playing"). Roles are
+ * not read from the save any more (its numbers could not be named reliably): an older import's
+ * number counts as not set.
  */
 export function ipTrainingRole(
   raw: string | undefined,
-  codes: TrainingRoleCodes,
   roles: RoleDef[],
-): { role: RoleDef | null; code: number | null; playing?: boolean } | null {
+): { role: RoleDef | null; playing?: boolean } | null {
   if (!raw) return null
-  if (raw === PLAYING) return { role: null, code: null, playing: true }
-  if (raw.startsWith('role:'))
-    return { role: roles.find((r) => r.id === raw.slice(5)) ?? null, code: null }
-  if (!/^\d+$/.test(raw)) return null
-  const code = Number(raw) >> 6
-  const id = codes.ip[String(code)]
-  return { role: roles.find((r) => r.id === id) ?? null, code }
+  if (raw === PLAYING) return { role: null, playing: true }
+  if (raw.startsWith('role:')) return { role: roles.find((r) => r.id === raw.slice(5)) ?? null }
+  return null
 }
 
-/**
- * The out-of-possession role a player trains: the role, None, or the number. Read from the save
- * (a number) or set in the app ("role:<id>", "none").
- */
+/** The out-of-possession role a player trains, as set in the app ("role:<id>", "none"). */
 export function oopTrainingRole(
   raw: string | undefined,
-  codes: TrainingRoleCodes,
   roles: RoleDef[],
-): { role: RoleDef | null; none: boolean; code: number | null } | null {
+): { role: RoleDef | null; none: boolean } | null {
   if (!raw) return null
-  if (raw === NONE) return { role: null, none: true, code: null }
+  if (raw === NONE) return { role: null, none: true }
   if (raw.startsWith('role:'))
-    return { role: roles.find((r) => r.id === raw.slice(5)) ?? null, none: false, code: null }
-  if (!/^-?\d+$/.test(raw)) return null
-  const n = Number(raw)
-  if (n === codes.oopNone) return { role: null, none: true, code: n }
-  const id = codes.oop[n + 32]
-  if (id === null) return { role: null, none: true, code: n }
-  return { role: roles.find((r) => r.id === id) ?? null, none: false, code: n }
+    return { role: roles.find((r) => r.id === raw.slice(5)) ?? null, none: false }
+  return null
 }
 
 /** Values set in the app for "Playing position" (in possession) and None (out of possession). */

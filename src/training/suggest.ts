@@ -1,12 +1,7 @@
 import type { AttributeValue } from '../import/types'
 import type { RoleDef } from '../data/roles'
 import { allRoleFits, type RoleWeights } from '../lib/roleFit'
-import {
-  TRAINING_KEYS,
-  ipTrainingRole,
-  oopTrainingRole,
-  type TrainingRoleCodes,
-} from './individual'
+import { TRAINING_KEYS, ipTrainingRole, oopTrainingRole } from './individual'
 
 export interface SuggestionRole {
   role: RoleDef
@@ -25,17 +20,17 @@ export function suggestionRoles(
     positions: string | null
     extra?: Record<string, string>
   },
-  config: { roles: RoleDef[]; roleWeights: RoleWeights; trainingRoleCodes: TrainingRoleCodes },
+  config: { roles: RoleDef[]; roleWeights: RoleWeights },
 ): SuggestionRole[] {
   const x = player.extra ?? {}
   const fits = allRoleFits(player.attributes, player.positions, config.roles, config.roleWeights)
   const best = (phase: 'ip' | 'oop') =>
     fits.find((f) => f.natural && f.role.phase === phase)?.role ?? null
   const out: SuggestionRole[] = []
-  const ip = ipTrainingRole(x[TRAINING_KEYS.ip], config.trainingRoleCodes, config.roles)
+  const ip = ipTrainingRole(x[TRAINING_KEYS.ip], config.roles)
   const ipRole = ip?.role ?? best('ip')
   if (ipRole) out.push({ role: ipRole, trained: !!ip?.role })
-  const oop = oopTrainingRole(x[TRAINING_KEYS.oop], config.trainingRoleCodes, config.roles)
+  const oop = oopTrainingRole(x[TRAINING_KEYS.oop], config.roles)
   if (!oop?.none) {
     const oopRole = oop?.role ?? best('oop')
     if (oopRole) out.push({ role: oopRole, trained: !!oop?.role })

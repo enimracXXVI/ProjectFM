@@ -310,13 +310,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
         about:
           'The weights the training focus suggestion gives a role’s key and preferred attributes, and how much the OOP role counts next to the IP role.',
       },
-      {
-        to: '/settings/training-roles',
-        label: 'Training roles',
-        hint: 'How the save numbers the roles players train',
-        about:
-          "The numbers the save uses for each player's role training (Squad > Training). Out of possession they follow FM's own role list; in possession only the roles seen in your saves are known, so a new one shows as a number you can name here.",
-      },
     ],
   },
   {

@@ -26,10 +26,9 @@ export const dayMonth = (iso: string) =>
 
 /** A player's individual training (from the save) as table cells. */
 export function trainingCells(p: PlayerRow, config: AppConfig): TrainingCells {
-  const codes = config.trainingRoleCodes
   const none = (text: string): TrainingCell => ({ text, sort: null, muted: true })
-  const ip = ipTrainingRole(p.extra[TRAINING_KEYS.ip], codes, config.roles)
-  const oop = oopTrainingRole(p.extra[TRAINING_KEYS.oop], codes, config.roles)
+  const ip = ipTrainingRole(p.extra[TRAINING_KEYS.ip], config.roles)
+  const oop = oopTrainingRole(p.extra[TRAINING_KEYS.oop], config.roles)
   const focus = focusOf(p.extra[TRAINING_KEYS.focus], config.trainingFocuses)
   const intensity = p.extra[TRAINING_KEYS.intensity]
   const back = p.extra[TRAINING_KEYS.rest]
@@ -39,19 +38,14 @@ export function trainingCells(p: PlayerRow, config: AppConfig): TrainingCells {
       ? none('–')
       : ip.role
         ? { text: ip.role.name, sort: ip.role.name }
-        : {
-            text: `Role ${ip.code} (?)`,
-            sort: `~${ip.code}`,
-            muted: true,
-            title: 'Not known yet: name it in Settings > Training roles',
-          },
+        : none('Playing position'),
     oop: !oop
       ? none('–')
       : oop.none
         ? none('None')
         : oop.role
           ? { text: oop.role.name, sort: oop.role.name }
-          : { text: `Role ${oop.code} (?)`, sort: `~${oop.code}`, muted: true },
+          : none('–'),
     focus:
       focus === undefined
         ? none('–')

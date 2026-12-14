@@ -44,7 +44,6 @@ import { OlderRolesSettings } from './pages/settings/OlderRoles'
 import { PicturesSettings } from './pages/settings/Pictures'
 import { SettingsGuide } from './pages/settings/Guide'
 import { MediaHandlingSettings } from './pages/settings/MediaHandling'
-import { TrainingRolesSettings } from './pages/settings/TrainingRoles'
 import { StatProfilesSettings } from './pages/settings/StatProfiles'
 import { BenchmarksSettings } from './pages/settings/Benchmarks'
 import { TacticRulesSettings } from './pages/settings/TacticRules'
@@ -151,7 +150,6 @@ function SignedIn() {
         <Route path="settings/pictures" element={<PicturesSettings />} />
         <Route path="settings/guide" element={<SettingsGuide />} />
         <Route path="settings/media-handling" element={<MediaHandlingSettings />} />
-        <Route path="settings/training-roles" element={<TrainingRolesSettings />} />
         <Route path="settings/stat-profiles" element={<StatProfilesSettings />} />
         <Route path="settings/benchmarks" element={<BenchmarksSettings />} />
         <Route path="settings/pizza" element={<PizzaSettingsPage />} />
