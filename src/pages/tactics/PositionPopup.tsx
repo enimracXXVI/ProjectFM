@@ -6,6 +6,7 @@ import { roleShort, type RoleDef } from '../../data/roles'
 import { scoreTextColor } from '../../lib/attributes'
 import { useConfig } from '../../lib/config'
 import { RoleAttributes } from '../../components/RoleAttributes'
+import { RoleAbout } from '../../components/RoleAbout'
 import { roleScore } from '../../lib/roleFit'
 import { canPlay, positionRating } from '../../tactics/analysis'
 import { POSITION_TEXT } from '../../tactics/positions'
@@ -16,51 +17,6 @@ import { byLastName } from '../../lib/names'
 import { field, ClearableSelect } from './parts'
 import { type Phase, PlayerInstructions } from './Instructions'
 import { SlotCompare } from './SquadFit'
-
-/** FM's description of the role and its tags (tap a tag for what it means). */
-function RoleAbout({ role }: { role: RoleDef }) {
-  const config = useConfig()
-  const [tag, setTag] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="grid gap-1.5 text-xs">
-      {!!role.tags?.length && (
-        <div className="flex flex-wrap gap-1">
-          {role.tags
-            .map((t) => t.trim())
-            .filter(Boolean)
-            .map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={tag === t}
-                onClick={() => setTag(tag === t ? null : t)}
-                className={clsx(
-                  'min-h-7 rounded-full border px-2.5',
-                  tag === t ? 'border-accent text-accent' : 'border-border text-muted',
-                )}
-              >
-                {t}
-              </button>
-            ))}
-        </div>
-      )}
-      {tag && config.fmCodes.roleTags[tag] && (
-        <p className="rounded-lg bg-surface-2/60 p-2 text-muted">{config.fmCodes.roleTags[tag]}</p>
-      )}
-      {role.about && (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className={clsx('text-left text-muted hover:text-text', !open && 'line-clamp-2')}
-        >
-          {role.about}
-        </button>
-      )}
-    </div>
-  )
-}
 
 /**
  * The pop-up of a position on the pitch: its player, then two tabs, Role (the roles FM offers

@@ -1,7 +1,7 @@
 import { TextInput } from './TextInput'
 import { clsx } from 'clsx'
 import { ChevronDown, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { fold } from '../lib/search'
 
 export interface PickOption {
@@ -10,6 +10,8 @@ export interface PickOption {
   group?: string
   /** Shown in a second column (e.g. the positions that can play a role). */
   detail?: string
+  /** Shown at the right end of the row (e.g. a score). */
+  extra?: ReactNode
 }
 
 /**
@@ -22,12 +24,15 @@ export function PickList({
   placeholder,
   onChange,
   className,
+  toolbar,
 }: {
   value: string
   options: PickOption[]
   placeholder: string
   onChange: (value: string) => void
   className?: string
+  /** Controls above the list, under the search box (e.g. a filter switch). */
+  toolbar?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -115,6 +120,7 @@ export function PickList({
               className="min-h-10 w-full rounded-lg border border-border bg-surface-2 pr-2 pl-8 text-base md:text-sm"
             />
           </div>
+          {toolbar && <div className="mb-2">{toolbar}</div>}
           <ul role="listbox" className="max-h-80 overflow-y-auto text-sm">
             {groups.length === 0 && <li className="px-2 py-2 text-muted">Nothing found.</li>}
             {groups.map(([group, list]) => (
@@ -135,6 +141,10 @@ export function PickList({
                         className={clsx(
                           'grid min-h-9 w-full items-center gap-3 rounded-md px-2 text-left hover:bg-surface-2',
                           o.detail !== undefined && 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
+                          o.extra !== undefined &&
+                            (o.detail !== undefined
+                              ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]'
+                              : 'grid-cols-[minmax(0,1fr)_auto]'),
                           o.value === value && 'bg-accent/15 text-accent',
                         )}
                       >
@@ -144,6 +154,7 @@ export function PickList({
                             {o.detail}
                           </span>
                         )}
+                        {o.extra !== undefined && <span className="text-right">{o.extra}</span>}
                       </button>
                     </li>
                   ))}
