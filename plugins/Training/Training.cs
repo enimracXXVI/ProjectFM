@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 
 namespace ProjectFM.Training
 {
-    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.4.1")]
+    [BepInPlugin("projectFM.FM27.Training", "ProjectFM Training", "2.4.2")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -198,8 +198,35 @@ namespace ProjectFM.Training
                     }
                 }
                 Compact(mine);
+                MakeRoom(row, mine);
             }
         }
+
+        /// <summary>
+        /// In a view where FM places the cells at fixed spots (Detailed / Summary), the buttons
+        /// at the row's end would sit on its last cell: that cell is narrowed to end before them.
+        /// </summary>
+        private static void MakeRoom(VisualElement row, VisualElement mine)
+        {
+            var m = mine.layout;
+            if (float.IsNaN(m.width) || m.width < 1) return;
+            float left = m.x - 4;
+            for (int i = 0; i < row.childCount; i++)
+            {
+                var c = row[i];
+                if (c == mine || c.resolvedStyle.display == DisplayStyle.None) continue;
+                var l = c.layout;
+                if (float.IsNaN(l.width) || l.width < 1 || l.xMax <= left + 0.5f) continue;
+                if (l.x >= left) { c.style.display = DisplayStyle.None; continue; }
+                c.style.width = left - l.x;
+                c.style.maxWidth = left - l.x;
+                c.style.flexShrink = 1f;
+                c.style.overflow = Overflow.Hidden;
+                if (!toldRoom) { toldRoom = true; Plugin.L.LogInfo($"training: a cell under the buttons narrowed to {left - l.x:0}"); }
+            }
+        }
+
+        private static bool toldRoom;
 
         private static bool toldRow, toldSkin;
 
