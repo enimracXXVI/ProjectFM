@@ -17,6 +17,7 @@ const focusPlayer = (data: ProfileData) => ({
   attributes: data.attributes,
   positions: data.positions,
   extra: data.squad?.extra,
+  ratings: data.ratings,
 })
 
 /** Mobile summary strip: small pitch, feet, a few facts and the best role. */

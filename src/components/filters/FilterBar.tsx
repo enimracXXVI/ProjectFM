@@ -215,12 +215,18 @@ export function Popover({
   }, [open, sheet, portal, align])
   const panel = (
     <>
-      <div className="fixed inset-0 z-30 bg-black/50 md:hidden" aria-hidden onClick={close} />
+      <div
+        className={clsx('fixed inset-0 bg-black/50 md:hidden', portal ? 'z-[55]' : 'z-30')}
+        aria-hidden
+        onClick={close}
+      />
       <div
         ref={sheet}
         role="dialog"
         className={clsx(
-          'z-40 border border-border bg-surface p-3 shadow-2xl shadow-black/50',
+          // Floating over the page it can open from a dialog (z-50): above that
+          portal ? 'z-[60]' : 'z-40',
+          'border border-border bg-surface p-3 shadow-2xl shadow-black/50',
           // Phones: a sheet from the bottom; wider: a panel under the button
           'fixed inset-x-0 bottom-0 max-h-[80dvh] overflow-y-auto rounded-t-2xl',
           'md:absolute md:inset-x-auto md:top-full md:bottom-auto md:mt-1.5 md:max-h-none md:overflow-visible md:rounded-xl',

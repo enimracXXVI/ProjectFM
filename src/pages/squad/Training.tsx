@@ -1,10 +1,8 @@
 import { clsx } from 'clsx'
 import { ConesIcon } from '../../components/ConesIcon'
 import { useMemo, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { Popover } from '../../components/filters/FilterBar'
-import { RoleExplorer } from '../../components/RoleExplorer'
-import { parsePositionRatings, scoreTextColor } from '../../lib/attributes'
+import { RolePickButton } from '../../components/RolePickButton'
+import { parsePositionRatings } from '../../lib/attributes'
 import type { PlayerRow } from '../../data/db'
 import { useConfig } from '../../lib/config'
 import {
@@ -22,7 +20,7 @@ import {
 import { focusesForPlayer } from '../../training/focus'
 import { FocusAttributes, WhichFocus } from '../../components/WhichFocus'
 import { setPlayerExtra } from '../../data/api'
-import { allRoleFits, parsePositions } from '../../lib/roleFit'
+import { parsePositions } from '../../lib/roleFit'
 import type { RoleDef } from '../../data/roles'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type TrainingCells, TRAINING_COLS, dayMonth } from './trainingCells'
@@ -214,11 +212,7 @@ export function FocusCell({ player }: { player: PlayerRow }) {
   )
 }
 
-/**
- * The role he trains in one phase: a button with the role and his fit, opening a pop-up with
- * the roles (his positions first, best fit first). Hover a role (first tap on a phone) for FM's
- * description and his key and preferred attributes; click (tap again) to set it.
- */
+/** The role he trains in one phase: the role explorer button, saving what is picked. */
 function TrainingRolePick({
   player,
   phase,
@@ -238,15 +232,6 @@ function TrainingRolePick({
   failed: boolean
   onPick: (v: string) => void
 }) {
-  const { roles, roleWeights } = useConfig()
-  const fits = useMemo(
-    () =>
-      allRoleFits(player.attributes, player.positions, roles, roleWeights).filter(
-        (f) => f.role.phase === phase,
-      ),
-    [player.attributes, player.positions, roles, roleWeights, phase],
-  )
-  const roleId = value.startsWith('role:') ? value.slice(5) : ''
   const explorer = useMemo(
     () => ({
       positions: player.positions,
@@ -255,65 +240,20 @@ function TrainingRolePick({
     }),
     [player],
   )
-  const current = fits.find((f) => f.role.id === roleId)
-  const text =
-    current?.role.name ??
-    roles.find((r) => r.id === roleId)?.name ??
-    first.find((o) => o.value === value)?.label ??
-    '–'
   return (
-    <Popover
-      portal
-      panelClassName="md:w-[60rem]"
-      title={`${label} · ${player.name}`}
-      button={(open, toggle) => (
-        <button
-          type="button"
-          aria-label={`${label} for ${player.name}`}
-          aria-expanded={open}
-          disabled={pending}
-          onClick={toggle}
-          className={clsx(
-            'flex min-h-9 w-56 items-center gap-2 rounded-lg border border-border bg-surface-2 px-2 text-left text-sm',
-            open && 'border-accent/60',
-            failed && 'border-red-500',
-            !current && 'text-muted',
-          )}
-        >
-          <span className="min-w-0 flex-1 truncate">{text}</span>
-          {current && (
-            <span className={clsx('font-semibold tabular-nums', scoreTextColor(current.score))}>
-              {current.score}
-            </span>
-          )}
-          <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
-        </button>
-      )}
-    >
-      {(close) => {
-        const pick = (v: string) => {
-          if (v !== value) onPick(v)
-          close()
-        }
-        return (
-          <div className="grid gap-2">
-            <p className="text-xs font-semibold text-muted">
-              {label} · {player.name}
-            </p>
-            <RoleExplorer
-              pitch
-              phase={phase}
-              player={explorer}
-              value={roleId}
-              onPick={(id) => pick(`role:${id}`)}
-              top={first
-                .filter((o) => o.value !== '')
-                .map((o) => ({ label: o.label, on: o.value === value, pick: () => pick(o.value) }))}
-              pickLabel="Train as"
-            />
-          </div>
-        )
-      }}
-    </Popover>
+    <RolePickButton
+      className="w-56"
+      player={explorer}
+      name={player.name}
+      phase={phase}
+      label={label}
+      roleId={value.startsWith('role:') ? value.slice(5) : ''}
+      onPickRole={(id) => onPick(`role:${id}`)}
+      top={first
+        .filter((o) => o.value !== '')
+        .map((o) => ({ label: o.label, on: o.value === value, pick: () => onPick(o.value) }))}
+      pending={pending}
+      failed={failed}
+    />
   )
 }

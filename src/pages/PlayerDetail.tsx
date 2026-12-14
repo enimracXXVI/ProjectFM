@@ -12,6 +12,7 @@ import { StatusChip } from '../components/StatusChip'
 import { TeamName } from '../components/TeamBadge'
 import { Tooltip } from '../components/Tooltip'
 import { ClubCrest, Flag } from '../components/Pictures'
+import { Crest } from '../components/Crest'
 import { FindSimilar } from '../components/profile/FindSimilar'
 import { PlayerBanner } from '../components/profile/PlayerBanner'
 import { InfoCard, type InfoRow } from '../components/profile/InfoCard'
@@ -176,7 +177,7 @@ export function PlayerDetail() {
           extra={
             <>
               <div className="grid items-start gap-4 md:grid-cols-2">
-                <ContractCard player={p} club={career.club} />
+                <ContractCard player={p} club={career.club} crest={career.crest_url} />
                 <FutureContractCard player={p} />
                 <PlanCard player={p} />
               </div>
@@ -265,33 +266,48 @@ function FutureContractCard({ player: p }: { player: PlayerRow }) {
 const CONTRACT_FIRST = ['Playing Time', 'Contract Status', 'Wage', 'Expires']
 
 /** The contract box (on the Profile tab, under the attributes). */
-function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) {
+function ContractCard({
+  player: p,
+  club,
+  crest,
+}: {
+  player: PlayerRow
+  club: string
+  /** Your club's crest (the career's). */
+  crest: string | null
+}) {
   const config = useConfig()
   const contractCols = config.views.contract.columns
   const labelOf = (key: string) => contractCols.find((c) => c.key === key)?.label || key
   const value =
     p.extra['Transfer Value'] ?? (p.extra.Value ? eur(Number(p.extra.Value)) : undefined)
-  const ourClub = (
+  // On loan here: the owning club holds the contract (as FM and sortitoutsi show it)
+  const loanedIn = isLoanedIn(p)
+  const loanedOut = p.extra.team === 'loan' && !!p.extra['On loan at']
+  // The save's club of a player is where he plays: for one loaned out, the borrowing club
+  const playsAt = (name: string | undefined) => (
     <>
       <ClubCrest id={p.extra['Club ID']} />
+      <span className="truncate" title={name}>
+        {name}
+      </span>
+    </>
+  )
+  const ourClub = loanedOut ? (
+    <>
+      <Crest url={crest} className="size-4" />
       <span className="truncate" title={club}>
         {club}
       </span>
     </>
+  ) : (
+    playsAt(club)
   )
   // Joining: still his current club's player (the crest is that club's)
   const joining = isJoining(p)
-  const currentClub = (
-    <>
-      <ClubCrest id={p.extra['Club ID']} />
-      <span className="truncate" title={p.extra['Contract club']}>
-        {p.extra['Contract club']}
-      </span>
-    </>
-  )
-  // On loan here: the owning club holds the contract (as FM and sortitoutsi show it)
-  const loanedIn = isLoanedIn(p)
-  const loanedOut = p.extra.team === 'loan' && !!p.extra['On loan at']
+  const currentClub = playsAt(p.extra['Contract club'])
+  // Loaned out: squad number and playing time are the borrowing club's
+  const there = loanedOut ? ` at ${p.extra['On loan at']}` : ''
   const contract: InfoRow[] = [
     {
       label: 'Club',
@@ -302,12 +318,15 @@ function ContractCard({ player: p, club }: { player: PlayerRow; club: string }) 
           : ourClub,
     },
     ...(loanedIn ? [{ label: 'On loan at', value: ourClub }] : []),
-    ...(loanedOut ? [{ label: 'On loan at', value: p.extra['On loan at'] }] : []),
+    ...(loanedOut ? [{ label: 'On loan at', value: playsAt(p.extra['On loan at']) }] : []),
     {
-      label: 'Squad number',
+      label: `Squad number${there}`,
       value: joining ? p.extra['Current squad number'] : p.squad_number,
     },
-    ...CONTRACT_FIRST.map((k) => ({ label: labelOf(k), value: p.extra[k] })),
+    ...CONTRACT_FIRST.map((k) => ({
+      label: k === 'Playing Time' ? `${labelOf(k)}${there}` : labelOf(k),
+      value: p.extra[k],
+    })),
     { label: 'Signed', value: p.extra.Signed },
     ...(loanedIn || loanedOut
       ? [

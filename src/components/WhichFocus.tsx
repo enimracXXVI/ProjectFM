@@ -5,17 +5,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { attributeLabel } from '../data/config'
 import { setPlayerExtra } from '../data/api'
 import type { PlayerRow } from '../data/db'
-import type { RoleDef } from '../data/roles'
 import type { AttributeValue } from '../import/types'
-import { attrColor, attrNumber, formatAttr } from '../lib/attributes'
+import { attrColor, attrNumber, formatAttr, parsePositionRatings } from '../lib/attributes'
 import { useConfig } from '../lib/config'
-import { parsePositions } from '../lib/roleFit'
 import { focusesForPlayer, focusesForRoles, type TrainingFocus } from '../training/focus'
 import { NONE, PLAYING, TRAINING_KEYS } from '../training/individual'
 import { suggestionRoles } from '../training/suggest'
 import { focusValues } from '../pages/squad/trainingCells'
 import { ConesIcon } from './ConesIcon'
 import { FocusSuggestionList } from './FocusSuggestion'
+import { RolePickButton } from './RolePickButton'
 
 /** What the focus suggestion needs: any player, squad or world. */
 export interface FocusPlayer {
@@ -24,6 +23,8 @@ export interface FocusPlayer {
   positions: string | null
   /** Your players: the training read from the save (roles, focus). */
   extra?: Record<string, string>
+  /** Position ratings 1–20 by pitch spot, when known (for the role pitch). */
+  ratings?: Record<string, number>
 }
 
 /** The attributes a focus works on, with the player's values in attribute colours. */
@@ -56,46 +57,6 @@ export function FocusAttributes({
 }
 
 const NO_ROLE = 'none'
-
-/** A role picker for one phase: his positions first, then the rest. */
-function RolePick({
-  label,
-  phase,
-  value,
-  onChange,
-  positions,
-}: {
-  label: string
-  phase: 'ip' | 'oop'
-  value: string
-  onChange: (v: string) => void
-  positions: string | null
-}) {
-  const { roles } = useConfig()
-  const mine = new Set(parsePositions(positions))
-  const list = roles.filter((r) => r.phase === phase)
-  const natural = list.filter((r) => r.positions.some((q) => mine.has(q)))
-  const other = list.filter((r) => !natural.includes(r))
-  const opt = (r: RoleDef) => (
-    <option key={r.id} value={r.id}>
-      {r.name}
-    </option>
-  )
-  return (
-    <label className="grid min-w-0 flex-1 gap-0.5 text-xs text-muted">
-      {label}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-h-9 w-full rounded-lg border border-border bg-surface-2 px-2 text-sm text-text"
-      >
-        <option value={NO_ROLE}>{phase === 'ip' ? 'Playing position' : 'None'}</option>
-        {natural.length > 0 && <optgroup label="His positions">{natural.map(opt)}</optgroup>}
-        {other.length > 0 && <optgroup label="Other roles">{other.map(opt)}</optgroup>}
-      </select>
-    </label>
-  )
-}
 
 /**
  * Every focus FM offers the player, the ones helping the picked roles first. The roles start as
@@ -159,6 +120,14 @@ export function WhichFocus({
     setOopState(v)
     if (squad) roleSave.mutate({ [TRAINING_KEYS.oop]: v === NO_ROLE ? NONE : `role:${v}` })
   }
+  const explorer = useMemo(
+    () => ({
+      positions: player.positions,
+      attributes: player.attributes,
+      ratings: player.ratings ?? parsePositionRatings(player.extra?.['Reader positions']),
+    }),
+    [player],
+  )
   const roles = config.roles.filter((r) => r.id === ip || r.id === oop)
   const offered = focusesForPlayer(player.positions, config.trainingFocuses)
   const helping = roles.length
@@ -185,7 +154,7 @@ export function WhichFocus({
       onClick={onClose}
     >
       <div
-        className="grid max-h-[85dvh] w-full max-w-lg grid-rows-[auto_minmax(0,1fr)] card shadow-2xl"
+        className="grid max-h-[90dvh] w-full max-w-lg grid-rows-[auto_minmax(0,1fr)] card shadow-2xl md:max-w-6xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="grid gap-2 border-b border-border p-3">
@@ -200,21 +169,26 @@ export function WhichFocus({
               <X className="size-4" aria-hidden />
             </button>
           </div>
-          <div className="flex gap-2">
-            <RolePick
-              label="In possession"
-              phase="ip"
-              value={ip}
-              onChange={setIp}
-              positions={player.positions}
-            />
-            <RolePick
-              label="Out of possession"
-              phase="oop"
-              value={oop}
-              onChange={setOop}
-              positions={player.positions}
-            />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ['ip', 'In possession', ip, setIp, 'Playing position'],
+                ['oop', 'Out of possession', oop, setOop, 'None'],
+              ] as const
+            ).map(([phase, label, value, set, empty]) => (
+              <div key={phase} className="grid min-w-0 gap-0.5 text-xs text-muted">
+                {label}
+                <RolePickButton
+                  player={explorer}
+                  name={player.name}
+                  phase={phase}
+                  label={label}
+                  roleId={value === NO_ROLE ? '' : value}
+                  onPickRole={set}
+                  top={[{ label: empty, on: value === NO_ROLE, pick: () => set(NO_ROLE) }]}
+                />
+              </div>
+            ))}
           </div>
         </div>
         <div className="grid content-start gap-3 overflow-y-auto p-2">
@@ -226,6 +200,7 @@ export function WhichFocus({
                 </p>
               )}
               <FocusSuggestionList
+                className="md:grid-cols-2 xl:grid-cols-3"
                 rows={helping}
                 current={current}
                 onPick={pick}
@@ -239,7 +214,7 @@ export function WhichFocus({
                 Other focuses
               </p>
             )}
-            <ul className="grid gap-1">
+            <ul className="grid gap-1 md:grid-cols-2 xl:grid-cols-3">
               {pick && (
                 <li>
                   <button

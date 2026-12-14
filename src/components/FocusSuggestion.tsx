@@ -11,7 +11,9 @@ export function FocusSuggestionList({
   current,
   onPick,
   disabled,
+  className,
 }: {
+  className?: string
   rows: FocusForRole[]
   current?: string
   onPick?: (code: string) => void
@@ -29,7 +31,7 @@ export function FocusSuggestionList({
     ))
   const Item = onPick ? 'button' : 'div'
   return (
-    <ul className="grid gap-1">
+    <ul className={clsx('grid content-start gap-1', className)}>
       {rows.map((r, k) => (
         <li key={r.focus.code}>
           <Item
