@@ -5,7 +5,8 @@ import { useConfig } from '../../lib/config'
 import { PITCH_SPOTS, pitchSpots, SPOT_POSITION } from '../../lib/profile'
 import { allRoleFits, scoreColor } from '../../lib/roleFit'
 
-import { usePopover, useOverall } from './pitchHooks'
+import { useOverall } from './pitchHooks'
+import { TEXT, useUrlState } from '../../lib/urlState'
 import { type ProfileData } from './shared'
 
 export const popoverBox =
@@ -60,93 +61,133 @@ export function Pitch({
   )
 }
 
-/** Top roles for the player (or for one position), in or out of possession. */
-export function BestRoles({ data, spot }: { data: ProfileData; spot?: string }) {
+const SHORT = 6
+
+/**
+ * The roles for one position (or all his positions), in or out of possession, best first.
+ * A tap on a role lights up its attributes (the profile's highlighted role, same as the
+ * picker); a second tap clears it.
+ */
+export function BestRoles({
+  data,
+  spot,
+  roleId,
+  onPick,
+}: {
+  data: ProfileData
+  /** A pitch spot, or none for all the positions he plays. */
+  spot?: string
+  roleId: string
+  onPick: (id: string) => void
+}) {
   const { roles, roleWeights } = useConfig()
-  const [phase, setPhase] = useState<'ip' | 'oop'>('ip')
-  // A position, or "natural" for all the positions he plays
-  const [selected, setSelected] = useState(spot ?? 'natural')
   const fits = useMemo(
     () => allRoleFits(data.attributes, data.positions, roles, roleWeights),
     [data.attributes, data.positions, roles, roleWeights],
   )
-  const listed = new Set(pitchSpots(data.positions))
-  const position = selected !== 'natural' ? SPOT_POSITION[selected] : null
-  const shown = fits
-    .filter(
-      (f) => f.role.phase === phase && (position ? f.role.positions.includes(position) : f.natural),
-    )
-    .slice(0, 5)
+  const picked = fits.find((f) => f.role.id === roleId)
+  const [phase, setPhase] = useState<'ip' | 'oop'>(picked?.role.phase ?? 'ip')
+  const [all, setAll] = useState(false)
+  const position = spot ? SPOT_POSITION[spot] : null
+  const list = fits.filter(
+    (f) => f.role.phase === phase && (position ? f.role.positions.includes(position) : f.natural),
+  )
+  const shown = all ? list : list.slice(0, SHORT)
+  const rating = spot ? data.ratings?.[spot] : undefined
+  const natural = spot ? new Set(pitchSpots(data.positions)).has(spot) : true
   return (
     <div className="grid gap-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Position"
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-          className="mr-auto min-h-8 min-w-0 rounded-md border border-border bg-surface-2 px-2 text-sm font-semibold"
-        >
-          <option value="natural">Best roles · his positions</option>
-          {Object.keys(PITCH_SPOTS)
-            .filter((s) => s !== 'SW' || listed.has('SW'))
-            .map((s) => {
-              const r = data.ratings?.[s]
-              return (
-                <option key={s} value={s}>
-                  {SPOT_POSITION[s]}
-                  {r !== undefined ? ` · ${r}` : ''}
-                  {listed.has(s) ? ' ✓' : ''}
-                </option>
-              )
-            })}
-        </select>
-        <div className="flex rounded-md border border-border p-0.5 text-xs" role="group">
-          {(
-            [
-              ['ip', 'In possession'],
-              ['oop', 'Out of possession'],
-            ] as const
-          ).map(([p, label]) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={phase === p}
-              onClick={() => setPhase(p)}
-              className={clsx(
-                'min-h-7 rounded px-1.5',
-                phase === p ? 'bg-surface-2 text-text' : 'text-muted',
-              )}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <p className="font-semibold">
+          {position ?? 'His positions'}
+          {rating !== undefined && (
+            <span
+              className={clsx('ml-1.5 tabular-nums', natural ? 'text-emerald-400' : 'text-muted')}
             >
-              {label}
-            </button>
-          ))}
-        </div>
+              {rating}/20
+            </span>
+          )}
+        </p>
+        <p className="text-xs text-muted">
+          {spot ? (natural ? 'he plays here' : 'not his position') : 'tap a spot for one position'}
+        </p>
       </div>
-      {shown.length === 0 ? (
-        <p className="text-muted">
+      <div
+        className="grid grid-cols-2 rounded-md border border-border p-0.5 text-xs"
+        role="group"
+        aria-label="Phase"
+      >
+        {(
+          [
+            ['ip', 'In possession'],
+            ['oop', 'Out of possession'],
+          ] as const
+        ).map(([p, label]) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={phase === p}
+            onClick={() => setPhase(p)}
+            className={clsx(
+              'min-h-8 rounded px-1.5',
+              phase === p ? 'bg-surface-2 text-text' : 'text-muted hover:text-text',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {list.length === 0 ? (
+        <p className="text-xs text-muted">
           {position
             ? 'FM27 has no roles for this position in this phase.'
-            : "No roles for the player's positions in this phase."}
+            : 'No roles for his positions in this phase.'}
         </p>
       ) : (
-        <ul className="grid gap-1">
-          {shown.map((f) => (
-            <li key={f.role.id} className="grid grid-cols-[1fr_5rem_2rem] items-center gap-2">
-              <span className="truncate">{f.role.name}</span>
-              <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                <span
-                  className={clsx('block h-full rounded-full', scoreColor(f.score))}
-                  style={{ width: `${f.score}%` }}
-                />
-              </span>
-              <span
-                className={clsx('text-right font-semibold tabular-nums', scoreTextColor(f.score))}
-              >
-                {f.score}
-              </span>
-            </li>
-          ))}
+        <ul className="grid gap-0.5">
+          {shown.map((f) => {
+            const on = f.role.id === roleId
+            return (
+              <li key={f.role.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  title={on ? 'Tap again to clear' : 'Light up its attributes'}
+                  onClick={() => onPick(on ? '' : f.role.id)}
+                  className={clsx(
+                    'grid min-h-9 w-full grid-cols-[minmax(0,1fr)_3rem_1.75rem] items-center gap-2 rounded-md px-2 text-left',
+                    on ? 'bg-accent/15 text-accent ring-1 ring-accent/50' : 'hover:bg-surface-2',
+                  )}
+                >
+                  <span className="truncate">{f.role.name}</span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                    <span
+                      className={clsx('block h-full rounded-full', scoreColor(f.score))}
+                      style={{ width: `${f.score}%` }}
+                    />
+                  </span>
+                  <span
+                    className={clsx(
+                      'text-right font-semibold tabular-nums',
+                      scoreTextColor(f.score),
+                    )}
+                  >
+                    {f.score}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
         </ul>
+      )}
+      {list.length > SHORT && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="justify-self-start text-xs text-accent"
+        >
+          {all ? 'Fewer' : `All ${list.length} roles`}
+        </button>
       )}
     </div>
   )
@@ -162,76 +203,67 @@ function spotClass(natural: boolean, r: number | undefined) {
 }
 
 /**
- * Every position on a pitch with his rating there (1–20, when the import has them).
- * A tap on a position shows the best roles there; the button below, his best roles overall.
+ * Every position on a pitch with his rating there (1–20, when the import has them), and
+ * under it the roles for his positions; a tap on a spot shows that position's roles instead
+ * (tap it again for his positions). A tap on a role lights up its attributes.
  */
 export function PositionsPitch({ data }: { data: ProfileData }) {
   const overall = useOverall(data)
-  const { open, setOpen, ref } = usePopover()
+  const [roleId, setRoleId] = useUrlState('highlight', '', TEXT)
   const [spot, setSpot] = useState<string | null>(null)
   const listed = new Set(pitchSpots(data.positions))
-  const show = (s: string | null) => {
-    if (open && spot === s) setOpen(false)
-    else {
-      setSpot(s)
-      setOpen(true)
-    }
-  }
   return (
-    <div ref={ref} className="relative flex flex-col items-center">
-      <div className="relative aspect-[3/4] w-48 rounded-lg border border-emerald-800/70 bg-emerald-950/60">
-        <span className="absolute inset-x-0 top-1/2 h-px bg-emerald-800/50" />
-        <span className="absolute top-1/2 left-1/2 size-10 -translate-1/2 rounded-full border border-emerald-800/50" />
-        <span className="absolute top-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-b border-emerald-800/50" />
-        <span className="absolute bottom-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-t border-emerald-800/50" />
-        {Object.entries(PITCH_SPOTS)
-          // FM27 has no sweeper role: the spot only shows for a listed sweeper
-          .filter(([s]) => s !== 'SW' || listed.has('SW'))
-          .map(([s, [x, y]]) => {
-            const r = data.ratings?.[s]
-            const natural = listed.has(s)
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-label={`Best roles at ${SPOT_POSITION[s]}${r !== undefined ? `, rating ${r}` : ''}`}
-                aria-pressed={open && spot === s}
-                onClick={() => show(s)}
-                className="absolute flex -translate-1/2 flex-col items-center"
-                style={{ left: `${x}%`, top: `${y}%` }}
-              >
-                <span className="text-[8px] leading-none font-semibold text-emerald-200/80">
-                  {s}
-                </span>
-                <span
-                  className={clsx(
-                    'mt-0.5 grid size-5 place-items-center rounded-full text-[10px] font-bold tabular-nums',
-                    spotClass(natural, r),
-                    open && spot === s && 'ring-2 ring-white',
-                  )}
+    <div className="grid gap-3">
+      <div className="flex flex-col items-center">
+        <div className="relative aspect-[3/4] w-48 rounded-lg border border-emerald-800/70 bg-emerald-950/60">
+          <span className="absolute inset-x-0 top-1/2 h-px bg-emerald-800/50" />
+          <span className="absolute top-1/2 left-1/2 size-10 -translate-1/2 rounded-full border border-emerald-800/50" />
+          <span className="absolute top-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-b border-emerald-800/50" />
+          <span className="absolute bottom-0 left-1/2 h-[9%] w-2/5 -translate-x-1/2 border-x border-t border-emerald-800/50" />
+          {Object.entries(PITCH_SPOTS)
+            // FM27 has no sweeper role: the spot only shows for a listed sweeper
+            .filter(([s]) => s !== 'SW' || listed.has('SW'))
+            .map(([s, [x, y]]) => {
+              const r = data.ratings?.[s]
+              const natural = listed.has(s)
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-label={`Roles at ${SPOT_POSITION[s]}${r !== undefined ? `, rating ${r}` : ''}`}
+                  aria-pressed={spot === s}
+                  onClick={() => setSpot(spot === s ? null : s)}
+                  className="absolute flex -translate-1/2 flex-col items-center p-1"
+                  style={{ left: `${x}%`, top: `${y}%` }}
                 >
-                  {r ?? ''}
-                </span>
-              </button>
-            )
-          })}
-      </div>
-      <button
-        type="button"
-        aria-pressed={open && spot === null}
-        onClick={() => show(null)}
-        className="mt-1 text-xs text-muted hover:text-text"
-      >
-        {data.positions ?? '–'} · <span className="text-accent">best roles</span>
-        {overall !== null && <> · Overall {overall}</>}
-      </button>
-      {open && (
-        <div
-          className={clsx(popoverBox, 'top-full left-0 mt-1 w-[23rem] max-w-[calc(100vw-2rem)]')}
-        >
-          <BestRoles key={spot ?? 'all'} data={data} spot={spot ?? undefined} />
+                  <span className="text-[8px] leading-none font-semibold text-emerald-200/80">
+                    {s}
+                  </span>
+                  <span
+                    className={clsx(
+                      'mt-0.5 grid size-5 place-items-center rounded-full text-[10px] font-bold tabular-nums transition-transform hover:scale-125',
+                      spotClass(natural, r),
+                      spot === s && 'scale-125 ring-2 ring-white',
+                    )}
+                  >
+                    {r ?? ''}
+                  </span>
+                </button>
+              )
+            })}
         </div>
-      )}
+        <p className="mt-1 text-xs text-muted">
+          {data.positions ?? '–'}
+          {overall !== null && <> · Overall {overall}</>}
+        </p>
+      </div>
+      <BestRoles
+        key={spot ?? 'all'}
+        data={data}
+        spot={spot ?? undefined}
+        roleId={roleId}
+        onPick={setRoleId}
+      />
     </div>
   )
 }

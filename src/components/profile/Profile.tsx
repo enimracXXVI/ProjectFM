@@ -1,16 +1,15 @@
 import { clsx } from 'clsx'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { ChevronRight } from 'lucide-react'
-import { type ReactNode } from 'react'
-import { bestSpot } from '../../lib/profile'
+import { type ReactNode, useState } from 'react'
 import { RolePicker } from './highlight'
-import { popoverBox, Pitch, BestRoles, PositionsPitch } from './ProfilePitch'
+import { Pitch, PositionsPitch } from './ProfilePitch'
 import { Feet, Details } from './ProfileDetails'
 import { AttributesWide, AttributesCompact } from './ProfileAttributes'
 import { type ProfileData } from './shared'
 import { FocusLine } from '../WhichFocus'
 import { useHighlight } from './highlightState'
-import { usePopover, useBestRole, useOverall } from './pitchHooks'
+import { useBestRole, useOverall } from './pitchHooks'
 
 /** Who the training focus suggestion is for. */
 const focusPlayer = (data: ProfileData) => ({
@@ -24,12 +23,9 @@ const focusPlayer = (data: ProfileData) => ({
 export function ProfileStrip({ data }: { data: ProfileData }) {
   const best = useBestRole(data)
   const overall = useOverall(data)
-  const { open, setOpen, ref } = usePopover()
+  const [open, setOpen] = useState(false)
   return (
-    <div
-      ref={ref}
-      className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 card p-2 lg:hidden"
-    >
+    <div className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 card p-2 lg:hidden">
       <button type="button" aria-label="Show best roles" onClick={() => setOpen((o) => !o)}>
         <Pitch positions={data.positions} ratings={data.ratings} small />
       </button>
@@ -52,8 +48,8 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
         <FocusLine player={focusPlayer(data)} squad={data.squad} />
       </div>
       {open && (
-        <div className={clsx(popoverBox, 'top-full right-0 left-0 mt-1')}>
-          <BestRoles data={data} spot={bestSpot(data.positions, data.ratings)} />
+        <div className="col-span-2 border-t border-border pt-3">
+          <PositionsPitch data={data} />
         </div>
       )}
     </div>
