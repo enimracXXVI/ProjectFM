@@ -265,7 +265,7 @@ function FutureContractCard({ player: p }: { player: PlayerRow }) {
 /** Contract keys shown in this order at the top of the Contract box. */
 const CONTRACT_FIRST = ['Playing Time', 'Contract Status', 'Wage', 'Expires']
 
-/** The contract box (on the Profile tab, under the attributes). */
+/** The contract box, and for a player on loan (either way) the loan's own box (Profile tab). */
 function ContractCard({
   player: p,
   club,
@@ -306,8 +306,14 @@ function ContractCard({
   // Joining: still his current club's player (the crest is that club's)
   const joining = isJoining(p)
   const currentClub = playsAt(p.extra['Contract club'])
-  // Loaned out: squad number and playing time are the borrowing club's
-  const there = loanedOut ? ` at ${p.extra['On loan at']}` : ''
+  const loan = loanedIn || loanedOut
+  const squadNumber = {
+    label: 'Squad number',
+    value: joining ? p.extra['Current squad number'] : p.squad_number,
+  }
+  const playingTime = { label: labelOf('Playing Time'), value: p.extra['Playing Time'] }
+  // The deal with the club that owns him; on a loan, squad number and playing time are the
+  // borrowing club's, so they go in the Loan box
   const contract: InfoRow[] = [
     {
       label: 'Club',
@@ -317,34 +323,36 @@ function ContractCard({
           ? currentClub
           : ourClub,
     },
-    ...(loanedIn ? [{ label: 'On loan at', value: ourClub }] : []),
-    ...(loanedOut ? [{ label: 'On loan at', value: playsAt(p.extra['On loan at']) }] : []),
-    {
-      label: `Squad number${there}`,
-      value: joining ? p.extra['Current squad number'] : p.squad_number,
-    },
-    ...CONTRACT_FIRST.map((k) => ({
-      label: k === 'Playing Time' ? `${labelOf(k)}${there}` : labelOf(k),
+    ...(loan ? [] : [squadNumber, playingTime]),
+    ...CONTRACT_FIRST.filter((k) => k !== 'Playing Time').map((k) => ({
+      label: labelOf(k),
       value: p.extra[k],
     })),
     { label: 'Signed', value: p.extra.Signed },
-    ...(loanedIn || loanedOut
-      ? [
-          { label: 'Loan start', value: p.extra['Loan start'] },
-          { label: 'Loan expires', value: p.extra['Loan expires'] },
-          {
-            label: 'Wage paid by the loan club',
-            value: p.extra['Loan wage paid'],
-            hint: "The wage in the borrowing club's contract record, and its share of the full wage. Not yet checked against FM.",
-          },
-        ]
-      : []),
     { label: 'Value', value },
     ...contractCols
       .filter((c) => !CONTRACT_FIRST.includes(c.key) && c.key !== 'Transfer Value')
       .map((c) => ({ label: c.label || c.key, value: p.extra[c.key], hint: c.description })),
   ]
-  return <InfoCard title="Contract" rows={contract} />
+  const loanClubName = loanedIn ? club : p.extra['On loan at']
+  const loanRows: InfoRow[] = [
+    { label: 'Club', value: loanedIn ? ourClub : playsAt(p.extra['On loan at']) },
+    { label: 'Start', value: p.extra['Loan start'] },
+    { label: 'Ends', value: p.extra['Loan expires'] },
+    {
+      label: `Wage paid by ${loanClubName ?? 'the loan club'}`,
+      value: p.extra['Loan wage paid'],
+      hint: "The wage in the borrowing club's contract record, and its share of the full wage.",
+    },
+    squadNumber,
+    playingTime,
+  ]
+  return (
+    <>
+      <InfoCard title="Contract" rows={contract} />
+      {loan && <InfoCard title="Loan" rows={loanRows} />}
+    </>
+  )
 }
 
 function ContractAndStats({ player: p, season }: { player: PlayerRow; season: string | null }) {
