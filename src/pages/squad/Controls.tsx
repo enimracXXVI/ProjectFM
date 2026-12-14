@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { BarButton, FilterChips, Popover } from '../../components/filters/FilterBar'
 import { SearchInput } from '../../components/TextInput'
 import { type View, VIEW_LABELS, SQUAD_LINKS } from './columns'
+import { RolePickButton } from '../../components/RolePickButton'
 import { Segmented } from './parts'
 
 import type { SquadState } from './useSquad'
@@ -12,7 +13,6 @@ import type { SquadState } from './useSquad'
 export function SquadControls({ s }: { s: SquadState }) {
   const {
     career,
-    config,
     season,
     setSeason,
     view,
@@ -92,30 +92,14 @@ export function SquadControls({ s }: { s: SquadState }) {
                   ))}
                 </ul>
                 {view === 'roles' && (
-                  <select
-                    aria-label="Role"
-                    value={selectedRole?.id ?? ''}
-                    onChange={(e) => {
-                      setRoleId(e.target.value)
+                  <RolePickButton
+                    label="Role"
+                    roleId={selectedRole?.id ?? ''}
+                    onPickRole={(id) => {
+                      setRoleId(id)
                       setSorts([{ col: 'r:sel', asc: false }])
                     }}
-                    className="min-h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm"
-                  >
-                    {(['ip', 'oop'] as const).map((phase) => (
-                      <optgroup
-                        key={phase}
-                        label={phase === 'ip' ? 'In possession' : 'Out of possession'}
-                      >
-                        {config.roles
-                          .filter((r) => r.phase === phase)
-                          .map((r) => (
-                            <option key={r.id} value={r.id}>
-                              {r.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                  />
                 )}
                 {view === 'attributes' && (
                   <Segmented

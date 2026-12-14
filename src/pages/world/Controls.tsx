@@ -15,6 +15,7 @@ import {
   Segmented,
 } from '../../components/filters/FilterBar'
 import { ColumnSets } from '../../components/world/ColumnSets'
+import { RolePickButton } from '../../components/RolePickButton'
 import { PAGE, input } from './shared'
 
 import type { WorldResults, WorldUrlState } from './hooks'
@@ -89,16 +90,12 @@ export function WorldControls({ s, r, v }: { s: WorldUrlState; r: WorldResults; 
             )}
           >
             <div className="grid gap-3">
-              <PickList
-                value={roleId}
-                placeholder="Role"
-                onChange={pickRole}
-                options={config.roles.map((r) => ({
-                  value: r.id,
-                  label: r.name,
-                  group: r.phase === 'ip' ? 'In possession' : 'Out of possession',
-                  detail: r.positions.join(', ') || '–',
-                }))}
+              <RolePickButton
+                label="Role"
+                roleId={roleId}
+                onPickRole={pickRole}
+                top={roleId ? [{ label: 'No role', on: false, pick: () => pickRole('') }] : []}
+                emptyText="Role"
               />
               <PickList
                 value={profileId}

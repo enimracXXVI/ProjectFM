@@ -10,7 +10,8 @@ import { RoleExplorer, type ExplorerPlayer } from './RoleExplorer'
 /**
  * A role for one phase as a button (the role and his fit), opening the role explorer: pitch,
  * the roles at the position picked, and everything about the role under the pointer.
- * Used wherever a training role is picked (Squad > Training, Which focus?).
+ * Used wherever a role is picked: a player's training role (Squad > Training, Which focus?),
+ * and, without a player, the role to rank or compare by (Squad, World, Compare).
  */
 export function RolePickButton({
   player,
@@ -25,10 +26,12 @@ export function RolePickButton({
   failed = false,
   className,
 }: {
-  player: ExplorerPlayer
+  /** Without one: just the roles (no fit), either phase. */
+  player?: ExplorerPlayer
   /** The player's name, for the pop-up's title. */
-  name: string
-  phase: 'ip' | 'oop'
+  name?: string
+  /** One phase only. */
+  phase?: 'ip' | 'oop'
   /** The column / box: "IP role", "In possession". */
   label: string
   /** The role picked now ('' for none). */
@@ -45,14 +48,18 @@ export function RolePickButton({
   const { roles, roleWeights } = useConfig()
   const fit = useMemo(
     () =>
-      allRoleFits(player.attributes, player.positions, roles, roleWeights).find(
-        (f) => f.role.id === roleId,
-      ) ?? null,
-    [player.attributes, player.positions, roles, roleWeights, roleId],
+      player
+        ? (allRoleFits(player.attributes, player.positions, roles, roleWeights).find(
+            (f) => f.role.id === roleId,
+          ) ?? null)
+        : null,
+    [player, roles, roleWeights, roleId],
   )
+  const role = roles.find((r) => r.id === roleId)
+  const title = name ? `${label} · ${name}` : label
   const text =
-    fit?.role.name ??
-    roles.find((r) => r.id === roleId)?.name ??
+    (role &&
+      (player || phase ? role.name : `${role.name} (${role.phase === 'ip' ? 'IP' : 'OOP'})`)) ??
     top.find((t) => t.on)?.label ??
     emptyText
   return (
@@ -60,11 +67,11 @@ export function RolePickButton({
       portal
       panelClassName="md:w-[60rem]"
       className={className}
-      title={`${label} · ${name}`}
+      title={title}
       button={(open, toggle) => (
         <button
           type="button"
-          aria-label={`${label} for ${name}`}
+          aria-label={name ? `${label} for ${name}` : label}
           aria-expanded={open}
           disabled={pending}
           onClick={toggle}
@@ -72,7 +79,7 @@ export function RolePickButton({
             'flex min-h-9 w-full items-center gap-2 rounded-lg border border-border bg-surface-2 px-2 text-left text-sm',
             open && 'border-accent/60',
             failed && 'border-red-500',
-            !fit && 'text-muted',
+            !role && 'text-muted',
           )}
         >
           <span className="min-w-0 flex-1 truncate">{text}</span>
@@ -87,9 +94,7 @@ export function RolePickButton({
     >
       {(close) => (
         <div className="grid gap-2">
-          <p className="text-xs font-semibold text-muted">
-            {label} · {name}
-          </p>
+          <p className="text-xs font-semibold text-muted">{title}</p>
           <RoleExplorer
             pitch
             phase={phase}
@@ -106,7 +111,7 @@ export function RolePickButton({
                 close()
               },
             }))}
-            pickLabel="Train as"
+            pickLabel={player ? 'Train as' : 'Pick'}
           />
         </div>
       )}

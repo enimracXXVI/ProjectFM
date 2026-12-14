@@ -4,8 +4,8 @@ import type { AttributeValue } from '../import/types'
 import { useConfig } from '../lib/config'
 import { canHover, roleRowsHint } from '../lib/hover'
 import { pitchSpots, SPOT_POSITION } from '../lib/profile'
-import { allRoleFits, type RoleFit } from '../lib/roleFit'
-import { PlainRow, RoleDetails, RoleRow } from './RoleRows'
+import { allRoleFits } from '../lib/roleFit'
+import { PlainRow, RoleDetails, RoleRow, type RoleItem } from './RoleRows'
 import { SpotsPitch } from './SpotsPitch'
 
 const SHORT = 10
@@ -20,8 +20,12 @@ export interface ExplorerPlayer {
   attributes: Record<string, AttributeValue>
 }
 
+/** First pitch spot where a role is played (to open the pitch there). */
+const spotOf = (positions: string[] | undefined) =>
+  Object.entries(SPOT_POSITION).find(([, p]) => positions?.includes(p))?.[0] ?? null
+
 /**
- * Roles for a player, by position: (optionally) a pitch to pick the position, the roles there
+ * Roles (for a player, with his fit; else just the roles), by position: (optionally) a pitch to pick the position, the roles there
  * with his fit, and everything about the role under the pointer. Wider screens: pitch, list
  * and details side by side. Phones: stacked, a first tap shows the details, a second picks.
  */
@@ -35,7 +39,8 @@ export function RoleExplorer({
   top,
   pickLabel,
 }: {
-  player: ExplorerPlayer
+  /** Without one: every role, no fit, the pitch always on a position. */
+  player?: ExplorerPlayer
   /** The role picked now. */
   value: string
   onPick: (id: string) => void
@@ -51,12 +56,19 @@ export function RoleExplorer({
   pickLabel: string
 }) {
   const { roles, roleWeights } = useConfig()
-  const fits = useMemo(
-    () => allRoleFits(player.attributes, player.positions, roles, roleWeights),
-    [player.attributes, player.positions, roles, roleWeights],
+  const fits: RoleItem[] = useMemo(
+    () =>
+      player
+        ? allRoleFits(player.attributes, player.positions, roles, roleWeights)
+        : roles.map((role) => ({ role, score: null, natural: false })),
+    [player, roles, roleWeights],
   )
   const picked = fits.find((f) => f.role.id === value) ?? null
-  const [ownSpot, setSpot] = useState<string | null>(null)
+  const [ownSpot, setOwnSpot] = useState<string | null>(() =>
+    player ? null : (spotOf(picked?.role.positions) ?? 'MC'),
+  )
+  // Without a player there are no "his positions": a spot is always picked
+  const setSpot = (s: string | null) => setOwnSpot(player ? s : (s ?? ownSpot))
   const [ownPhase, setPhase] = useState<'ip' | 'oop'>(picked?.role.phase ?? 'ip')
   const [previewId, setPreview] = useState<string | null>(null)
   const [all, setAll] = useState(false)
@@ -69,9 +81,9 @@ export function RoleExplorer({
     (f) => f.role.phase === phase && (position ? f.role.positions.includes(position) : f.natural),
   )
   const shown = all ? list : list.slice(0, SHORT)
-  const rating = spot ? player.ratings?.[spot] : undefined
-  const natural = spot ? new Set(pitchSpots(player.positions)).has(spot) : true
-  const preview: RoleFit | null = fits.find((f) => f.role.id === previewId) ?? null
+  const rating = spot ? player?.ratings?.[spot] : undefined
+  const natural = spot ? new Set(pitchSpots(player?.positions ?? null)).has(spot) : true
+  const preview: RoleItem | null = fits.find((f) => f.role.id === previewId) ?? null
   const details = preview ?? picked
 
   const changeSpot = (s: string) => {
@@ -88,18 +100,24 @@ export function RoleExplorer({
     >
       {pitch && (
         <div className="grid content-start justify-items-center gap-1">
-          <SpotsPitch data={player} spot={spot} onSpot={changeSpot} />
-          <button
-            type="button"
-            aria-pressed={spot === null}
-            onClick={() => setSpot(null)}
-            className={clsx(
-              'text-xs',
-              spot === null ? 'text-accent' : 'text-muted hover:text-text',
-            )}
-          >
-            {player.positions ?? '–'} · his positions
-          </button>
+          <SpotsPitch
+            data={player ?? { positions: null }}
+            spot={spot}
+            onSpot={(s) => (player || s !== ownSpot) && changeSpot(s)}
+          />
+          {player && (
+            <button
+              type="button"
+              aria-pressed={spot === null}
+              onClick={() => setSpot(null)}
+              className={clsx(
+                'text-xs',
+                spot === null ? 'text-accent' : 'text-muted hover:text-text',
+              )}
+            >
+              {player.positions ?? '–'} · his positions
+            </button>
+          )}
         </div>
       )}
 
@@ -191,7 +209,7 @@ export function RoleExplorer({
       >
         {details ? (
           <>
-            <RoleDetails attributes={player.attributes} fit={details} />
+            <RoleDetails attributes={player?.attributes} fit={details} />
             {!hover && preview && (
               <button
                 type="button"
@@ -204,7 +222,7 @@ export function RoleExplorer({
           </>
         ) : (
           <p className="text-xs text-muted">
-            Point at a role to see FM&apos;s description, its tags and his key and preferred
+            Point at a role to see FM&apos;s description, its tags and its key and preferred
             attributes.
           </p>
         )}

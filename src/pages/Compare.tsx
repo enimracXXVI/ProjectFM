@@ -27,6 +27,7 @@ import { buildRows } from './compare/rows'
 import { CompareRows } from './compare/CompareRows'
 import { fromWorld } from './compare/fromWorld'
 import { useComparePizza } from './compare/pizza'
+import { RolePickButton } from '../components/RolePickButton'
 
 const MAX_PLAYERS = 5
 
@@ -199,30 +200,15 @@ export function Compare() {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 card px-3 py-2 text-sm">
-            <label className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <span className="text-muted">Role</span>
-              <select
-                aria-label="Role"
-                value={role?.id ?? ''}
-                onChange={(e) => pickRole(e.target.value)}
-                className="min-h-9 max-w-full min-w-0 rounded-lg border border-border bg-surface-2 px-2 text-sm font-normal"
-              >
-                {(['ip', 'oop'] as const).map((phase) => (
-                  <optgroup
-                    key={phase}
-                    label={phase === 'ip' ? 'In possession' : 'Out of possession'}
-                  >
-                    {config.roles
-                      .filter((r) => r.phase === phase)
-                      .map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
+              <RolePickButton
+                className="w-64 max-w-full"
+                label="Role"
+                roleId={role?.id ?? ''}
+                onPickRole={pickRole}
+              />
+            </div>
             {pizza.controls && (
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="text-muted">Pizza</span>

@@ -164,7 +164,9 @@ export function Popover({
     if (!open) return
     const down = (e: PointerEvent) => {
       const t = e.target as Node
-      if (!box.current?.contains(t) && !sheet.current?.contains(t)) set(false)
+      // A pop-up opened from this one floats outside it: a tap there is not outside
+      const inFloating = t instanceof Element && !!t.closest('[data-floating]')
+      if (!box.current?.contains(t) && !sheet.current?.contains(t) && !inFloating) set(false)
     }
     const key = (e: KeyboardEvent) => e.key === 'Escape' && set(false)
     // A floating panel would drift away from its button when the page scrolls: close it
@@ -223,6 +225,7 @@ export function Popover({
       <div
         ref={sheet}
         role="dialog"
+        data-floating={portal || undefined}
         className={clsx(
           // Floating over the page it can open from a dialog (z-50): above that
           portal ? 'z-[60]' : 'z-40',
