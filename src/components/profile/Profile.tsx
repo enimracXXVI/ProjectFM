@@ -1,15 +1,15 @@
 import { clsx } from 'clsx'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { ChevronRight } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { RolePicker } from './highlight'
-import { Pitch, PositionsPitch } from './ProfilePitch'
+import { type ReactNode } from 'react'
+import { PickedRole } from './highlight'
+import { popoverBox, Pitch, PositionsPitch, RolesPopover } from './ProfilePitch'
 import { Feet, Details } from './ProfileDetails'
 import { AttributesWide, AttributesCompact } from './ProfileAttributes'
 import { type ProfileData } from './shared'
 import { FocusLine } from '../WhichFocus'
 import { useHighlight } from './highlightState'
-import { useBestRole, useOverall } from './pitchHooks'
+import { usePopover, useBestRole, useOverall } from './pitchHooks'
 
 /** Who the training focus suggestion is for. */
 const focusPlayer = (data: ProfileData) => ({
@@ -23,9 +23,12 @@ const focusPlayer = (data: ProfileData) => ({
 export function ProfileStrip({ data }: { data: ProfileData }) {
   const best = useBestRole(data)
   const overall = useOverall(data)
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, ref } = usePopover()
   return (
-    <div className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 card p-2 lg:hidden">
+    <div
+      ref={ref}
+      className="relative mb-3 grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 card p-2 lg:hidden"
+    >
       <button type="button" aria-label="Show best roles" onClick={() => setOpen((o) => !o)}>
         <Pitch positions={data.positions} ratings={data.ratings} small />
       </button>
@@ -48,8 +51,8 @@ export function ProfileStrip({ data }: { data: ProfileData }) {
         <FocusLine player={focusPlayer(data)} squad={data.squad} />
       </div>
       {open && (
-        <div className="col-span-2 border-t border-border pt-3">
-          <PositionsPitch data={data} />
+        <div className={clsx(popoverBox, 'top-full right-0 left-0 mt-1')}>
+          <RolesPopover data={data} onDone={() => setOpen(false)} />
         </div>
       )}
     </div>
@@ -77,7 +80,7 @@ export function ProfileTab({
           <div className="-mt-3 flex justify-center">
             <FocusLine player={focusPlayer(data)} squad={data.squad} />
           </div>
-          <RolePicker data={data} value={roleId} onChange={setRoleId} />
+          <PickedRole data={data} value={roleId} onChange={setRoleId} />
           <Details data={data} withFeet />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
@@ -90,7 +93,7 @@ export function ProfileTab({
       </div>
       <div className="grid gap-3 lg:hidden">
         <div className="card p-3">
-          <RolePicker data={data} value={roleId} onChange={setRoleId} />
+          <PickedRole data={data} value={roleId} onChange={setRoleId} />
         </div>
         <div className="card p-2">
           <AttributesCompact data={data} highlight={highlight} />

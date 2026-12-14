@@ -16,8 +16,9 @@ describe('BestRoles', () => {
       <BestRoles data={data} spot="MC" roleId={cm.id} onPick={() => {}} />,
     )
     expect(html).toContain('M (C)')
-    expect(html).toContain(`aria-pressed="true" title="Tap again to clear"`)
-    expect(html).toContain(cm.name)
+    const pressed = html.indexOf('aria-pressed="true"', html.indexOf('<ul'))
+    expect(pressed).toBeGreaterThan(-1)
+    expect(html.slice(pressed, html.indexOf('</button>', pressed))).toContain(cm.name)
     expect(html).not.toContain('<select')
   })
 })
