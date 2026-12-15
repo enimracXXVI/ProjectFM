@@ -1,4 +1,5 @@
 import type { AppConfig } from '../data/config'
+import { saveSeasonOf } from '../data/seasons'
 import type { MatchLogRow } from '../tactics/types'
 import { lastPlayedMatchday, leagueTable, matchdayCount } from './league'
 import type { CompetitionsFile, Fixture } from './types'
@@ -52,6 +53,17 @@ export function allGames(files: CompetitionsFile[], config: AppConfig): PlayedGa
           })),
       ),
     )
+    .filter((g, _i, list) => {
+      // A fixture without a season (friendlies) is in every season's file: keep one copy, in
+      // the season its date falls in when that file has it
+      const twins = list.filter(
+        (x) => x.compDbId === g.compDbId && fixtureKey(x.f) === fixtureKey(g.f),
+      )
+      if (twins.length === 1) return true
+      const own = saveSeasonOf(null, g.f.date, config.seasonStartMonth)
+      const pick = twins.find((x) => x.file.season === own) ?? twins[0]
+      return pick === g
+    })
     .sort((a, b) => (b.f.date ?? '').localeCompare(a.f.date ?? ''))
 }
 

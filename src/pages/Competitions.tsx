@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Emblem } from '../components/Emblem'
-import { RecordsCard } from '../components/RecordsCard'
+import { MatchAnalysis } from '../components/analysis/MatchAnalysis'
 import { PageHeader, Placeholder } from '../components/ui'
 import { useCompetitions } from '../competitions/hooks'
 import { ordinal } from '../competitions/season'
@@ -143,7 +143,7 @@ export function Competitions() {
             })}
         </div>
       )}
-      <RecordsCard />
+      <MatchAnalysis />
     </>
   )
 }
