@@ -26,7 +26,15 @@ import { ResultBadge } from '../../pages/competitionParts'
 import { Emblem } from '../Emblem'
 import { PlayerLink } from '../PlayerLink'
 import { FormChart, GoalTimingChart } from './charts'
-import { AnalysisCard, GamesButton, GroupRows, matchHref } from './parts'
+import {
+  AnalysisCard,
+  CompPicker,
+  GamesButton,
+  GroupRows,
+  KINDS,
+  matchHref,
+  type CompOption,
+} from './parts'
 
 const selectClass = 'min-h-9 rounded-lg border border-border bg-surface-2 px-2 text-sm'
 
@@ -42,19 +50,28 @@ export function MatchAnalysis() {
   const log = useMatchLog(career.id)
   const tactics = useTactics(career.id)
   const [season, setSeason] = useUrlState('aseason', 'all', TEXT)
-  const [comp, setComp] = useUrlState('acomp', 'all', TEXT)
+  // The competitions picked (none: all of them)
+  const [picked, setPicked] = useUrlState<string[]>('acomp', [])
   const [venue, setVenue] = useUrlState('avenue', 'all', TEXT)
 
   const all = useMemo(() => analysisGames(data, config, log.data ?? []), [data, config, log.data])
   const inSeason = all.filter((g) => season === 'all' || String(g.season) === season)
   // Only the competitions played in the chosen season(s)
-  const comps = [...new Map(inSeason.map((g) => [String(g.compDbId), g.compName])).entries()].sort(
-    (a, b) => a[1].localeCompare(b[1]),
-  )
-  const compOk = comp === 'all' || comps.some(([id]) => id === comp)
+  const comps: CompOption[] = [
+    ...inSeason
+      .reduce((m, g) => {
+        const id = String(g.compDbId)
+        const o = m.get(id) ?? { id, name: g.compName, kind: g.kind, dbId: g.compDbId, games: 0 }
+        o.games++
+        return m.set(id, o)
+      }, new Map<string, CompOption>())
+      .values(),
+  ].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.name.localeCompare(b.name))
+  // Picks from another season that has none of them count as no pick
+  const chosen = picked.filter((id) => comps.some((c) => c.id === id))
   const games = inSeason.filter(
     (g) =>
-      (!compOk || comp === 'all' || String(g.compDbId) === comp) &&
+      (!chosen.length || chosen.includes(String(g.compDbId))) &&
       (venue === 'all' || (venue === 'home') === g.home),
   )
   const seasons = [...new Set(all.map((g) => g.season).filter((s): s is number => s != null))].sort(
@@ -81,19 +98,7 @@ export function MatchAnalysis() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Competition"
-          value={compOk ? comp : 'all'}
-          onChange={(e) => setComp(e.target.value)}
-          className={selectClass}
-        >
-          <option value="all">All competitions</option>
-          {comps.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <CompPicker options={comps} value={chosen} onChange={setPicked} />
         <select
           aria-label="Home or away"
           value={venue}

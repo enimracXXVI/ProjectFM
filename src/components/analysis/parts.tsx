@@ -2,6 +2,8 @@ import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ppg, record, type Game, type Group } from '../../competitions/analysis'
+import type { CompetitionKind } from '../../competitions/types'
+import { Check, ChevronDown } from 'lucide-react'
 import { formatDate } from '../../lib/format'
 import { ResultBadge } from '../../pages/competitionParts'
 import { InfoTip } from '../ChartFrame'
@@ -154,5 +156,98 @@ export function GroupRows({ groups, empty }: { groups: Group[]; empty?: string }
         )
       })}
     </div>
+  )
+}
+
+export const KINDS: CompetitionKind[] = ['league', 'cup', 'friendlies']
+
+export interface CompOption {
+  id: string
+  name: string
+  kind: CompetitionKind
+  dbId: number | null
+  games: number
+}
+
+/** Several competitions at once (none ticked: all of them), with quick picks. */
+export function CompPicker({
+  options,
+  value,
+  onChange,
+}: {
+  options: CompOption[]
+  value: string[]
+  onChange: (v: string[]) => void
+}) {
+  const on = new Set(value)
+  const label = !value.length
+    ? 'All competitions'
+    : value.length === 1
+      ? (options.find((o) => o.id === value[0])?.name ?? '1 competition')
+      : `${value.length} competitions`
+  const toggle = (id: string) =>
+    onChange(on.has(id) ? value.filter((v) => v !== id) : [...value, id])
+  const competitive = options.filter((o) => o.kind !== 'friendlies').map((o) => o.id)
+  const quick = (text: string, ids: string[]) => (
+    <button
+      type="button"
+      onClick={() => onChange(ids.length === options.length ? [] : ids)}
+      className="min-h-9 rounded-lg border border-border px-2.5 text-sm hover:bg-surface-2"
+    >
+      {text}
+    </button>
+  )
+  return (
+    <Popover
+      title="Competitions"
+      align="right"
+      button={(open, toggleOpen) => (
+        <button
+          type="button"
+          aria-label="Competitions"
+          aria-expanded={open}
+          onClick={toggleOpen}
+          className={clsx(
+            'flex min-h-9 max-w-56 items-center gap-1.5 rounded-lg border bg-surface-2 px-2 text-sm',
+            value.length ? 'border-accent/60' : 'border-border',
+          )}
+        >
+          <span className="truncate">{label}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
+        </button>
+      )}
+    >
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {quick('All', [])}
+        {competitive.length > 0 &&
+          competitive.length < options.length &&
+          quick('No friendlies', competitive)}
+      </div>
+      <ul className="grid gap-0.5">
+        {options.map((o) => (
+          <li key={o.id}>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={on.has(o.id)}
+              onClick={() => toggle(o.id)}
+              className="flex min-h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left text-sm hover:bg-surface-2"
+            >
+              <span
+                className={clsx(
+                  'grid size-5 shrink-0 place-items-center rounded border',
+                  on.has(o.id) ? 'border-accent bg-accent text-black' : 'border-border',
+                )}
+              >
+                {on.has(o.id) && <Check className="size-3.5" aria-hidden />}
+              </span>
+              <Emblem kind="comp" id={o.dbId} className="size-5 shrink-0 object-contain" />
+              <span className="min-w-0 flex-1 truncate">{o.name}</span>
+              <span className="shrink-0 text-xs text-muted tabular-nums">{o.games}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Popover>
   )
 }
