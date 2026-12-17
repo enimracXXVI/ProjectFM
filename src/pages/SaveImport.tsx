@@ -21,6 +21,7 @@ import type { DumpSummary } from '../import/dump'
 import { READER_VERSION, type SaveData } from '../import/save'
 import { useCareer, useCurrentCareer } from '../lib/career'
 import { useConfig } from '../lib/config'
+import { isTransient } from '../lib/transient'
 import { saveConfig } from '../data/config'
 import {
   loadTopLeagues,
@@ -96,6 +97,10 @@ export function SaveImport({
   const olderSave = !!(data.gameDate && latest.data && data.gameDate < latest.data)
 
   const mutation = useMutation({
+    // A Supabase hiccup (502, dropped connection) is tried again on its own, a few seconds
+    // apart; saving again is the same as importing the same save twice
+    retry: (count, e) => count < 3 && isTransient(e),
+    retryDelay: (n) => 4000 * 2 ** n,
     mutationFn: async (target: Career) => {
       // Seconds each saving step took (shown with the reading's)
       const saving: Record<string, number> = {}
@@ -587,7 +592,21 @@ export function SaveImport({
           </Button>
         </div>
       )}
+      {mutation.error && isTransient(mutation.error) && (
+        <p className="mt-2 text-sm text-muted">
+          The online database (Supabase) did not answer, even after trying again for half a minute.
+          The save is already read: try again in a minute.
+        </p>
+      )}
       <ErrorText error={mutation.error ?? newCareer.error} />
+      {mutation.error && mutation.variables && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button onClick={() => mutation.mutate(mutation.variables!)}>Try again</Button>
+          <Button variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+      )}
     </Card>
   )
 }
