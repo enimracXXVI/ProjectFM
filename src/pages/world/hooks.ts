@@ -2,7 +2,7 @@ import { figuresBetter, profileScores } from '../../world/profiles'
 import { fmNation } from '../../import/save'
 import { leagueName, levelOf, topLevel } from '../../world/leagues'
 import { useBenchmarks, useCaHistory, useSeasonStats, useStatsSeasons } from '../../world/hooks'
-import { caBase, caBaseText, caChoices, latestSeason } from '../../world/caHistory'
+import { caBase, caBaseText, caChoices, importMarks, latestSeason } from '../../world/caHistory'
 import { useSaveConfig } from '../../lib/useSaveConfig'
 import { regulars } from '../../world/regulars'
 import { meets, profileLines } from '../../world/benchmarks'
@@ -323,6 +323,15 @@ export function useWorldResults(
     [caHistory, config.showHidden, caSince],
   )
   const caSinceText = caThen ? caBaseText(caThen, seasonText) : ''
+  // New players only: higher IDs than the highest one at an earlier import (the game numbers
+  // the players it makes in order), e.g. youth intakes since the last import
+  const [newSince, setNewSince] = useUrlState('newSince', '', TEXT)
+  const worldDate = data?.file.meta.gameDate ?? null
+  const newOptions = useMemo(
+    () => importMarks(caHistory).filter((m) => !worldDate || m.date < worldDate),
+    [caHistory, worldDate],
+  )
+  const newCut = newOptions.find((m) => m.date === newSince)?.maxId ?? null
   const caDiff = useCallback(
     (r: WorldRow): number | null => {
       const then = caThen?.ca.get(r[0])
@@ -591,6 +600,7 @@ export function useWorldResults(
       if (wanted.size && !parsePositions(r[7]).some((p) => wanted.has(p))) continue
       if (wantedTraits.length && !wantedTraits.every((b) => r[20]?.includes(b))) continue
       if (f.newgens && r[0] < newgenMin) continue
+      if (newCut !== null && (r[0] <= newCut || r[0] < newgenMin)) continue
       if (minMin !== null && stats && (stats.get(r[0])?.minutes ?? 0) < minMin) continue
       if (f.leagues.length && !f.leagues.includes(String(r[28] ?? ''))) continue
       // Free agents have no club (and so no contract); players at a club need an end date
@@ -725,6 +735,7 @@ export function useWorldResults(
     config.roleWeights,
     config.showHidden,
     config.fmCodes.newgenMinId,
+    newCut,
     regionOf,
     sorts,
     stats,
@@ -774,6 +785,9 @@ export function useWorldResults(
     caSince,
     setCaSince,
     caOptions,
+    newSince: newCut !== null ? newSince : '',
+    setNewSince,
+    newOptions,
     caThen,
     caSinceText,
     caDiff,

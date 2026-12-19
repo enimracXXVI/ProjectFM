@@ -84,6 +84,9 @@ export function worldFilterDefs(
   const {
     setCaSince,
     caOptions,
+    newSince,
+    setNewSince,
+    newOptions,
     caThen,
     caSinceText,
     profile,
@@ -629,12 +632,17 @@ export function worldFilterDefs(
     {
       id: 'include',
       label: 'More',
-      active: newgens || women || youth,
-      summary: [newgens && 'newgens only', women && "women's clubs", youth && 'youth / reserve']
+      active: newgens || !!newSince || women || youth,
+      summary: [
+        newSince ? `new since ${isoDate(newSince)}` : newgens && 'newgens only',
+        women && "women's clubs",
+        youth && 'youth / reserve',
+      ]
         .filter(Boolean)
         .join(' · '),
       clear: () => {
         setNewgens(false)
+        setNewSince('')
         setWomen(false)
         setYouth(false)
       },
@@ -647,6 +655,33 @@ export function worldFilterDefs(
           >
             Newgens only
           </MenuToggle>
+          <label className="flex min-h-10 flex-wrap items-center gap-2 px-2 text-sm">
+            <span className="flex items-center gap-1">
+              New since
+              <InfoTip
+                label="About New since"
+                text="Only the newgens the game made after an earlier import, e.g. the youth intakes since then: the game numbers the players it makes in order, so they have higher IDs than any player at that import. Each import is kept from now on; before that, each season's first import and its latest."
+              />
+            </span>
+            {newOptions.length ? (
+              <select
+                aria-label="New since"
+                value={newSince}
+                onChange={(e) => setNewSince(e.target.value)}
+                className="min-h-10 rounded-lg border border-border bg-surface-2 px-2 text-sm text-text"
+              >
+                <option value="">Any time</option>
+                {newOptions.map((m, i) => (
+                  <option key={m.date} value={m.date}>
+                    {i === 0 ? 'Last import · ' : ''}
+                    {isoDate(m.date)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-xs text-muted">from your next save import on</span>
+            )}
+          </label>
           <MenuToggle checked={women} onChange={setWomen}>
             Include players at women&apos;s clubs
           </MenuToggle>

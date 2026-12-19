@@ -19,6 +19,9 @@ export interface CaHistory {
   /** Season → CA at its first import (kept, for "since the start of the season") */
   first?: Record<string, Record<string, number>>
   firstAt?: Record<string, string | null>
+  /** In-game date of each import → the highest player ID in its World (newer players, the
+   * newgens the game made since, have higher IDs) */
+  marks?: Record<string, number>
 }
 
 const BUCKET = WORLD_BUCKET
@@ -26,7 +29,14 @@ export const CA_HISTORY_NAME = 'ca-history.json.gz'
 
 const path = async (careerId: string) => `${await careerFolder(careerId)}/${CA_HISTORY_NAME}`
 
-const empty = (): CaHistory => ({ version: 1, seasons: {}, at: {}, first: {}, firstAt: {} })
+const empty = (): CaHistory => ({
+  version: 1,
+  seasons: {},
+  at: {},
+  first: {},
+  firstAt: {},
+  marks: {},
+})
 
 /** The career's CA history (empty when none stored yet). */
 export async function loadCaHistory(careerId: string): Promise<CaHistory> {
@@ -44,6 +54,7 @@ export async function loadCaHistory(careerId: string): Promise<CaHistory> {
     at: parsed.at ?? {},
     first: parsed.first ?? {},
     firstAt: parsed.firstAt ?? {},
+    marks: parsed.marks ?? {},
   }
 }
 
@@ -65,6 +76,10 @@ export async function saveCaSeason(
   }
   history.seasons[key] = ca
   history.at[key] = gameDate
+  if (gameDate) {
+    history.marks ??= {}
+    history.marks[gameDate] = maxId(ca)
+  }
   const blob = await gzipJson(history)
   const { error } = await supabase.storage.from(BUCKET).upload(await path(careerId), blob, {
     upsert: true,
@@ -75,6 +90,28 @@ export async function saveCaSeason(
 }
 
 /** Unique id → CA from world rows (id first, CA at 9). */
+const maxId = (ca: Record<string, number>) =>
+  Object.keys(ca).reduce((m, id) => Math.max(m, Number(id) || 0), 0)
+
+/**
+ * Imports to count new players from, newest first: in-game date and the highest player ID then.
+ * Each import stores its own; earlier ones come from the CA kept per season (each season's
+ * first import and its latest).
+ */
+export function importMarks(history: CaHistory | undefined): { date: string; maxId: number }[] {
+  if (!history) return []
+  const out = new Map<string, number>()
+  const add = (date: string | null | undefined, ca: Record<string, number> | undefined) => {
+    if (date && ca && !out.has(date)) out.set(date, maxId(ca))
+  }
+  for (const [date, id] of Object.entries(history.marks ?? {})) out.set(date, id)
+  for (const [k, ca] of Object.entries(history.seasons)) add(history.at[k], ca)
+  for (const [k, ca] of Object.entries(history.first ?? {})) add(history.firstAt?.[k], ca)
+  return [...out.entries()]
+    .map(([date, maxId]) => ({ date, maxId }))
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
 export function caOfRows(rows: readonly (readonly unknown[])[]): Record<string, number> {
   const out: Record<string, number> = {}
   for (const r of rows) if (typeof r[9] === 'number' && r[9] > 0) out[String(r[0])] = r[9]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { caBase, caChoices, caOfRows, latestSeason, type CaHistory } from './caHistory'
+import { caBase, caChoices, caOfRows, importMarks, latestSeason, type CaHistory } from './caHistory'
 
 const history: CaHistory = {
   version: 1,
@@ -43,5 +43,24 @@ describe('CA history', () => {
         [6, 'B', 20, 0, 0, 0, 0, 0, 0, null],
       ]),
     ).toEqual({ '5': 133 })
+  })
+})
+
+describe('import marks', () => {
+  it('lists each import with its highest player ID, newest first', () => {
+    const h: CaHistory = {
+      version: 1,
+      seasons: { '2027': { '5': 50, '2002000300': 40 } },
+      at: { '2027': '2028-01-28' },
+      first: { '2027': { '5': 50, '2002000100': 40 } },
+      firstAt: { '2027': '2027-07-01' },
+      marks: { '2027-12-01': 2002000200 },
+    }
+    expect(importMarks(h)).toEqual([
+      { date: '2028-01-28', maxId: 2002000300 },
+      { date: '2027-12-01', maxId: 2002000200 },
+      { date: '2027-07-01', maxId: 2002000100 },
+    ])
+    expect(importMarks(undefined)).toEqual([])
   })
 })
