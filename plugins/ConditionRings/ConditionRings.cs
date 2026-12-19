@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.27.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.28.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -96,6 +96,8 @@ namespace ProjectFM.ConditionRings
         // digits 11/12 of FM's table text); the fill
         // is the level colour, as FM's icons
         public Color PillText = Hex("#EFEFEF");
+        /// <summary>The number on a light fill (FM's yellow): dark, as FM's own light badges.</summary>
+        public Color PillTextOnLight = Hex("#1A1A1A");
         /// <summary>An edge around the pill's number so it reads on light fills: none, shadow or outline.</summary>
         public string PillEdge = "shadow";
         public Color PillEdgeColour = Hex("#000000");
@@ -160,6 +162,7 @@ namespace ProjectFM.ConditionRings
             new(Colours, "Worst", "FM's worst level (and injured)", s => ToHex(s.Level1)),
 
             new(Pills, "Text", "Number colour (FM's #EFEFEF); the fill is the level colour of section 3", s => ToHex(s.PillText)),
+            new(Pills, "TextOnLight", "Number colour on a light fill such as yellow, where a white number is hard to read (#RRGGBB; the same as Text to always use Text)", s => ToHex(s.PillTextOnLight)),
             new(Pills, "Edge", "Around the number, so it reads on light (yellow) pills: shadow, outline or none", s => s.PillEdge, new AcceptableValueList<string>("shadow", "outline", "none")),
             new(Pills, "EdgeColour", "Colour of the shadow or outline (#RRGGBB)", s => ToHex(s.PillEdgeColour)),
             new(Pills, "EdgeStrength", "How strong the shadow or outline is, 0 to 1", s => s.PillEdgeStrength, new AcceptableValueRange<float>(0f, 1f)),
@@ -311,6 +314,7 @@ namespace ProjectFM.ConditionRings
                 case "poor": case "level2": Level2 = Hex(v); break;
                 case "worst": case "level1": Level1 = Hex(v); break;
                 case "pilltext": PillText = Hex(v); break;
+                case "pilltextonlight": PillTextOnLight = Hex(v); break;
                 case "pilledge": PillEdge = v.Trim().ToLowerInvariant(); break;
                 case "pilledgecolour": PillEdgeColour = Hex(v); break;
                 case "pilledgestrength": PillEdgeStrength = Math.Clamp(Num(v), 0f, 1f); break;
@@ -1440,10 +1444,17 @@ namespace ProjectFM.ConditionRings
             var b = new StyleColor(Color.Lerp(fill, Color.white, 0.43f));
             s.borderTopColor = b; s.borderBottomColor = b; s.borderLeftColor = b; s.borderRightColor = b;
             if (text == null) return;
-            text.style.color = new StyleColor(S.PillText);
-            // A slight shadow or outline, so a white number reads on a yellow pill
+            // A light fill (yellow) takes the dark number, with no edge (a dark shadow under a dark
+            // number only blurs it); a dark fill the light number with its edge
+            var light = Luminance(fill) > 0.45f;
+            text.style.color = new StyleColor(light ? S.PillTextOnLight : S.PillText);
             var ec = S.PillEdgeColour;
-            if (S.PillEdge == "shadow")
+            if (light)
+            {
+                text.style.textShadow = new StyleTextShadow(StyleKeyword.Null);
+                text.style.unityTextOutlineWidth = new StyleFloat(StyleKeyword.Null);
+            }
+            else if (S.PillEdge == "shadow")
             {
                 var sh = new TextShadow();
                 sh.offset = new Vector2(0f, 1f);
@@ -1472,6 +1483,13 @@ namespace ProjectFM.ConditionRings
             }
         }
         private const string PillSized = "pfm-pill-sized";
+
+        /// <summary>How light a colour looks (WCAG relative luminance, 0 black to 1 white).</summary>
+        private static float Luminance(Color c)
+        {
+            static float Lin(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+            return 0.2126f * Lin(c.r) + 0.7152f * Lin(c.g) + 0.0722f * Lin(c.b);
+        }
 
         private static void Paint(VisualElement ring, Color colour, string text)
         {
