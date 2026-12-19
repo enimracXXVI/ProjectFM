@@ -18,7 +18,7 @@ namespace ProjectFM.ConditionRings
     /// Shows condition and match sharpness as coloured rings with FM's own percentage in them,
     /// in place of the level icons in FM27's player tables. Reads only what FM already shows.
     /// </summary>
-    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.28.0")]
+    [BepInPlugin("projectFM.FM27.ConditionRings", "ProjectFM Condition Rings", "1.29.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -103,6 +103,10 @@ namespace ProjectFM.ConditionRings
         public Color PillEdgeColour = Hex("#000000");
         public float PillEdgeStrength = 0.6f;
         public float PillWidth = 44f, PillHeight = 16f, PillFontSize = 0f;
+        /// <summary>Live condition on the match squad bar's player cards: pill (in the heart's
+        /// place), title (in the position bar), bar (the divider as a condition bar) or off.</summary>
+        public string CardCondition = "pill";
+        public float CardPillWidth = 28f;
         public float Size = 24f;
         public float Border = 2.5f;
         public float FontSize = 9f;
@@ -141,7 +145,7 @@ namespace ProjectFM.ConditionRings
         }
 
         private const string Show = "1. Show", Look = "2. Style", Colours = "3. Colours (text and ring)",
-            Pills = "4. Pill", Ring = "5. Ring", Advanced = "6. Advanced";
+            Pills = "4. Pill", Ring = "5. Ring", Advanced = "6. Advanced", MatchBar = "7. Match bar";
 
         private static readonly Def[] Defs =
         {
@@ -180,6 +184,10 @@ namespace ProjectFM.ConditionRings
             new(Advanced, "Heart4From", "Heart level 4 from this %", s => s.Heart4From),
             new(Advanced, "Heart3From", "Heart level 3 from this % (not yet checked in FM)", s => s.Heart3From),
             new(Advanced, "Heart2From", "Heart level 2 from this % (not yet checked in FM)", s => s.Heart2From),
+
+            new(MatchBar, "CardCondition", "Live condition on the player cards of the match squad bar: pill = a compact pill in the heart's place; title = a pill in the position bar at the top; bar = the line under the name as a condition bar with the number; off = FM's heart",
+                s => s.CardCondition, new AcceptableValueList<string>("pill", "title", "bar", "off")),
+            new(MatchBar, "CompactPillWidth", "Width of the compact pill (pill and title) in pixels", s => s.CardPillWidth, new AcceptableValueRange<float>(20f, 60f)),
         };
 
         /// <summary>Reads the settings file (opening it the first time, then reading it again).</summary>
@@ -330,6 +338,8 @@ namespace ProjectFM.ConditionRings
                 case "heart4from": Heart4From = (int)Num(v); break;
                 case "heart3from": Heart3From = (int)Num(v); break;
                 case "heart2from": Heart2From = (int)Num(v); break;
+                case "cardcondition": CardCondition = v.Trim().ToLowerInvariant(); break;
+                case "compactpillwidth": CardPillWidth = Math.Clamp(Num(v), 20f, 60f); break;
             }
         }
 
@@ -497,8 +507,134 @@ namespace ProjectFM.ConditionRings
                     }
                 }
                 if (value.HasValue) live[number] = value.Value;
+                try { CardLive(block, host, value); } catch { }
             }
             if (live.Count > 0 && !liveLogged) { liveLogged = true; Plugin.L.LogInfo($"rings: live condition for {live.Count} players on the bottom bar"); }
+        }
+
+        // ---- Live condition on the squad bar's player cards ----
+        private const string CardPill = "pfm-card-pill", CardBar = "pfm-card-bar";
+
+        /// <summary>
+        /// One player card of the match squad bar: its live condition as a compact pill in the
+        /// heart's place, a pill in the position bar, or the divider under the name as a bar
+        /// (Settings "7. Match bar"). The heart comes back when off, injured or not readable.
+        /// </summary>
+        private static void CardLive(VisualElement block, VisualElement heartSwitch, int? value)
+        {
+            var mode = S.CardCondition;
+            var row = heartSwitch.parent;
+            var title = FindNamed(block, "title area frame");
+            var titleBox = title.Count > 0 ? title[0] : null;
+            var dividers = FindNamed(block, "layout-divider-solid-horizontal-2");
+            var divider = dividers.Count > 0 ? dividers[0] : null;
+            // FM's heart is one child of its switch; the injury icon another
+            var icon = FindNamed(heartSwitch, "Conditionicon");
+            bool injured = icon.Count > 0 && (icon[0].style.display.value == DisplayStyle.None || icon[0].resolvedStyle.display == DisplayStyle.None);
+            bool on = value.HasValue && !injured && (mode == "pill" || mode == "title" || mode == "bar");
+
+            // The pill: next to the heart (A) or at the end of the position bar (B)
+            var pillHost = !on ? null : mode == "pill" ? row : mode == "title" ? titleBox : null;
+            foreach (var host in new[] { row, titleBox })
+            {
+                if (host == null) continue;
+                var old = Child(host, CardPill);
+                if (old != null && host != pillHost) old.RemoveFromHierarchy();
+            }
+            if (pillHost != null)
+            {
+                var pill = Child(pillHost, CardPill);
+                if (pill == null)
+                {
+                    pill = new VisualElement { name = CardPill };
+                    pill.pickingMode = PickingMode.Ignore;
+                    var lab = new Label();
+                    lab.pickingMode = PickingMode.Ignore;
+                    lab.style.unityFontStyleAndWeight = FontStyle.Bold;
+                    lab.style.unityTextAlign = TextAnchor.MiddleCenter;
+                    var z = new StyleLength(0f);
+                    lab.style.marginLeft = z; lab.style.marginRight = z; lab.style.paddingLeft = z; lab.style.paddingRight = z;
+                    pill.Add(lab);
+                    if (mode == "pill") pillHost.Insert(pillHost.IndexOf(heartSwitch), pill);
+                    else pillHost.Add(pill);
+                }
+                PillBox(pill.style);
+                var w = new StyleLength(S.CardPillWidth);
+                pill.style.width = w; pill.style.minWidth = w; pill.style.maxWidth = w;
+                if (mode == "title") pill.style.marginLeft = StyleKeyword.Auto;
+                var label = pill[0].TryCast<Label>();
+                PillColours(pill.style, S.ColourFor(value.Value), label);
+                var txt = value.Value.ToString(CultureInfo.InvariantCulture);
+                if (label != null && label.text != txt) label.text = txt;
+            }
+
+            // The bar (C): the divider under the name, filled to the condition
+            if (divider != null)
+            {
+                var parent = divider.parent;
+                var bar = parent == null ? null : Child(parent, CardBar);
+                if (on && mode == "bar" && parent != null)
+                {
+                    if (bar == null)
+                    {
+                        bar = new VisualElement { name = CardBar };
+                        bar.pickingMode = PickingMode.Ignore;
+                        bar.style.height = 11;
+                        bar.style.alignSelf = Align.Stretch;
+                        bar.style.marginTop = 1; bar.style.marginBottom = 1;
+                        bar.style.backgroundColor = new Color(1f, 1f, 1f, 0.12f);
+                        var r = new StyleLength(6f);
+                        bar.style.borderTopLeftRadius = r; bar.style.borderTopRightRadius = r;
+                        bar.style.borderBottomLeftRadius = r; bar.style.borderBottomRightRadius = r;
+                        bar.style.overflow = Overflow.Hidden;
+                        var fill = new VisualElement { name = CardBar + "-fill" };
+                        fill.pickingMode = PickingMode.Ignore;
+                        fill.style.position = Position.Absolute;
+                        fill.style.left = 0; fill.style.top = 0; fill.style.bottom = 0;
+                        bar.Add(fill);
+                        var lab = new Label { name = CardBar + "-text" };
+                        lab.pickingMode = PickingMode.Ignore;
+                        lab.style.position = Position.Absolute;
+                        lab.style.left = 0; lab.style.right = 0; lab.style.top = 0; lab.style.bottom = 0;
+                        lab.style.unityTextAlign = TextAnchor.MiddleCenter;
+                        lab.style.unityFontStyleAndWeight = FontStyle.Bold;
+                        lab.style.fontSize = 10;
+                        var z = new StyleLength(0f);
+                        lab.style.marginLeft = z; lab.style.marginRight = z; lab.style.paddingLeft = z; lab.style.paddingRight = z;
+                        lab.style.paddingTop = z; lab.style.paddingBottom = z;
+                        bar.Add(lab);
+                        parent.Insert(parent.IndexOf(divider) + 1, bar);
+                    }
+                    var colour = S.ColourFor(value.Value);
+                    bar[0].style.width = new StyleLength(new Length(Math.Clamp(value.Value, 0, 100), LengthUnit.Percent));
+                    bar[0].style.backgroundColor = colour;
+                    var text = bar[1].TryCast<Label>();
+                    if (text != null)
+                    {
+                        var txt = value.Value.ToString(CultureInfo.InvariantCulture);
+                        if (text.text != txt) text.text = txt;
+                        text.style.color = S.PillText;
+                        var sh = new TextShadow { offset = new Vector2(0f, 1f), blurRadius = 2f, color = new Color(0f, 0f, 0f, 0.8f) };
+                        text.style.textShadow = new StyleTextShadow(sh);
+                    }
+                    divider.style.display = DisplayStyle.None;
+                }
+                else
+                {
+                    bar?.RemoveFromHierarchy();
+                    divider.style.display = StyleKeyword.Null;
+                }
+            }
+
+            // FM's heart only where none of ours replaces it
+            heartSwitch.style.display = on && (mode == "pill" || mode == "title" || (mode == "bar" && divider != null))
+                ? DisplayStyle.None : StyleKeyword.Null;
+        }
+
+        private static VisualElement Child(VisualElement e, string name)
+        {
+            for (int i = 0; i < e.childCount; i++) if (e[i].name == name) return e[i];
+            return null;
         }
 
         // Hidden texts are bound once when made; FM reuses a row's cells for the player who
