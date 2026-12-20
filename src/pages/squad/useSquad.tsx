@@ -347,7 +347,7 @@ export function useSquad() {
         <MenuToggle
           checked={showLeft}
           onChange={setShowLeft}
-          hint="Their own list under the squad: where they play now"
+          hint="Shows only them, with where they play now"
         >
           Show the {leftCount} players who left
         </MenuToggle>

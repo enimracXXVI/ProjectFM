@@ -16,6 +16,21 @@ import { useSeasonStats, useStatsSeasons, useWorld } from '../../world/hooks'
 import type { WorldRow } from '../../world/world'
 import type { PlayerRow } from '../../data/db'
 import { statsAtClub, type ClubStats } from './whereNow'
+import { TEXT, useUrlState } from '../../lib/urlState'
+import { ChevronDown, ChevronUp } from 'lucide-react'
+
+type Key = 'name' | 'club' | 'league' | 'apps' | 'goals' | 'assists' | 'value'
+const COLS: [Key, string][] = [
+  ['name', 'Player'],
+  ['club', 'Club'],
+  ['league', 'League'],
+  ['apps', 'Apps'],
+  ['goals', 'Goals'],
+  ['assists', 'Assists'],
+  ['value', 'Value'],
+]
+/** Text columns start A→Z, numbers high first. */
+const TEXT_KEYS: Key[] = ['name', 'club']
 
 interface Line {
   p: PlayerRow
@@ -33,13 +48,60 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
   const { data: stats } = useSeasonStats(career.id, season)
   const lines = useMemo(() => {
     const byId = new Map((world?.file.rows ?? []).map((r) => [r[0], r]))
-    return players
-      .map((p): Line => {
-        const row = p.fm_uid != null ? (byId.get(p.fm_uid) ?? null) : null
-        return { p, row, stats: row ? statsAtClub(stats, row[0], row[23] ?? null) : null }
-      })
-      .sort((a, b) => (b.row?.[11] ?? -1) - (a.row?.[11] ?? -1))
+    return players.map((p): Line => {
+      const row = p.fm_uid != null ? (byId.get(p.fm_uid) ?? null) : null
+      return { p, row, stats: row ? statsAtClub(stats, row[0], row[23] ?? null) : null }
+    })
   }, [players, world, stats])
+  // Sort, kept in the address: "-value" = value high first
+  const [sortText, setSortText] = useUrlState<string>('lsort', '-value', TEXT)
+  const desc = sortText.startsWith('-')
+  const key = (
+    COLS.some(([k]) => k === sortText.replace('-', '')) ? sortText.replace('-', '') : 'value'
+  ) as Key
+  const sortBy = (k: Key) =>
+    setSortText(k === key ? (desc ? k : `-${k}`) : TEXT_KEYS.includes(k) ? k : `-${k}`)
+  const sorted = useMemo(() => {
+    const val = ({ p, row, stats: s }: Line): string | number | null => {
+      switch (key) {
+        case 'name':
+          return p.name
+        case 'club':
+          return row ? (row[5] ?? 'Free agent') : null
+        case 'league':
+          return row
+            ? (levelOf(row, world?.file.leagues, world?.file.clubLevels)?.level ?? null)
+            : null
+        case 'value':
+          return row?.[11] ?? null
+        default:
+          return s ? s[key] : null
+      }
+    }
+    return [...lines].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1 // blanks last
+      const c = typeof x === 'string' ? x.localeCompare(String(y)) : x - (y as number)
+      return desc ? -c : c
+    })
+  }, [lines, key, desc, world])
+  const Arrow = desc ? ChevronDown : ChevronUp
+  const th = (k: Key, label: string, right = false) => (
+    <th key={k} className={clsx('px-2 py-1 font-medium', right && 'text-right')}>
+      <button
+        type="button"
+        onClick={() => sortBy(k)}
+        className={clsx(
+          'inline-flex min-h-9 items-center gap-0.5 uppercase select-none hover:text-text',
+          key === k && 'text-text',
+        )}
+      >
+        {label}
+        {key === k && <Arrow className="size-3.5" aria-hidden />}
+      </button>
+    </th>
+  )
 
   const club = (row: WorldRow | null) =>
     !row ? (
@@ -111,16 +173,43 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
   )
 
   return (
-    <AnalysisCard title={`Players who left (${players.length})`} info={info} className="mt-4">
+    <AnalysisCard title={`Players who left (${players.length})`} info={info} className="mt-3">
       {isPending ? (
         <p className="text-sm text-muted">Loading…</p>
       ) : !world ? (
         <p className="text-sm text-muted">Import a save to see where they play now.</p>
       ) : (
         <>
-          {/* Phones: one card each */}
+          {/* Phones: one card each, sorted from a menu */}
+          <div className="mb-2 flex items-center gap-2 text-sm md:hidden">
+            <label htmlFor="left-sort" className="text-muted">
+              Sort by
+            </label>
+            <select
+              id="left-sort"
+              value={key}
+              onChange={(e) => sortBy(e.target.value as Key)}
+              className="min-h-10 rounded-md border border-border bg-surface-2 px-2"
+            >
+              {COLS.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => sortBy(key)}
+              aria-label={
+                desc ? 'High to low: tap for low to high' : 'Low to high: tap for high to low'
+              }
+              className="inline-flex size-10 items-center justify-center rounded-md border border-border"
+            >
+              <Arrow className="size-4" aria-hidden />
+            </button>
+          </div>
           <ul className="grid gap-2 md:hidden">
-            {lines.map(({ p, row, stats: s }) => (
+            {sorted.map(({ p, row, stats: s }) => (
               <li key={p.id} className="grid gap-1.5 rounded-lg bg-surface-2/60 p-2.5 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   {name(p)}
@@ -143,18 +232,18 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
                 <tr>
-                  <th className="px-2 py-1.5 font-medium">Player</th>
-                  <th className="px-2 py-1.5 font-medium">Position</th>
-                  <th className="px-2 py-1.5 font-medium">Club</th>
-                  <th className="px-2 py-1.5 font-medium">League</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Apps</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Goals</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Assists</th>
-                  <th className="px-2 py-1.5 text-right font-medium">Value</th>
+                  {th('name', 'Player')}
+                  <th className="px-2 py-1 font-medium uppercase">Position</th>
+                  {th('club', 'Club')}
+                  {th('league', 'League')}
+                  {th('apps', 'Apps', true)}
+                  {th('goals', 'Goals', true)}
+                  {th('assists', 'Assists', true)}
+                  {th('value', 'Value', true)}
                 </tr>
               </thead>
               <tbody>
-                {lines.map(({ p, row, stats: s }) => (
+                {sorted.map(({ p, row, stats: s }) => (
                   <tr key={p.id} className="border-t border-border hover:bg-surface-2">
                     <td className="max-w-56 px-2 py-2">{name(p)}</td>
                     <td className="px-2 py-2">

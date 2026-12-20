@@ -20,7 +20,7 @@ export function Squad() {
       {editing && <PlanDialog player={editing} squad={data} onClose={() => setEditing(null)} />}
       <PageHeader
         title="Squad"
-        count={total}
+        count={s.showLeft ? s.leftPlayers.length : total}
         actions={
           <div className="hidden flex-wrap gap-2 md:flex">
             {SQUAD_LINKS.map(([to, label, Icon]) => (
@@ -46,13 +46,18 @@ export function Squad() {
         <>
           <SquadControls s={s} />
 
-          {/* Phones: cards */}
-          <SquadCards s={s} />
+          {s.showLeft ? (
+            // Players who left: only them, where they play now
+            <LeftPlayers players={s.leftPlayers} />
+          ) : (
+            <>
+              {/* Phones: cards */}
+              <SquadCards s={s} />
 
-          {/* Tablet / desktop: table */}
-          <SquadTable s={s} />
-
-          {s.showLeft && s.leftPlayers.length > 0 && <LeftPlayers players={s.leftPlayers} />}
+              {/* Tablet / desktop: table */}
+              <SquadTable s={s} />
+            </>
+          )}
         </>
       )}
     </>
