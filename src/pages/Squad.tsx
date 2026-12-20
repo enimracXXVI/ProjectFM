@@ -6,6 +6,7 @@ import { useSquad } from './squad/useSquad'
 import { SquadControls } from './squad/Controls'
 import { SquadCards } from './squad/Cards'
 import { SquadTable } from './squad/Table'
+import { LeftPlayers } from './squad/LeftPlayers'
 
 export function Squad() {
   const s = useSquad()
@@ -50,6 +51,8 @@ export function Squad() {
 
           {/* Tablet / desktop: table */}
           <SquadTable s={s} />
+
+          {s.showLeft && s.leftPlayers.length > 0 && <LeftPlayers players={s.leftPlayers} />}
         </>
       )}
     </>

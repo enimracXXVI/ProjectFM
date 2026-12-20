@@ -59,20 +59,19 @@ export function useSquad() {
   const isPast = season !== null
   // Former players (sold, released, loaned out…): every player the club once had
   const [showLeft, setShowLeft] = useUrlState<boolean>('left', false, BOOL)
-  const data = useMemo(() => {
-    if (!isPast) {
-      const all = live ?? []
-      const inSquad = all.filter((p) => p.in_squad)
-      return showLeft ? [...inSquad, ...all.filter((p) => !p.in_squad)] : inSquad
-    }
-    const squad = past?.squad ?? []
-    const ids = new Set(squad.map((p) => p.id))
-    // Players who left during the season come after the final squad, dimmed
-    return [
-      ...squad.map((p) => ({ ...p, in_squad: true })),
-      ...(past?.left ?? []).filter((p) => !ids.has(p.id)).map((p) => ({ ...p, in_squad: false })),
-    ]
-  }, [isPast, live, past, showLeft])
+  // The squad only; players who left get their own list (where they are now)
+  const data = useMemo(
+    () =>
+      isPast
+        ? (past?.squad ?? []).map((p) => ({ ...p, in_squad: true }))
+        : (live ?? []).filter((p) => p.in_squad),
+    [isPast, live, past],
+  )
+  const leftPlayers = useMemo(() => {
+    if (!isPast) return (live ?? []).filter((p) => !p.in_squad)
+    const ids = new Set((past?.squad ?? []).map((p) => p.id))
+    return (past?.left ?? []).filter((p) => !ids.has(p.id)).map((p) => ({ ...p, in_squad: false }))
+  }, [isPast, live, past])
   const [view, setView] = useUrlState<View>(
     'view',
     'profile',
@@ -288,7 +287,7 @@ export function useSquad() {
     )
 
   // Squad filters, as chips under the bar
-  const leftCount = (live ?? []).filter((p) => !p.in_squad).length
+  const leftCount = leftPlayers.length
   const planLabels: Record<string, string> = {
     sell: config.plans.labels.sell,
     loan: config.plans.labels.loan,
@@ -338,22 +337,22 @@ export function useSquad() {
         </div>
       ),
     },
-    ...(!isPast
-      ? [
-          {
-            id: 'left',
-            label: 'Players who left',
-            active: showLeft,
-            summary: `shown (${leftCount})`,
-            clear: () => setShowLeft(false),
-            editor: (
-              <MenuToggle checked={showLeft} onChange={setShowLeft} hint="Dimmed after the squad">
-                Show the {leftCount} players who left
-              </MenuToggle>
-            ),
-          },
-        ]
-      : []),
+    {
+      id: 'left',
+      label: 'Players who left',
+      active: showLeft,
+      summary: `shown (${leftCount})`,
+      clear: () => setShowLeft(false),
+      editor: (
+        <MenuToggle
+          checked={showLeft}
+          onChange={setShowLeft}
+          hint="Their own list under the squad: where they play now"
+        >
+          Show the {leftCount} players who left
+        </MenuToggle>
+      ),
+    },
     ...(view === 'traits'
       ? [
           {
@@ -443,6 +442,7 @@ export function useSquad() {
     firstAsc,
     toggleSort,
     leftCount,
+    leftPlayers,
     planLabels,
     filterDefs,
     total,
