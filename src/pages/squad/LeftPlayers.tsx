@@ -19,11 +19,13 @@ import { statsAtClub, type ClubStats } from './whereNow'
 import { TEXT, useUrlState } from '../../lib/urlState'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 
-type Key = 'name' | 'club' | 'league' | 'apps' | 'goals' | 'assists' | 'value'
+type Key = 'name' | 'club' | 'league' | 'ca' | 'pa' | 'apps' | 'goals' | 'assists' | 'value'
 const COLS: [Key, string][] = [
   ['name', 'Player'],
   ['club', 'Club'],
   ['league', 'League'],
+  ['ca', 'CA'],
+  ['pa', 'PA'],
   ['apps', 'Apps'],
   ['goals', 'Goals'],
   ['assists', 'Assists'],
@@ -42,6 +44,9 @@ interface Line {
 export function LeftPlayers({ players }: { players: PlayerRow[] }) {
   const career = useCurrentCareer()
   const config = useConfig()
+  // CA and PA only with Settings' "Show hidden" on, as everywhere else
+  const hidden = config.showHidden
+  const cols = COLS.filter(([k]) => hidden || (k !== 'ca' && k !== 'pa'))
   const { data: world, isPending } = useWorld(career.id)
   const { data: seasons } = useStatsSeasons(career.id)
   const season = seasons?.[0] ?? null
@@ -57,7 +62,7 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
   const [sortText, setSortText] = useUrlState<string>('lsort', '-value', TEXT)
   const desc = sortText.startsWith('-')
   const key = (
-    COLS.some(([k]) => k === sortText.replace('-', '')) ? sortText.replace('-', '') : 'value'
+    cols.some(([k]) => k === sortText.replace('-', '')) ? sortText.replace('-', '') : 'value'
   ) as Key
   const sortBy = (k: Key) =>
     setSortText(k === key ? (desc ? k : `-${k}`) : TEXT_KEYS.includes(k) ? k : `-${k}`)
@@ -72,6 +77,10 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
           return row
             ? (levelOf(row, world?.file.leagues, world?.file.clubLevels)?.level ?? null)
             : null
+        case 'ca':
+          return row?.[9] ?? null
+        case 'pa':
+          return row?.[10] ?? null
         case 'value':
           return row?.[11] ?? null
         default:
@@ -191,7 +200,7 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
               onChange={(e) => sortBy(e.target.value as Key)}
               className="min-h-10 rounded-md border border-border bg-surface-2 px-2"
             >
-              {COLS.map(([k, label]) => (
+              {cols.map(([k, label]) => (
                 <option key={k} value={k}>
                   {label}
                 </option>
@@ -219,7 +228,13 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
                   {club(row)}
                   {league(row)}
                 </div>
-                <div className="flex gap-4 text-xs text-muted">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                  {hidden && (
+                    <span>
+                      CA <span className="text-text tabular-nums">{row?.[9] ?? '–'}</span> · PA{' '}
+                      <span className="text-text tabular-nums">{row?.[10] ?? '–'}</span>
+                    </span>
+                  )}
                   <span>Apps {num(s, 'apps')}</span>
                   <span>Goals {num(s, 'goals')}</span>
                   <span>Assists {num(s, 'assists')}</span>
@@ -236,6 +251,8 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
                   <th className="px-2 py-1 font-medium uppercase">Position</th>
                   {th('club', 'Club')}
                   {th('league', 'League')}
+                  {hidden && th('ca', 'CA', true)}
+                  {hidden && th('pa', 'PA', true)}
                   {th('apps', 'Apps', true)}
                   {th('goals', 'Goals', true)}
                   {th('assists', 'Assists', true)}
@@ -251,6 +268,12 @@ export function LeftPlayers({ players }: { players: PlayerRow[] }) {
                     </td>
                     <td className="max-w-56 px-2 py-2 text-muted">{club(row)}</td>
                     <td className="max-w-64 px-2 py-2 text-muted">{league(row)}</td>
+                    {hidden && (
+                      <td className="px-2 py-2 text-right tabular-nums">{row?.[9] ?? '–'}</td>
+                    )}
+                    {hidden && (
+                      <td className="px-2 py-2 text-right tabular-nums">{row?.[10] ?? '–'}</td>
+                    )}
                     <td className="px-2 py-2 text-right">{num(s, 'apps')}</td>
                     <td className="px-2 py-2 text-right">{num(s, 'goals')}</td>
                     <td className="px-2 py-2 text-right">{num(s, 'assists')}</td>
