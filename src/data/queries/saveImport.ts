@@ -1,3 +1,4 @@
+import { step } from '../../lib/step'
 import { TRAINING_KEYS } from '../../training/individual'
 import { supabase } from '../../lib/supabase'
 import { jobTitle, STAFF_ATTRS } from '../staffJobs'
@@ -146,6 +147,23 @@ export function matchPlayers<P extends Named, E extends Named>(
   return out
 }
 
+/** Stored players paired with more than one imported player, as "Name (FM ID): A (ID 1), B (ID 2)". */
+export function duplicatePairs<P extends Named, E extends Named & { id: string }>(
+  matched: { incoming: P; match: E | undefined }[],
+): string[] {
+  const by = new Map<string, { match: E; incoming: P[] }>()
+  for (const { incoming, match } of matched)
+    if (match) {
+      const g = by.get(match.id) ?? { match, incoming: [] }
+      g.incoming.push(incoming)
+      by.set(match.id, g)
+    }
+  const id = (p: Named) => `${p.name} (FM ID ${p.fm_uid ?? 'none'})`
+  return [...by.values()]
+    .filter((g) => g.incoming.length > 1)
+    .map((g) => `${g.incoming.map(id).join(' and ')} were all paired with stored ${id(g.match)}`)
+}
+
 /**
  * Saves parsed players into a career.
  * Matches on FM Unique ID (falls back to name), merges with stored data, records a
@@ -194,11 +212,22 @@ async function importPlayers(opts: {
 
   // Separate batches: PostgREST bulk writes need the same columns in every row
   const saved: Pick<PlayerRow, 'id' | 'fm_uid' | 'name'>[] = []
+  // One write can't touch a stored player twice: say who, rather than the database's riddle
+  const twice = duplicatePairs(matched)
+  if (twice.length) throw new Error(`Saving players failed: ${twice.join('; ')}`)
   if (updates.length) {
-    saved.push(...check(await supabase.from('players').upsert(updates).select('id, fm_uid, name')))
+    await step('Updating players', async () =>
+      saved.push(
+        ...check(await supabase.from('players').upsert(updates).select('id, fm_uid, name')),
+      ),
+    )
   }
   if (inserts.length) {
-    saved.push(...check(await supabase.from('players').insert(inserts).select('id, fm_uid, name')))
+    await step('Adding new players', async () =>
+      saved.push(
+        ...check(await supabase.from('players').insert(inserts).select('id, fm_uid, name')),
+      ),
+    )
   }
 
   const savedId = (p: ImportedPlayer) =>
@@ -227,17 +256,22 @@ async function importPlayers(opts: {
         stableJson(before.attributes) !== stableJson(x.attributes)
       )
     })
-  if (snapshots.length) check(await supabase.from('player_snapshots').insert(snapshots))
+  if (snapshots.length)
+    await step('Saving development copies', async () =>
+      check(await supabase.from('player_snapshots').insert(snapshots)),
+    )
 
   let left = 0
   if (markMissingAsLeft) {
     const keep = new Set(saved.map((s) => s.id))
     const gone = existing.filter((p) => p.in_squad && !keep.has(p.id)).map((p) => p.id)
     if (gone.length) {
-      const rows = check(
-        await supabase.from('players').update({ in_squad: false }).in('id', gone).select('*'),
-      ) as PlayerRow[]
-      await recordLeavers(careerId, rows)
+      await step('Marking players who left', async () => {
+        const rows = check(
+          await supabase.from('players').update({ in_squad: false }).in('id', gone).select('*'),
+        ) as PlayerRow[]
+        await recordLeavers(careerId, rows)
+      })
       left = gone.length
     }
   }
@@ -269,24 +303,30 @@ export async function importFmSave(opts: {
 }): Promise<FmImportResult> {
   const { career, data, summary, fileName } = opts
   const config = mergeConfig(await loadStoredConfig())
-  const season = await closeSeasonIfNew(
-    career,
-    saveSeasonOf(data.competitions?.season, data.gameDate, config.seasonStartMonth),
-    await listPlayers(career.id),
+  const season = await step('Closing the last season', async () =>
+    closeSeasonIfNew(
+      career,
+      saveSeasonOf(data.competitions?.season, data.gameDate, config.seasonStartMonth),
+      await listPlayers(career.id),
+    ),
   )
-  const importRow = check(
-    await supabase
-      .from('imports')
-      .insert({
-        career_id: career.id,
-        view_type: 'FM save',
-        file_name: fileName,
-        season,
-        row_count: summary.players.length,
-      })
-      .select('id')
-      .single(),
-  ) as { id: string }
+  const importRow = await step(
+    'Recording the import',
+    async () =>
+      check(
+        await supabase
+          .from('imports')
+          .insert({
+            career_id: career.id,
+            view_type: 'FM save',
+            file_name: fileName,
+            season,
+            row_count: summary.players.length,
+          })
+          .select('id')
+          .single(),
+      ) as { id: string },
+  )
 
   // Contract, season stats (all competitive matches) and feet, by Unique ID
   const fromSave = new Map(saveUpdates(data, 'overall', config).map((u) => [u.uniqueId, u]))
@@ -352,10 +392,16 @@ export async function importFmSave(opts: {
   // Staff: everyone on FM's staff screen (needs migration 0007), else the scouts only
   let staff: { added: number; updated: number; removed?: number; needsUpdate: boolean }
   try {
-    staff = { ...(await importAllStaff(career, data)), needsUpdate: false }
+    staff = {
+      ...(await step('Saving staff', () => importAllStaff(career, data))),
+      needsUpdate: false,
+    }
   } catch (e) {
     if (!isMissingColumn(e)) throw e
-    staff = { ...(await importScoutsOnly(career, data)), needsUpdate: true }
+    staff = {
+      ...(await step('Saving scouts', () => importScoutsOnly(career, data))),
+      needsUpdate: true,
+    }
   }
   return {
     season,

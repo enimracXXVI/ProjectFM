@@ -1,5 +1,15 @@
-export function check<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
+/** The data of a Supabase reply, or an error with all the database says (details, hint, code). */
+export function check<T>(res: {
+  data: T | null
+  error: { message: string; details?: string | null; hint?: string | null; code?: string } | null
+}): T {
+  const e = res.error
+  if (e) {
+    const more = [e.details, e.hint && `Hint: ${e.hint}`, e.code && `code ${e.code}`].filter(
+      Boolean,
+    )
+    throw new Error(more.length ? `${e.message} (${more.join(' · ')})` : e.message)
+  }
   return res.data as T
 }
 

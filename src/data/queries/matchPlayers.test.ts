@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchPlayers } from './saveImport'
+import { duplicatePairs, matchPlayers } from './saveImport'
 
 const row = (id: string, fm_uid: number | null, name: string) => ({ id, fm_uid, name })
 
@@ -19,6 +19,20 @@ describe('matchPlayers', () => {
       [9, null],
       [5, 'b'],
       [6, null],
+    ])
+  })
+})
+
+describe('duplicatePairs', () => {
+  it('names the players paired with one stored player', () => {
+    const a = { id: 'a', fm_uid: 1, name: 'Marco Rossi' }
+    expect(
+      duplicatePairs([
+        { incoming: { fm_uid: 1, name: 'Marco Rossi' }, match: a },
+        { incoming: { fm_uid: 9, name: 'Marco Rossi' }, match: a },
+      ]),
+    ).toEqual([
+      'Marco Rossi (FM ID 1) and Marco Rossi (FM ID 9) were all paired with stored Marco Rossi (FM ID 1)',
     ])
   })
 })

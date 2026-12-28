@@ -1,3 +1,4 @@
+import { step } from '../lib/step'
 import { caOfRows, latestGameDate, saveCaSeason } from '../world/caHistory'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -117,7 +118,8 @@ export function SaveImport({
         const parts = data.competitions
           ? pastSeasonParts({ version: 1, ...data.competitions }, latest.data, seasonStartMonth)
           : []
-        for (const part of parts) await uploadCompetitions(target.id, part)
+        for (const part of parts)
+          await step('Uploading past matches', () => uploadCompetitions(target.id, part))
         // The save's own season, when finished since: its season stats too (they say which
         // league each player's games were in)
         const own = saveSeasonOf(data.competitions?.season, data.gameDate, seasonStartMonth)
@@ -132,14 +134,16 @@ export function SaveImport({
       }
       // A career with nothing in it yet takes the save's club name
       if (!sameClub(target.club, data.club))
-        target = await updateCareer(target.id, { club: data.club })
+        target = await step('Saving the club name', () =>
+          updateCareer(target.id, { club: data.club }),
+        )
       const result = await importFmSave({ career: target, data, summary, fileName })
       mark('squad and staff')
       // The rest does not depend on each other: all at once (each step's own seconds)
       const timed = async <T,>(name: string, run: () => Promise<T>): Promise<T> => {
         const t = performance.now()
         try {
-          return await run()
+          return await step(name[0].toUpperCase() + name.slice(1), run)
         } finally {
           saving[name] = Math.round((performance.now() - t) / 100) / 10
         }
