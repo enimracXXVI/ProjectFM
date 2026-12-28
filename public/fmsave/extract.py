@@ -107,10 +107,11 @@ def _pid(person):
     2002049884, and so on), so they get that."""
     return person.unique_id if person.unique_id is not None else person.uid + 1
 
-def _note_chain_record(self, game_db, offset):
+def _note_chain_record(self, game_db, offset, *args, **kwargs):
+    # Whatever else fmsave passes (0.26 added offer_header_floor) goes through untouched
     selector = struct.unpack_from("<I", game_db, offset + self.selector_offset)[0]
     _CHAIN_RECORDS.append((selector - 1, game_db[offset - 12]))
-    return _decode_chain_record(self, game_db, offset)
+    return _decode_chain_record(self, game_db, offset, *args, **kwargs)
 
 
 _contracts.ContractDecoder.decode_chain_record = _note_chain_record
