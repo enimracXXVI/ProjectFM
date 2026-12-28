@@ -110,6 +110,42 @@ async function lastCopies(careerId: string, wanted: Set<string>) {
   return last
 }
 
+type Named = { fm_uid: number | null; name: string }
+
+/**
+ * Pairs each imported player with his stored row: by FM Unique ID, else by name, but a name
+ * only pairs players without a Unique ID on one side (a newgen named like a former player is a
+ * new player). The save can list a player twice: he counts once. Each stored row is taken
+ * once, so one write never touches a row twice.
+ */
+export function matchPlayers<P extends Named, E extends Named>(
+  players: P[],
+  existing: E[],
+): { incoming: P; match: E | undefined }[] {
+  const byUid = new Map(existing.filter((p) => p.fm_uid != null).map((p) => [p.fm_uid, p]))
+  const byName = new Map<string, E>()
+  for (const p of existing)
+    if (!byName.has(p.name.toLowerCase())) byName.set(p.name.toLowerCase(), p)
+  const seenUid = new Set<number>()
+  const taken = new Set<E>()
+  const out: { incoming: P; match: E | undefined }[] = []
+  for (const p of players) {
+    if (p.fm_uid != null) {
+      if (seenUid.has(p.fm_uid)) continue
+      seenUid.add(p.fm_uid)
+    }
+    let match = p.fm_uid != null ? byUid.get(p.fm_uid) : undefined
+    if (!match) {
+      const named = byName.get(p.name.toLowerCase())
+      if (named && (named.fm_uid == null || p.fm_uid == null)) match = named
+    }
+    if (match && taken.has(match)) match = undefined
+    if (match) taken.add(match)
+    out.push({ incoming: p, match })
+  }
+  return out
+}
+
 /**
  * Saves parsed players into a career.
  * Matches on FM Unique ID (falls back to name), merges with stored data, records a
@@ -143,13 +179,7 @@ async function importPlayers(opts: {
       .select(['id', 'attributes', 'extra', 'in_squad', ...CORE_FIELDS].join(', '))
       .eq('career_id', careerId),
   ) as unknown as ExistingPlayer[]
-  const byUid = new Map(existing.filter((p) => p.fm_uid != null).map((p) => [p.fm_uid, p]))
-  const byName = new Map(existing.map((p) => [p.name.toLowerCase(), p]))
-
-  const matched = players.map((p) => {
-    const match = (p.fm_uid != null && byUid.get(p.fm_uid)) || byName.get(p.name.toLowerCase())
-    return { incoming: p, match: match || undefined }
-  })
+  const matched = matchPlayers(players, existing)
   const updates = matched
     .filter((m) => m.match)
     .map(({ incoming, match }) => ({
@@ -176,7 +206,8 @@ async function importPlayers(opts: {
   // Development copies: attributes, age and positions only, and only when one of them changed
   // since the player's last copy (FM moves attributes slowly; most imports change nothing)
   const last = await lastCopies(careerId, new Set(saved.map((x) => x.id)))
-  const snapshots = players
+  const snapshots = matched
+    .map((m) => m.incoming)
     .map((p) => ({
       player_id: savedId(p),
       career_id: careerId,
