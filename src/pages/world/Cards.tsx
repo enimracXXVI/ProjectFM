@@ -1,8 +1,7 @@
 import { clsx } from 'clsx'
 import { PlayerCard } from '../../components/PlayerCard'
 import { formatMetric } from '../../world/stats'
-import { Flag } from '../../components/Pictures'
-import { PositionPills } from '../../components/PositionPills'
+import { ClubCrest, Flag } from '../../components/Pictures'
 import { attrColor, scoreTextColor } from '../../lib/attributes'
 import { eur } from '../../lib/money'
 
@@ -13,6 +12,7 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
   const { layout, cells } = s
   const { metric, extraValue, colLabel, profile, shownCols, role, pctOf } = r
   const { shown, leagueCell, config } = v
+  const { pictures } = config
   return (
     <ul
       className={clsx(
@@ -48,16 +48,30 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                 )}
               </>
             }
+            positions={row[7]}
             meta={
               <>
-                <PositionPills text={row[7]} />
-                <span className="inline-flex items-center gap-1">
-                  <Flag nation={row[3]} />
-                  {row[3]}
+                <span>
+                  <Flag nation={row[3]} className="h-3.5" />
+                  {row[2] != null && <span>{row[2]} yrs</span>}
                 </span>
-                <span>{row[2]} yrs</span>
-                <span className="min-w-0 truncate">{row[5] ?? 'Free agent'}</span>
-                {row[28] != null && leagueCell(row, level)}
+                <span>
+                  {row[5] ? (
+                    pictures.enabled ? (
+                      <ClubCrest id={row[23]} title={row[5]} className="size-5 shrink-0" />
+                    ) : (
+                      <span className="min-w-0 truncate">{row[5]}</span>
+                    )
+                  ) : (
+                    <span>Free agent</span>
+                  )}
+                  {row[28] != null && (
+                    <>
+                      <span className="h-3.5 w-px shrink-0 bg-border" />
+                      {leagueCell(row, level, true)}
+                    </>
+                  )}
+                </span>
               </>
             }
             figures={[
@@ -71,19 +85,18 @@ export function WorldCards({ s, r, v }: { s: WorldUrlState; r: WorldResults; v: 
                     },
                   ]
                 : []),
-              ...(ovr !== null
-                ? [
-                    {
-                      label: 'Overall',
-                      value: (
-                        <span className={clsx('font-semibold', scoreTextColor(ovr))}>{ovr}</span>
-                      ),
-                    },
-                  ]
-                : []),
+              {
+                label: 'Overall',
+                value:
+                  ovr !== null ? (
+                    <span className={clsx('font-semibold', scoreTextColor(ovr))}>{ovr}</span>
+                  ) : (
+                    '–'
+                  ),
+              },
               { label: 'Value', value: eur(row[11]) },
-              ...(config.showHidden && row[9]
-                ? [{ label: 'CA/PA', value: `${row[9]}/${row[10]}` }]
+              ...(config.showHidden
+                ? [{ label: 'CA/PA', value: row[9] ? `${row[9]}/${row[10] ?? '–'}` : '–' }]
                 : []),
               ...shownCols.slice(0, 10).map((c) => {
                 const v = extraValue(row, c)

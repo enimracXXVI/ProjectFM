@@ -158,7 +158,8 @@ export function worldView(
       nation: info?.nation ?? null,
     }
   }
-  const leagueCell = (row: WorldRow, level: ReturnType<typeof levelOf>) => {
+  // compact (phone cards): flag, logo and level only; the name is in the tooltip
+  const leagueCell = (row: WorldRow, level: ReturnType<typeof levelOf>, compact = false) => {
     const league = leagueOf(row)
     return (
       <span
@@ -177,7 +178,7 @@ export function worldView(
             <Emblem kind="comp" id={row[28]} className="size-4 shrink-0 object-contain" fallback />
           </>
         )}
-        <span className="truncate">{league?.name ?? '–'}</span>
+        {(!compact || !league) && <span className="truncate">{league?.name ?? '–'}</span>}
         {row[30] === 1 && (
           <span className="shrink-0 rounded bg-pink-500/15 px-1 text-[10px] font-semibold text-pink-300">
             Women

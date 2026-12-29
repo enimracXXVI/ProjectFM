@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Face } from './Pictures'
+import { Pitch } from './profile/ProfilePitch'
 
 interface CardFigure {
   label: string
@@ -11,11 +12,11 @@ interface CardFigure {
 }
 
 /**
- * A player as a card on phones: the same look for your squad and the world. First line: shirt
- * number (squad), face and the name, with the whole width so it is rarely cut. Second line:
- * positions, nation and club, then on the right the badges (status, plans), the scores and
- * age. Then the figures that matter for the list as a small grid. (Copying a name is on the
- * player's page.)
+ * A player as a card on phones: the same look for your squad and the world. Left: face, and
+ * his positions on a small pitch under it. Right, one line each and never wrapping (so every
+ * card is as tall as the next): shirt number (squad) and name with the scores on the right,
+ * then the lines the list gives (meta), then its figures as a small grid. (Copying a name is
+ * on the player's page.)
  */
 export function PlayerCard({
   to,
@@ -24,6 +25,7 @@ export function PlayerCard({
   name,
   nameStyle,
   nameTitle,
+  positions,
   badges,
   right,
   meta,
@@ -33,66 +35,73 @@ export function PlayerCard({
 }: {
   to: string
   faceId: number | null | undefined
-  /** Squad: the shirt number column (keeps names lined up); world: left out */
+  /** Squad: the shirt number before the name; world: left out */
   number?: number | null
   name: string
   nameStyle?: CSSProperties
   nameTitle?: string
+  /** FM's position text ("AM (L), ST (C)"), shown on the pitch under the face. */
+  positions: string | null
   badges?: ReactNode
   right?: ReactNode
+  /** The lines under the name: each child is one line. */
   meta?: ReactNode
   figures?: CardFigure[]
   dim?: boolean
   style?: CSSProperties
 }) {
-  const indent = number !== undefined ? 'pl-[4.75rem]' : 'pl-11'
   return (
     <Link
       to={to}
-      className={clsx('block card p-3 active:bg-surface-2', dim && 'opacity-50')}
+      className={clsx('flex gap-3 card p-3 active:bg-surface-2', dim && 'opacity-50')}
       style={style}
     >
-      <div className="flex items-center gap-2">
-        {number !== undefined && (
-          <span className="w-6 shrink-0 text-right text-sm font-bold text-muted tabular-nums">
-            {number ?? ''}
-          </span>
-        )}
-        <Face id={faceId} className="size-9 shrink-0 rounded-full ring-1 ring-white/10" />
-        <span className="min-w-0 flex-1 truncate font-semibold" style={nameStyle} title={nameTitle}>
-          {name}
-        </span>
+      <div
+        className="flex w-14 shrink-0 flex-col items-center gap-2"
+        title={positions ?? undefined}
+      >
+        <Face id={faceId} className="size-12 shrink-0 rounded-full ring-1 ring-white/10" />
+        <Pitch positions={positions} small />
       </div>
-      {(meta || badges || right) && (
-        <div className={clsx('-mt-1.5 flex items-center gap-2', indent)}>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          {number != null && (
+            <span className="shrink-0 text-sm font-bold text-muted tabular-nums">{number}</span>
+          )}
+          <span
+            className="min-w-0 flex-1 truncate font-semibold"
+            style={nameStyle}
+            title={nameTitle}
+          >
+            {name}
+          </span>
+          {(badges || right) && (
+            <span className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
+              {badges && <span className="flex items-center gap-1">{badges}</span>}
+              {right}
+            </span>
+          )}
+        </div>
+        {meta && (
+          <div className="grid gap-1.5 text-xs text-muted [&>*]:flex [&>*]:h-5 [&>*]:min-w-0 [&>*]:items-center [&>*]:gap-2 [&>*]:overflow-hidden [&>*]:whitespace-nowrap">
             {meta}
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
-            {badges && <span className="flex items-center gap-1">{badges}</span>}
-            {right}
-          </div>
-        </div>
-      )}
-      {!!figures?.length && (
-        <dl
-          className={clsx(
-            'mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-x-2 gap-y-1.5',
-            indent,
-          )}
-        >
-          {figures.map((f, i) => (
-            <div key={i} className="flex min-w-0 flex-col" title={f.title}>
-              <dt className="line-clamp-2 flex-1 text-[10px] leading-tight tracking-wide break-words text-muted uppercase">
-                {f.label}
-              </dt>
-              <dd className={clsx('truncate text-sm font-semibold tabular-nums', f.className)}>
-                {f.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+        )}
+        {!!figures?.length && (
+          <dl className="mt-0.5 grid grid-cols-3 gap-x-2 gap-y-1.5">
+            {figures.map((f, i) => (
+              <div key={i} className="flex min-w-0 flex-col" title={f.title}>
+                <dt className="truncate text-[10px] leading-tight tracking-wide text-muted uppercase">
+                  {f.label}
+                </dt>
+                <dd className={clsx('truncate text-sm font-semibold tabular-nums', f.className)}>
+                  {f.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
     </Link>
   )
 }

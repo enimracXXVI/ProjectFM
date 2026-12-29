@@ -1,7 +1,6 @@
 import { clsx } from 'clsx'
 import { PlayerCard } from '../../components/PlayerCard'
 import { Flag } from '../../components/Pictures'
-import { PositionPills } from '../../components/PositionPills'
 import { StatusChip } from '../../components/StatusChip'
 import { TeamBadge } from '../../components/TeamBadge'
 import { playerMark } from '../../lib/loanStyle'
@@ -44,15 +43,12 @@ export function SquadCards({ s }: { s: SquadState }) {
                 </span>
               )
             }
+            positions={p.positions}
             meta={
-              <>
-                <PositionPills text={p.positions} />
-                <span className="inline-flex items-center gap-1">
-                  <Flag nation={p.nation} />
-                  {p.nation}
-                </span>
+              <span>
+                <Flag nation={p.nation} className="h-3.5" />
                 {p.age != null && <span>{p.age} yrs</span>}
-              </>
+              </span>
             }
           />
         </li>
