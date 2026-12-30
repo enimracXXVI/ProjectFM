@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -15,7 +16,7 @@ namespace ProjectFM.AddedTime
     /// scoreboard's #scorebar) keeps updating itself; the box copies it.
     /// Settings: BepInEx\config\projectFM.FM27.AddedTime.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.AddedTime", "ProjectFM Added Time", "1.0.0")]
+    [BepInPlugin("projectFM.FM27.AddedTime", "ProjectFM Added Time", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -44,9 +45,12 @@ namespace ProjectFM.AddedTime
         private const string Mark = "pfm-added-time";
         private float next;
         private static float nextSearch;
-        private static VisualElement bar;
+        // Every scoreboard on screen. FM keeps an old match's scoreboard alive (hidden) and
+        // builds a new one for the next match: remembering only the first one found left the
+        // new one untouched, so all of them are looked for again every 2 seconds
+        private static readonly List<VisualElement> bars = new List<VisualElement>();
         private int errors;
-        private static bool told;
+        private static int lastCount = -1;
 
         private void Update()
         {
@@ -54,20 +58,23 @@ namespace ProjectFM.AddedTime
             next = Time.realtimeSinceStartup + 0.25f;
             try
             {
-                // The scoreboard found last time, while it is still on screen; else a search
-                // (at most once a second)
-                if (bar == null || bar.panel == null)
+                if (Time.realtimeSinceStartup >= nextSearch)
                 {
-                    bar = null;
-                    if (Time.realtimeSinceStartup < nextSearch) return;
-                    nextSearch = Time.realtimeSinceStartup + 1f;
+                    nextSearch = Time.realtimeSinceStartup + 2f;
+                    bars.Clear();
                     foreach (var doc in FindObjectsOfType<UIDocument>())
                     {
                         var root = doc.rootVisualElement;
-                        if (root != null && (bar = Find(root, "scorebar", 0)) != null) break;
+                        if (root != null) FindAll(root, "scorebar", 0, bars);
+                    }
+                    if (bars.Count != lastCount)
+                    {
+                        lastCount = bars.Count;
+                        Plugin.L.LogInfo($"added time: {bars.Count} scoreboard(s) on screen");
                     }
                 }
-                if (bar != null) Handle(bar);
+                foreach (var b in bars)
+                    if (b != null && b.panel != null) Handle(b);
                 errors = 0;
             }
             catch (Exception e) { if (++errors <= 3) Plugin.L.LogWarning("added time: " + e.Message); }
@@ -105,7 +112,7 @@ namespace ProjectFM.AddedTime
                 label.style.paddingLeft = 0; label.style.paddingRight = 0;
                 box.Add(label);
                 scorebar.Insert(scorebar.IndexOf(clock) + 1, box);
-                if (!told) { told = true; Plugin.L.LogInfo("added time: box added to the scoreboard"); }
+                Plugin.L.LogInfo("added time: box added to a scoreboard");
             }
             // FM's text keeps its place in the layout but is not drawn (its binding still updates it)
             var shown = Showing(fm, scorebar);
@@ -169,12 +176,11 @@ namespace ProjectFM.AddedTime
             return null;
         }
 
-        private static VisualElement Find(VisualElement e, string name, int depth)
+        private static void FindAll(VisualElement e, string name, int depth, List<VisualElement> into)
         {
-            if (e.name == name) return e;
-            if (depth > 60) return null;
-            for (int i = 0; i < e.childCount; i++) { var r = Find(e[i], name, depth + 1); if (r != null) return r; }
-            return null;
+            if (e.name == name) { into.Add(e); return; }
+            if (depth > 60) return;
+            for (int i = 0; i < e.childCount; i++) FindAll(e[i], name, depth + 1, into);
         }
     }
 }
