@@ -19,7 +19,7 @@ namespace ProjectFM.TransferColumns
     /// the table's sorting switched on, so a click on a header sorts by it.
     /// Settings: BepInEx\config\projectFM.FM27.TransferColumns.cfg
     /// </summary>
-    [BepInPlugin("projectFM.FM27.TransferColumns", "ProjectFM Transfer Columns", "1.0.0")]
+    [BepInPlugin("projectFM.FM27.TransferColumns", "ProjectFM Transfer Columns", "1.1.0")]
     public class Plugin : BasePlugin
     {
         internal static ManualLogSource L;
@@ -182,17 +182,53 @@ namespace ProjectFM.TransferColumns
                 if (lookup != null) foreach (var r in add) lookup[r.m_id] = r;
                 Plugin.L.LogInfo($"transfer columns: {add.Count} columns added to '{template.name}' (person is '{person}')");
             }
-            // Into the table on screen, after Person (and each after the one before)
-            var after = personCol;
+            // Into the table on screen, after Person. This table has no view list, so FM's own
+            // InsertColumnBeside fails: the columns go into its view, then FM applies the view again
+            var view = table.m_streamedTableView ?? table.m_sourceView;
+            var cfg = view?.m_tableConfig;
+            if (cfg == null) { Plugin.L.LogWarning("transfer columns: the table has no view"); return true; }
+            int at = -1;
+            for (int i = 0; i < cfg.Count; i++) if (cfg[i].m_columnID == personCol) at = i;
+            if (at < 0) { Plugin.L.LogWarning($"transfer columns: '{personCol}' is not in the view"); return true; }
+            var model = cfg[at];
             int n = 0;
             foreach (var id in Wanted())
             {
-                if (!kept.ContainsKey(id)) continue;
-                if (!table.m_columnIDs.Contains(Prefix + id)) { table.InsertColumnBeside(after, Prefix + id, true); n++; }
-                after = Prefix + id;
+                if (!kept.TryGetValue(id, out var src)) continue;
+                at++;
+                if (Has(cfg, Prefix + id)) continue;
+                cfg.Insert(at, Column(model, Prefix + id, src.m_defaultWidth));
+                n++;
             }
-            if (n > 0) Plugin.L.LogInfo($"transfer columns: {n} columns shown in '{table.name}'");
+            if (n > 0)
+            {
+                table.ApplyViewColumns();
+                if (!table.m_columnIDs.Contains(Prefix + Wanted()[0])) table.TrySetColumnsAndSort();
+                Plugin.L.LogInfo($"transfer columns: {n} columns put in '{table.name}' ({(table.m_columnIDs.Contains(Prefix + Wanted()[0]) ? "shown" : "not shown yet")})");
+            }
             return kept.Count > 0;
+        }
+
+        private static bool Has(Il2CppSystem.Collections.Generic.List<StreamedTableView.ColumnConfiguration> list, string id)
+        {
+            for (int i = 0; i < list.Count; i++) if (list[i].m_columnID == id) return true;
+            return false;
+        }
+
+        /// <summary>A view column like `model` (FM's Person column) for one of ours, at FM's width.</summary>
+        private static StreamedTableView.ColumnConfiguration Column(StreamedTableView.ColumnConfiguration model, string id, float width)
+        {
+            var c = model.MemberwiseClone().Cast<StreamedTableView.ColumnConfiguration>();
+            c.m_columnID = id;
+            if (model.m_columnMetadata != null)
+            {
+                var m = model.m_columnMetadata.MemberwiseClone().Cast<StreamedTableView.ColumnMetadata>();
+                float w = width > 0 ? width : 60f;
+                m.m_widthOverride = w;
+                m.m_minWidthOverride = w;
+                c.m_columnMetadata = m;
+            }
+            return c;
         }
 
         [HideFromIl2Cpp]
